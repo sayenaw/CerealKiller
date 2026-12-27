@@ -1,0 +1,24 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+*/bin/
+*/obj/
+
+# IDE & OS files
+.vs/
+.idea/
+.vscode/
+.obsidian/
+.DS_Store
+Thumbs.db
+*.user
+*.suo
+
+# Node / temp files
+node_modules/
+*~RF*.TMP
+*.tmp
+
+# Exported builds (large binaries - never commit)
+Builds/
+*.zip

@@ -1,0 +1,37 @@
+[gd_scene load_steps=5 format=3 uid="uid://securitycam"]
+
+[ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/SecurityCamera.cs" id="1_script"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_Base"]
+size = Vector3(0.3, 0.3, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Head"]
+size = Vector3(0.2, 0.2, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Cam"]
+albedo_color = Color(0.1, 0.1, 0.1, 1)
+
+[node name="SecurityCamera" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="BaseMesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_Base")
+material_override = SubResource("StandardMaterial3D_Cam")
+
+[node name="Head" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, -0.3, 0)
+
+[node name="HeadMesh" type="MeshInstance3D" parent="Head"]
+mesh = SubResource("BoxMesh_Head")
+material_override = SubResource("StandardMaterial3D_Cam")
+
+[node name="Camera3D" type="Camera3D" parent="Head"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.3)
+
+[node name="VisionCone" type="SpotLight3D" parent="Head"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.3)
+light_color = Color(0.8, 0.9, 1, 1)
+light_energy = 2.0
+spot_range = 20.0
+spot_angle = 35.0
+shadow_enabled = true

@@ -1,0 +1,79 @@
+[gd_scene format=3 uid="uid://testarena1"]
+
+[ext_resource type="PackedScene" path="res://Scenes/PlayerPrefab.tscn" id="1_player"]
+[ext_resource type="PackedScene" path="res://Scenes/DummyPrefab.tscn" id="2_dummy"]
+[ext_resource type="PackedScene" path="res://Scenes/Transporter.tscn" id="3_transporter"]
+[ext_resource type="PackedScene" path="res://Scenes/HideSpot.tscn" id="4_hidespot"]
+[ext_resource type="PackedScene" uid="uid://securitycam" path="res://Scenes/SecurityCamera.tscn" id="5_camera"]
+[ext_resource type="PackedScene" uid="uid://hackabledoor" path="res://Scenes/HackableDoor.tscn" id="6_door"]
+[ext_resource type="PackedScene" uid="uid://dwtwpm0yyetfj" path="res://Scenes/SecurityTerminal.tscn" id="7_term"]
+
+[node name="TestArena" type="Node3D" unique_id=257787438]
+
+[node name="Environment" type="Node3D" parent="." unique_id=1512263351]
+
+[node name="Floor" type="CSGBox3D" parent="Environment" unique_id=1811033885]
+use_collision = true
+size = Vector3(40, 1, 40)
+
+[node name="Wall1" type="CSGBox3D" parent="Environment" unique_id=1291767027]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -20)
+use_collision = true
+size = Vector3(40, 5, 1)
+
+[node name="Wall2" type="CSGBox3D" parent="Environment" unique_id=383526181]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 20)
+use_collision = true
+size = Vector3(40, 5, 1)
+
+[node name="Wall3" type="CSGBox3D" parent="Environment" unique_id=404121419]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -20, 2, 0)
+use_collision = true
+size = Vector3(40, 5, 1)
+
+[node name="Wall4" type="CSGBox3D" parent="Environment" unique_id=73976181]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 20, 2, 0)
+use_collision = true
+size = Vector3(40, 5, 1)
+
+[node name="TransporterA" parent="Environment" unique_id=159294621 node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("3_transporter")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 10)
+TargetTransporter = NodePath("../TransporterB")
+ReceivePoint = NodePath("ReceivePoint")
+
+[node name="TransporterB" parent="Environment" unique_id=174430361 node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("3_transporter")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, 10)
+TargetTransporter = NodePath("../TransporterA")
+ReceivePoint = NodePath("ReceivePoint")
+
+[node name="HideSpot" parent="Environment" unique_id=291375986 instance=ExtResource("4_hidespot")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, -5)
+
+[node name="HackableDoor" parent="Environment" unique_id=387174922 instance=ExtResource("6_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -8)
+
+[node name="SecurityCamera" parent="Environment" unique_id=1867034815 node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("5_camera")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 4, -8)
+LinkedDoor = NodePath("../HackableDoor")
+
+[node name="SecurityTerminal" parent="Environment" unique_id=1165887086 node_paths=PackedStringArray("TargetCamera") instance=ExtResource("7_term")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0, -15)
+TargetCamera = NodePath("../SecurityCamera")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Environment" unique_id=365278624]
+transform = Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75, 0.433013, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Player" parent="." unique_id=1130465929 instance=ExtResource("1_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2)
+
+[node name="DummyPassive" parent="." unique_id=2092474073 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3)
+
+[node name="DummyAggressive" parent="." unique_id=1618146434 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -3)
+Mode = 1
+
+[node name="DummyDefensive" parent="." unique_id=385615660 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, -3)
+Mode = 2

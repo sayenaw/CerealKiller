@@ -1,0 +1,30 @@
+[gd_scene load_steps=7 format=3 uid="uid://cereal_artifact"]
+
+[ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Items/Artifact.cs" id="1_artifact"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_Cereal"]
+bounce = 0.35
+friction = 0.65
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Artifact"]
+size = Vector3(0.35, 0.5, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Artifact"]
+size = Vector3(0.35, 0.5, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Artifact"]
+albedo_color = Color(1, 0.45, 0.05, 1)
+roughness = 0.4
+
+[node name="CerealArtifact" type="RigidBody3D"]
+mass = 1.2
+physics_material_override = SubResource("PhysicsMaterial_Cereal")
+continuous_cd = true
+script = ExtResource("1_artifact")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_Artifact")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_Artifact")
+material_override = SubResource("StandardMaterial3D_Artifact")

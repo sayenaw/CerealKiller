@@ -1,0 +1,32 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/HideSpot.cs" id="1_script"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_HideSpot"]
+size = Vector3(2.5, 3, 2.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_HideSpot"]
+size = Vector3(2.5, 3, 2.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_HideSpot"]
+albedo_color = Color(0.5, 0.5, 0.5, 0.9)
+transparency = 1
+
+[node name="HideSpot" type="Area3D"]
+script = ExtResource("1_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+shape = SubResource("BoxShape3D_HideSpot")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+mesh = SubResource("BoxMesh_HideSpot")
+material_override = SubResource("StandardMaterial3D_HideSpot")
+
+[node name="Label3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+billboard = 1
+font_size = 36
+modulate = Color(0.8, 0.8, 0.8, 1)
+text = "[ Hide Spot ]\nStep inside to hide"

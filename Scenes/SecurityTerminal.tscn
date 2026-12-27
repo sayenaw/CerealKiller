@@ -1,0 +1,33 @@
+[gd_scene format=3 uid="uid://dwtwpm0yyetfj"]
+
+[ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/SecurityTerminal.cs" id="1_script"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_Console"]
+size = Vector3(1.2, 1.2, 0.8)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Console"]
+albedo_color = Color(0.15, 0.2, 0.3, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Trigger"]
+size = Vector3(2, 2, 2)
+
+[node name="SecurityTerminal" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+mesh = SubResource("BoxMesh_Console")
+material_override = SubResource("StandardMaterial3D_Console")
+
+[node name="Area3D" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D"]
+shape = SubResource("BoxShape3D_Trigger")
+
+[node name="Label3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
+billboard = 1
+font_size = 36
+modulate = Color(0.2, 0.8, 1, 1)
+text = "[ Security Terminal ]"
