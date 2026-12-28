@@ -1,0 +1,375 @@
+[gd_scene load_steps=34 format=3]
+
+[ext_resource type="FontFile" path="res://Assets/Textures/UI/Chewy-Regular.ttf" id="font_chewy"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/MintGG/tall-wooden-side-table.glb" id="m_1"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-box-packer.glb" id="m_2"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-sorting-machine.glb" id="m_3"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-material-silo.glb" id="m_4"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-status-light-tower.glb" id="m_5"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-pallet-loaded.glb" id="m_6"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-assembler-machine.glb" id="m_7"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-conveyor-straight.glb" id="m_8"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-conveyor-curve.glb" id="m_9"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-robot-arm-picker.glb" id="m_10"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-quality-scanner-gate.glb" id="m_11"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/industrial-control-panel.glb" id="m_12"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/boiler.glb" id="m_13"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/barrel-stack.glb" id="m_14"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/storage-box.glb" id="m_15"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/electrical-cabinet.glb" id="m_16"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/industrial-fan.glb" id="m_17"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/industrial-stairs.glb" id="m_18"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/metal-crate.glb" id="m_19"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/cable-spool.glb" id="m_20"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/hopper.glb" id="m_21"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Red_Door.glb" id="m_22"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Grey_Door.glb" id="m_23"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Wooden_Door.glb" id="m_24"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Column_Wide.glb" id="m_25"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Wall_Window_Wide.glb" id="m_26"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Wall_Window_Round.glb" id="m_27"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Wall_Doorway_Square.glb" id="m_28"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Stairs_Open.glb" id="m_29"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Stairs_Closed.glb" id="m_30"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Corrugated_Iron_Sheet.glb" id="m_31"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Floor"]
+albedo_color = Color(0.28, 0.3, 0.35, 1)
+
+[sub_resource type="PlaneMesh" id="Mesh_Floor"]
+material = SubResource("Mat_Floor")
+size = Vector2(60, 40)
+
+[node name="NewAssetsPalette" type="Node3D"]
+
+[node name="Info" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 6.2, -3)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "NEW ASSETS PALETTE — Copy-paste props into MainFactoryLevel.tscn!"
+font_size = 64
+modulate = Color(1, 0.95, 0.4, 1)
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, 10)
+mesh = SubResource("Mesh_Floor")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 15, 0)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="MintGG" type="Node3D" parent="."]
+[node name="RowTitle" type="Label3D" parent="MintGG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 1.8, 0.0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Mint.gg"
+font_size = 56
+modulate = Color(1, 0.92, 0.3, 1)
+
+[node name="tall_wooden_side_table" parent="MintGG" instance=ExtResource("m_1")]
+transform = Transform3D(1.35, 0, 0, 0, 1.35, 0, 0, 0, 1.35, 0.00, 0, 0.00)
+[node name="Label" type="Label3D" parent="MintGG/tall_wooden_side_table"]
+transform = Transform3D(0.741, 0, 0, 0, 0.741, 0, 0, 0, 0.741, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "tall-wooden-side-table"
+font_size = 32
+
+[node name="Grab3D_CozyFactory" type="Node3D" parent="."]
+[node name="RowTitle" type="Label3D" parent="Grab3D_CozyFactory"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 1.8, 6.0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Grab3D Cozy Factory"
+font_size = 56
+modulate = Color(1, 0.92, 0.3, 1)
+
+[node name="factory_box_packer" parent="Grab3D_CozyFactory" instance=ExtResource("m_2")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.00, 0, 6.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyFactory/factory_box_packer"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "factory-box-packer"
+font_size = 32
+
+[node name="factory_sorting_machine" parent="Grab3D_CozyFactory" instance=ExtResource("m_3")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 4.20, 0, 6.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyFactory/factory_sorting_machine"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "factory-sorting-machine"
+font_size = 32
+
+[node name="factory_material_silo" parent="Grab3D_CozyFactory" instance=ExtResource("m_4")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 8.40, 0, 6.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyFactory/factory_material_silo"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "factory-material-silo"
+font_size = 32
+
+[node name="factory_status_light_tower" parent="Grab3D_CozyFactory" instance=ExtResource("m_5")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 12.60, 0, 6.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyFactory/factory_status_light_tower"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "factory-status-light-tower"
+font_size = 32
+
+[node name="factory_pallet_loaded" parent="Grab3D_CozyFactory" instance=ExtResource("m_6")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 16.80, 0, 6.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyFactory/factory_pallet_loaded"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "factory-pallet-loaded"
+font_size = 32
+
+[node name="factory_assembler_machine" parent="Grab3D_CozyFactory" instance=ExtResource("m_7")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 21.00, 0, 6.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyFactory/factory_assembler_machine"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "factory-assembler-machine"
+font_size = 32
+
+[node name="factory_conveyor_straight" parent="Grab3D_CozyFactory" instance=ExtResource("m_8")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 25.20, 0, 6.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyFactory/factory_conveyor_straight"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "factory-conveyor-straight"
+font_size = 32
+
+[node name="factory_conveyor_curve" parent="Grab3D_CozyFactory" instance=ExtResource("m_9")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 29.40, 0, 6.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyFactory/factory_conveyor_curve"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "factory-conveyor-curve"
+font_size = 32
+
+[node name="factory_robot_arm_picker" parent="Grab3D_CozyFactory" instance=ExtResource("m_10")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 33.60, 0, 6.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyFactory/factory_robot_arm_picker"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "factory-robot-arm-picker"
+font_size = 32
+
+[node name="factory_quality_scanner_gate" parent="Grab3D_CozyFactory" instance=ExtResource("m_11")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 37.80, 0, 6.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyFactory/factory_quality_scanner_gate"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "factory-quality-scanner-gate"
+font_size = 32
+
+[node name="Grab3D_CozyIndustrial" type="Node3D" parent="."]
+[node name="RowTitle" type="Label3D" parent="Grab3D_CozyIndustrial"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 1.8, 13.0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Grab3D Cozy Industrial"
+font_size = 56
+modulate = Color(1, 0.92, 0.3, 1)
+
+[node name="industrial_control_panel" parent="Grab3D_CozyIndustrial" instance=ExtResource("m_12")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.00, 0, 13.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyIndustrial/industrial_control_panel"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "industrial-control-panel"
+font_size = 32
+
+[node name="boiler" parent="Grab3D_CozyIndustrial" instance=ExtResource("m_13")]
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 4.20, 0, 13.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyIndustrial/boiler"]
+transform = Transform3D(1.111, 0, 0, 0, 1.111, 0, 0, 0, 1.111, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "boiler"
+font_size = 32
+
+[node name="barrel_stack" parent="Grab3D_CozyIndustrial" instance=ExtResource("m_14")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 8.40, 0, 13.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyIndustrial/barrel_stack"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "barrel-stack"
+font_size = 32
+
+[node name="storage_box" parent="Grab3D_CozyIndustrial" instance=ExtResource("m_15")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 12.60, 0, 13.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyIndustrial/storage_box"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "storage-box"
+font_size = 32
+
+[node name="electrical_cabinet" parent="Grab3D_CozyIndustrial" instance=ExtResource("m_16")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 16.80, 0, 13.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyIndustrial/electrical_cabinet"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "electrical-cabinet"
+font_size = 32
+
+[node name="industrial_fan" parent="Grab3D_CozyIndustrial" instance=ExtResource("m_17")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 21.00, 0, 13.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyIndustrial/industrial_fan"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "industrial-fan"
+font_size = 32
+
+[node name="industrial_stairs" parent="Grab3D_CozyIndustrial" instance=ExtResource("m_18")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 25.20, 0, 13.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyIndustrial/industrial_stairs"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "industrial-stairs"
+font_size = 32
+
+[node name="metal_crate" parent="Grab3D_CozyIndustrial" instance=ExtResource("m_19")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 29.40, 0, 13.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyIndustrial/metal_crate"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "metal-crate"
+font_size = 32
+
+[node name="cable_spool" parent="Grab3D_CozyIndustrial" instance=ExtResource("m_20")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 33.60, 0, 13.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyIndustrial/cable_spool"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "cable-spool"
+font_size = 32
+
+[node name="hopper" parent="Grab3D_CozyIndustrial" instance=ExtResource("m_21")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 37.80, 0, 13.00)
+[node name="Label" type="Label3D" parent="Grab3D_CozyIndustrial/hopper"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "hopper"
+font_size = 32
+
+[node name="PolyPizza_BuildingKit" type="Node3D" parent="."]
+[node name="RowTitle" type="Label3D" parent="PolyPizza_BuildingKit"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 1.8, 20.0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Poly.pizza Building Kit (CC0)"
+font_size = 56
+modulate = Color(1, 0.92, 0.3, 1)
+
+[node name="Red_Door" parent="PolyPizza_BuildingKit" instance=ExtResource("m_22")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.00, 0, 20.00)
+[node name="Label" type="Label3D" parent="PolyPizza_BuildingKit/Red_Door"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Red_Door"
+font_size = 32
+
+[node name="Grey_Door" parent="PolyPizza_BuildingKit" instance=ExtResource("m_23")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 4.20, 0, 20.00)
+[node name="Label" type="Label3D" parent="PolyPizza_BuildingKit/Grey_Door"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Grey_Door"
+font_size = 32
+
+[node name="Wooden_Door" parent="PolyPizza_BuildingKit" instance=ExtResource("m_24")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 8.40, 0, 20.00)
+[node name="Label" type="Label3D" parent="PolyPizza_BuildingKit/Wooden_Door"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Wooden_Door"
+font_size = 32
+
+[node name="Column_Wide" parent="PolyPizza_BuildingKit" instance=ExtResource("m_25")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 12.60, 0, 20.00)
+[node name="Label" type="Label3D" parent="PolyPizza_BuildingKit/Column_Wide"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Column_Wide"
+font_size = 32
+
+[node name="Wall_Window_Wide" parent="PolyPizza_BuildingKit" instance=ExtResource("m_26")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 16.80, 0, 20.00)
+[node name="Label" type="Label3D" parent="PolyPizza_BuildingKit/Wall_Window_Wide"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Wall_Window_Wide"
+font_size = 32
+
+[node name="Wall_Window_Round" parent="PolyPizza_BuildingKit" instance=ExtResource("m_27")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 21.00, 0, 20.00)
+[node name="Label" type="Label3D" parent="PolyPizza_BuildingKit/Wall_Window_Round"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Wall_Window_Round"
+font_size = 32
+
+[node name="Wall_Doorway_Square" parent="PolyPizza_BuildingKit" instance=ExtResource("m_28")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 25.20, 0, 20.00)
+[node name="Label" type="Label3D" parent="PolyPizza_BuildingKit/Wall_Doorway_Square"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Wall_Doorway_Square"
+font_size = 32
+
+[node name="Stairs_Open" parent="PolyPizza_BuildingKit" instance=ExtResource("m_29")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 29.40, 0, 20.00)
+[node name="Label" type="Label3D" parent="PolyPizza_BuildingKit/Stairs_Open"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Stairs_Open"
+font_size = 32
+
+[node name="Stairs_Closed" parent="PolyPizza_BuildingKit" instance=ExtResource("m_30")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 33.60, 0, 20.00)
+[node name="Label" type="Label3D" parent="PolyPizza_BuildingKit/Stairs_Closed"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Stairs_Closed"
+font_size = 32
+
+[node name="Corrugated_Iron_Sheet" parent="PolyPizza_BuildingKit" instance=ExtResource("m_31")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 37.80, 0, 20.00)
+[node name="Label" type="Label3D" parent="PolyPizza_BuildingKit/Corrugated_Iron_Sheet"]
+transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Corrugated_Iron_Sheet"
+font_size = 32

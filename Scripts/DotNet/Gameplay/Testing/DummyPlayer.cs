@@ -121,7 +121,11 @@ namespace Gameplay.Testing
                 _mesh.Position = mPos;
             }
 
-            _humanoidVisual?.ApplyTeamScale(cfg.StandHeight);
+            if (_humanoidVisual != null)
+            {
+                _humanoidVisual.ShowcaseIdleFullSpeed = ShowcaseAnimatorClips;
+                _humanoidVisual.ApplyTeamVisual(Team, cfg.StandHeight);
+            }
 
             if (_healthLabel != null)
             {

@@ -1,8 +1,7 @@
-[gd_scene load_steps=11 format=3 uid="uid://cereal_artifact"]
+[gd_scene load_steps=6 format=3 uid="uid://cereal_artifact"]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Items/Artifact.cs" id="1_artifact"]
-[ext_resource type="FontFile" path="res://Assets/Textures/UI/Chewy-Regular.ttf" id="2_font"]
-[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Yellow.tres" id="3_yellow"]
+[ext_resource type="PackedScene" path="res://Scenes/CerealBoxVisual.tscn" id="2_boxvis"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_Cereal"]
 bounce = 0.35
@@ -13,20 +12,6 @@ size = Vector3(0.35, 0.5, 0.2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Pickup"]
 size = Vector3(0.95, 0.95, 0.95)
-
-[sub_resource type="BoxMesh" id="BoxMesh_Artifact"]
-size = Vector3(0.35, 0.5, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_TopStripe"]
-material = ExtResource("3_yellow")
-size = Vector3(0.36, 0.08, 0.21)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Artifact"]
-albedo_color = Color(1, 0.52, 0.08, 1)
-roughness = 0.35
-emission_enabled = true
-emission = Color(1, 0.45, 0.05, 1)
-emission_energy_multiplier = 0.25
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_Artifact"]
 properties/0/path = NodePath(".:position")
@@ -51,35 +36,7 @@ script = ExtResource("1_artifact")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("BoxShape3D_Artifact")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-mesh = SubResource("BoxMesh_Artifact")
-material_override = SubResource("StandardMaterial3D_Artifact")
-
-[node name="TopStripe" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.215, 0)
-mesh = SubResource("BoxMesh_TopStripe")
-
-[node name="FrontLabel" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0.106)
-pixel_size = 0.0022
-font = ExtResource("2_font")
-modulate = Color(1, 0.98, 0.85, 1)
-outline_modulate = Color(0.24, 0.12, 0.04, 1)
-text = "CEREAL
-KILLER!"
-font_size = 44
-outline_size = 9
-
-[node name="BackLabel" type="Label3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.01, -0.106)
-pixel_size = 0.0022
-font = ExtResource("2_font")
-modulate = Color(1, 0.98, 0.85, 1)
-outline_modulate = Color(0.24, 0.12, 0.04, 1)
-text = "CEREAL
-KILLER!"
-font_size = 44
-outline_size = 9
+[node name="BoxVisual" parent="." instance=ExtResource("2_boxvis")]
 
 [node name="PickupArea" type="Area3D" parent="."]
 monitoring = true

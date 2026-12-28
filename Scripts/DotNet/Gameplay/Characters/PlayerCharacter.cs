@@ -52,6 +52,8 @@ namespace Gameplay.Characters
         private StandardMaterial3D _mat;
         private HumanoidVisualController _humanoidVisual;
         private FirstPersonCombatAnimator _fpAnimator;
+        private Node3D _heldCerealVisual;
+        private bool _hudVisible = true;
         private Vector3 _lastVisualPos;
         private Label3D _overheadLabel;
 
@@ -88,6 +90,7 @@ namespace Gameplay.Characters
             _camera = GetNode<Camera3D>("CameraPivot/Camera3D");
             _guardFlashlight = GetNodeOrNull<SpotLight3D>("CameraPivot/GuardFlashlight");
             HoldPoint ??= GetNodeOrNull<Node3D>("CameraPivot/HoldPoint");
+            _heldCerealVisual = HoldPoint?.GetNodeOrNull<Node3D>("HeldCerealVisual");
             _hudLayer = GetNodeOrNull<CanvasLayer>("HUD");
             _overheadLabel = GetNodeOrNull<Label3D>("OverheadLabel");
 
@@ -103,6 +106,7 @@ namespace Gameplay.Characters
                     _camera.Current = true;
                 }
                 _humanoidVisual?.ConfigureLocalFirstPerson(true);
+                DisableShadowCastingRecursive(_heldCerealVisual);
                 if (_hudLayer != null) _hudLayer.Visible = true;
                 if (_overheadLabel != null) _overheadLabel.Visible = false;
                 Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -363,7 +367,7 @@ namespace Gameplay.Characters
                 _mesh.Position = meshPos;
             }
 
-            _humanoidVisual?.ApplyTeamScale(_standHeight);
+            _humanoidVisual?.ApplyTeamVisual(newTeam, _standHeight);
             _fpAnimator?.ApplyTeamColor(cfg.BaseColor);
             _airSpeedCap = _walkSpeed;
 
@@ -454,14 +458,17 @@ namespace Gameplay.Characters
             UpdateFlashlightVisibility();
             UpdateCerealStatusLabel();
             UpdateOverheadLabel();
+            RefreshHeldCerealVisual();
         }
 
         public void SetHudVisible(bool visible)
         {
+            _hudVisible = visible;
             if (IsMultiplayerAuthority())
             {
                 if (_hudLayer != null) _hudLayer.Visible = visible;
                 if (_fpAnimator != null) _fpAnimator.Visible = visible && !IsDead;
+                RefreshHeldCerealVisual();
             }
         }
 
@@ -474,6 +481,27 @@ namespace Gameplay.Characters
         {
             CarriedArtifact = artifact;
             UpdateCerealStatusLabel();
+            RefreshHeldCerealVisual();
+        }
+
+        private void RefreshHeldCerealVisual(float remoteVisAlpha = 1f)
+        {
+            if (_heldCerealVisual == null || !IsInstanceValid(_heldCerealVisual)) return;
+            bool show = HasArtifact && !IsDead && (IsMultiplayerAuthority() ? _hudVisible : remoteVisAlpha > 0.15f);
+            _heldCerealVisual.Visible = show;
+        }
+
+        private static void DisableShadowCastingRecursive(Node node)
+        {
+            if (node == null) return;
+            if (node is MeshInstance3D mesh)
+            {
+                mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+            foreach (Node child in node.GetChildren())
+            {
+                DisableShadowCastingRecursive(child);
+            }
         }
 
         private void UpdateOverheadLabel(float alpha = 1f)
@@ -610,6 +638,7 @@ namespace Gameplay.Characters
             if (_fpAnimator != null) _fpAnimator.Visible = false;
             if (_overheadLabel != null) _overheadLabel.Visible = false;
             if (_guardFlashlight != null) _guardFlashlight.Visible = false;
+            RefreshHeldCerealVisual();
         }
 
         public override void _Input(InputEvent @event)
@@ -728,6 +757,7 @@ namespace Gameplay.Characters
                         : GeometryInstance3D.ShadowCastingSetting.Off;
                 }
                 UpdateOverheadLabel(visAlpha);
+                RefreshHeldCerealVisual(visAlpha);
             }
 
             if (!IsMultiplayerAuthority()) return;

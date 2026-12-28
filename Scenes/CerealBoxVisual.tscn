@@ -1,0 +1,50 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="FontFile" path="res://Assets/Textures/UI/Chewy-Regular.ttf" id="1_font"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Yellow.tres" id="2_yellow"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_Artifact"]
+size = Vector3(0.35, 0.5, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_TopStripe"]
+material = ExtResource("2_yellow")
+size = Vector3(0.36, 0.08, 0.21)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Artifact"]
+albedo_color = Color(1, 0.52, 0.08, 1)
+roughness = 0.35
+emission_enabled = true
+emission = Color(1, 0.45, 0.05, 1)
+emission_energy_multiplier = 0.25
+
+[node name="BoxVisual" type="Node3D"]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_Artifact")
+material_override = SubResource("StandardMaterial3D_Artifact")
+
+[node name="TopStripe" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.215, 0)
+mesh = SubResource("BoxMesh_TopStripe")
+
+[node name="FrontLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0.106)
+pixel_size = 0.0022
+font = ExtResource("1_font")
+modulate = Color(1, 0.98, 0.85, 1)
+outline_modulate = Color(0.24, 0.12, 0.04, 1)
+text = "CEREAL
+KILLER!"
+font_size = 44
+outline_size = 9
+
+[node name="BackLabel" type="Label3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.01, -0.106)
+pixel_size = 0.0022
+font = ExtResource("1_font")
+modulate = Color(1, 0.98, 0.85, 1)
+outline_modulate = Color(0.24, 0.12, 0.04, 1)
+text = "CEREAL
+KILLER!"
+font_size = 44
+outline_size = 9

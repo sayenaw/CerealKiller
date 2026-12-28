@@ -343,9 +343,15 @@ namespace Gameplay.Testing
             player.UpdateStamina(isOnFloor: true, jumpedThisFrame: false, isSprintingOnGround: false, dt: 0.5f);
             AssertTrue(player.CurrentStamina > 45f, $"Stamina refills normally once grounded & not sprinting (stamina={player.CurrentStamina:F2})");
 
-            // 19. Girl.glb model + animator clips wired on DummyKidHidePatrol
+            // 19. All Kids use Girl.glb skin; all Guards use mannequin skin; team switch swaps model cleanly
             var girlDummy = arena.GetNodeOrNull<DummyPlayer>("DummyKidHidePatrol");
             var girlVisual = girlDummy?.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+            var kidPassive = arena.GetNodeOrNull<DummyPlayer>("DummyKidPassive");
+            var kidPassiveVis = kidPassive?.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+            var playerVis = player.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+            var guardAggVis = guardAgg?.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+            var guardDefVis = guardDef?.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+
             bool hasAllGirlAnims = girlVisual != null
                 && girlVisual.HasAnimation("Jog")
                 && girlVisual.HasAnimation("Sneak")
@@ -354,6 +360,29 @@ namespace Gameplay.Testing
             AssertTrue(hasAllGirlAnims, "Girl.glb dummy has Jog, Sneak, Sneak2, and Sprint animations");
             AssertTrue(girlVisual != null && !string.IsNullOrEmpty(girlVisual.CurrentAnimation) && girlVisual.CurrentAnimation != "T",
                 $"Girl.glb dummy actively plays non-T animation ('{girlVisual?.CurrentAnimation}')");
+            AssertTrue(kidPassiveVis != null && kidPassiveVis.HasAnimation("Sneak") && kidPassiveVis.HasAnimation("Sprint"),
+                "DummyKidPassive also uses Girl.glb skin");
+            AssertTrue(playerVis != null && playerVis.HasAnimation("Sneak") && playerVis.HasAnimation("Sprint"),
+                "Local Kid Player uses Girl.glb skin");
+            AssertTrue(guardAggVis != null && guardAggVis.HasAnimation("Idle") && guardDefVis != null && guardDefVis.HasAnimation("Idle"),
+                "Guard dummies keep Guard mannequin skin");
+
+            player.ApplyTeam(TeamRole.Guard);
+            AssertTrue(playerVis != null && playerVis.HasAnimation("Idle"), "Switching Player to Guard swaps to Guard mannequin skin");
+            player.ApplyTeam(TeamRole.Kid);
+            AssertTrue(playerVis != null && playerVis.HasAnimation("Sneak") && playerVis.HasAnimation("Sprint"), "Switching Player back to Kid restores Girl.glb skin");
+
+            // 20. Held cereal box visual lockstep (zero jitter): hides world BoxVisual & shows HoldPoint/HeldCerealVisual while carried
+            var worldBoxVis = artifact.GetNodeOrNull<Node3D>("BoxVisual");
+            var heldBoxVis = player.GetNodeOrNull<Node3D>("CameraPivot/HoldPoint/HeldCerealVisual");
+            artifact.PickUp(player);
+            await WaitFrames(2);
+            AssertTrue(worldBoxVis != null && !worldBoxVis.Visible && heldBoxVis != null && heldBoxVis.Visible,
+                "Carrying cereal hides world BoxVisual and shows HeldCerealVisual under HoldPoint");
+            artifact.Drop(player.GlobalPosition + Vector3.Up * 0.6f, null);
+            await WaitFrames(2);
+            AssertTrue(worldBoxVis != null && worldBoxVis.Visible && heldBoxVis != null && !heldBoxVis.Visible,
+                "Dropping cereal restores world BoxVisual and hides HeldCerealVisual");
         }
 
         private async Task RunNetHostTests()

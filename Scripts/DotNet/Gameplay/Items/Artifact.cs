@@ -18,6 +18,8 @@ namespace Gameplay.Items
 
         private CollisionShape3D _collisionShape;
         private Area3D _pickupArea;
+        private Node3D _boxVisual;
+        private MultiplayerSynchronizer _synchronizer;
         private PlayerCharacter _lastThrower;
         private float _throwerGraceTimer;
         private bool _isAirborneThrow = false;
@@ -35,16 +37,50 @@ namespace Gameplay.Items
             AddToGroup("Cereal");
             SetMultiplayerAuthority(1);
 
+            FreezeMode = FreezeModeEnum.Kinematic;
+            ProcessPriority = 1000;
+            ProcessPhysicsPriority = 1000;
+            PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+
             ContactMonitor = true;
             MaxContactsReported = 4;
             BodyEntered += OnRigidBodyContact;
 
             _collisionShape = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
             _pickupArea = GetNodeOrNull<Area3D>("PickupArea");
+            _boxVisual = GetNodeOrNull<Node3D>("BoxVisual");
+            _synchronizer = GetNodeOrNull<MultiplayerSynchronizer>("MultiplayerSynchronizer");
 
             if (_pickupArea != null)
             {
                 _pickupArea.BodyEntered += OnPickupBodyEntered;
+            }
+
+            RefreshVisualAndSyncState();
+        }
+
+        private void RefreshVisualAndSyncState()
+        {
+            if (IsCarried)
+            {
+                Visible = true;
+                if (_boxVisual != null) _boxVisual.Visible = false;
+                if (_synchronizer != null) _synchronizer.ProcessMode = ProcessModeEnum.Disabled;
+            }
+            else
+            {
+                Visible = !IsInTransit;
+                if (_boxVisual != null) _boxVisual.Visible = !IsInTransit;
+                if (_synchronizer != null) _synchronizer.ProcessMode = ProcessModeEnum.Inherit;
+            }
+        }
+
+        private void SyncToCarrierHoldPoint()
+        {
+            if (IsCarried && Carrier != null && IsInstanceValid(Carrier))
+            {
+                Node3D holdTarget = Carrier.HoldPoint ?? (Node3D)Carrier;
+                GlobalTransform = holdTarget.GlobalTransform;
             }
         }
 
@@ -83,7 +119,6 @@ namespace Gameplay.Items
                     IsCarried = true;
                     player.SetCarriedArtifact(this);
                     Freeze = true;
-                    Visible = true;
                     _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
                     _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, false);
                 }
@@ -93,37 +128,36 @@ namespace Gameplay.Items
                 Carrier?.SetCarriedArtifact(null);
                 Carrier = null;
                 IsCarried = false;
-                Visible = !inTransit;
             }
+            RefreshVisualAndSyncState();
         }
 
         public override void _PhysicsProcess(double delta)
         {
-            if (!Multiplayer.IsServer()) return;
-
-            if (_throwerGraceTimer > 0f)
+            if (Multiplayer.IsServer())
             {
-                _throwerGraceTimer -= (float)delta;
-            }
-
-            if (!IsCarried && !IsInTransit && _pickupArea != null && _pickupArea.Monitoring)
-            {
-                var bodies = _pickupArea.GetOverlappingBodies();
-                for (int i = 0; i < bodies.Count; i++)
+                if (_throwerGraceTimer > 0f)
                 {
-                    TryAutoPickup(bodies[i]);
-                    if (IsCarried) break;
+                    _throwerGraceTimer -= (float)delta;
+                }
+
+                if (!IsCarried && !IsInTransit && _pickupArea != null && _pickupArea.Monitoring)
+                {
+                    var bodies = _pickupArea.GetOverlappingBodies();
+                    for (int i = 0; i < bodies.Count; i++)
+                    {
+                        TryAutoPickup(bodies[i]);
+                        if (IsCarried) break;
+                    }
                 }
             }
+
+            SyncToCarrierHoldPoint();
         }
 
         public override void _Process(double delta)
         {
-            if (IsCarried && Carrier != null && IsInstanceValid(Carrier))
-            {
-                Node3D holdTarget = Carrier.HoldPoint ?? (Node3D)Carrier;
-                GlobalTransform = holdTarget.GlobalTransform;
-            }
+            SyncToCarrierHoldPoint();
         }
 
         private void OnRigidBodyContact(Node body)
@@ -183,12 +217,13 @@ namespace Gameplay.Items
             Freeze = true;
             LinearVelocity = Vector3.Zero;
             AngularVelocity = Vector3.Zero;
-            Visible = true;
 
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, false);
 
             player.SetCarriedArtifact(this);
+            RefreshVisualAndSyncState();
+            SyncToCarrierHoldPoint();
             MatchManager.Instance?.OnArtifactCarrierChanged(player);
             BroadcastArtifactState();
         }
@@ -205,7 +240,6 @@ namespace Gameplay.Items
             _throwerGraceTimer = ThrowerPickupGraceTime;
 
             GlobalPosition = spawnPos;
-            Visible = true;
             Freeze = false;
             LinearVelocity = launchVelocity;
             AngularVelocity = new Vector3(
@@ -216,6 +250,7 @@ namespace Gameplay.Items
 
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, false);
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, true);
+            RefreshVisualAndSyncState();
             MatchManager.Instance?.OnArtifactCarrierChanged(null);
             BroadcastArtifactState();
         }
@@ -232,7 +267,6 @@ namespace Gameplay.Items
             _throwerGraceTimer = 0.6f;
 
             GlobalPosition = dropPos;
-            Visible = true;
             Freeze = false;
             LinearVelocity = Vector3.Up * 1.5f;
             AngularVelocity = new Vector3(
@@ -243,6 +277,7 @@ namespace Gameplay.Items
 
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, false);
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, true);
+            RefreshVisualAndSyncState();
             MatchManager.Instance?.OnArtifactCarrierChanged(null);
             BroadcastArtifactState();
         }
@@ -258,11 +293,11 @@ namespace Gameplay.Items
             Freeze = true;
             LinearVelocity = Vector3.Zero;
             AngularVelocity = Vector3.Zero;
-            Visible = false;
             GlobalPosition = holdingPos;
 
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, false);
+            RefreshVisualAndSyncState();
             MatchManager.Instance?.OnArtifactCarrierChanged(null);
             BroadcastArtifactState();
         }
@@ -272,7 +307,6 @@ namespace Gameplay.Items
             IsInTransit = false;
             _isAirborneThrow = true;
             GlobalPosition = exitPos;
-            Visible = true;
             Freeze = false;
             LinearVelocity = launchVelocity;
             AngularVelocity = Vector3.Zero;
@@ -282,6 +316,7 @@ namespace Gameplay.Items
 
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, false);
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, true);
+            RefreshVisualAndSyncState();
             BroadcastArtifactState();
         }
 
@@ -297,13 +332,13 @@ namespace Gameplay.Items
 
             GlobalPosition = spawnPos;
             Rotation = Vector3.Zero;
-            Visible = true;
             Freeze = false;
             LinearVelocity = Vector3.Zero;
             AngularVelocity = Vector3.Zero;
 
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, false);
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, true);
+            RefreshVisualAndSyncState();
             MatchManager.Instance?.OnArtifactCarrierChanged(null);
             BroadcastArtifactState();
         }

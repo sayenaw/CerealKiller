@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Characters/PlayerCharacter.cs" id="1_player"]
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Combat/HealthSystem.cs" id="2_health"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Characters/HumanoidVisualController.cs" id="5_humctrl"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Characters/Humanoid/AnimationLibrary_Godot_Standard.gltf" id="6_hummodel"]
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Characters/FirstPersonCombatAnimator.cs" id="7_fphands"]
+[ext_resource type="PackedScene" path="res://Scenes/CerealBoxVisual.tscn" id="8_cerealvis"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_Player"]
 
@@ -70,6 +71,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.6)
 
 [node name="HoldPoint" type="Marker3D" parent="CameraPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, -0.32, -0.75)
+
+[node name="HeldCerealVisual" parent="CameraPivot/HoldPoint" instance=ExtResource("8_cerealvis")]
+visible = false
 
 [node name="MeleeHitbox" type="ShapeCast3D" parent="CameraPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1)

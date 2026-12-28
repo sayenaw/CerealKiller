@@ -1,13 +1,23 @@
 using Godot;
 using System.Collections.Generic;
 using Gameplay.Combat;
+using Gameplay.Teams;
 
 namespace Gameplay.Characters
 {
     public partial class HumanoidVisualController : Node3D
     {
         public const float RawMannequinHeight = 1.83f;
+        public const string KidModelPath = "res://Assets/Models/Characters/Girl.glb";
+        public const float KidRawHeight = 0.623f;
+        public const string GuardModelPath = "res://Assets/Models/Characters/Humanoid/AnimationLibrary_Godot_Standard.gltf";
+        public const float GuardRawHeight = 1.83f;
+
         [Export] public float RawModelHeight = 1.83f;
+        public bool ShowcaseIdleFullSpeed = false;
+
+        private static PackedScene _kidModelScene;
+        private static PackedScene _guardModelScene;
 
         private readonly List<MeshInstance3D> _meshes = new();
         private AnimationPlayer _animPlayer;
@@ -21,6 +31,12 @@ namespace Gameplay.Characters
         private int _boneUpperArmR = -1;
         private int _boneForearmR = -1;
 
+        private TeamRole? _activeTeamModel = null;
+        private bool _isLocalFirstPerson = false;
+        private Color _lastColor = new(0.96f, 0.50f, 0.14f);
+        private float _lastAlpha = 1f;
+        private bool _lastVisible = true;
+
         private string _currentAnim = "";
         private bool _wasDead = false;
         private bool _wasWindingUp = false;
@@ -33,19 +49,6 @@ namespace Gameplay.Characters
 
         public override void _Ready()
         {
-            Node searchRoot = GetNodeOrNull<Node>("HumanoidModel") ?? this;
-            FindMeshesRecursive(searchRoot);
-            _animPlayer = FindAnimationPlayerRecursive(searchRoot);
-            _skeleton = FindSkeletonRecursive(searchRoot);
-
-            if (_skeleton != null)
-            {
-                _boneUpperArmL = FindFirstBone(_skeleton, "DEF-upper_arm.L", "arm_stretch.l");
-                _boneForearmL = FindFirstBone(_skeleton, "DEF-forearm.L", "forearm_stretch.l");
-                _boneUpperArmR = FindFirstBone(_skeleton, "DEF-upper_arm.R", "arm_stretch.r");
-                _boneForearmR = FindFirstBone(_skeleton, "DEF-forearm.R", "forearm_stretch.r");
-            }
-
             // Third-person translucent parry shield arc shown during Parry guard stance
             _parryShieldMat = new StandardMaterial3D
             {
@@ -77,16 +80,49 @@ namespace Gameplay.Characters
                 EmissionEnergyMultiplier = 0.12f
             };
 
-            for (int i = 0; i < _meshes.Count; i++)
+            Node searchRoot = GetNodeOrNull<Node>("HumanoidModel") ?? this;
+            BindActiveModel(searchRoot);
+        }
+
+        private void BindActiveModel(Node searchRoot)
+        {
+            _meshes.Clear();
+            FindMeshesRecursive(searchRoot);
+            _animPlayer = FindAnimationPlayerRecursive(searchRoot);
+            _skeleton = FindSkeletonRecursive(searchRoot);
+
+            if (_skeleton != null)
             {
-                _meshes[i].MaterialOverride = _mat;
+                _boneUpperArmL = FindFirstBone(_skeleton, "DEF-upper_arm.L", "arm_stretch.l");
+                _boneForearmL = FindFirstBone(_skeleton, "DEF-forearm.L", "forearm_stretch.l");
+                _boneUpperArmR = FindFirstBone(_skeleton, "DEF-upper_arm.R", "arm_stretch.r");
+                _boneForearmR = FindFirstBone(_skeleton, "DEF-forearm.R", "forearm_stretch.r");
             }
+            else
+            {
+                _boneUpperArmL = -1;
+                _boneForearmL = -1;
+                _boneUpperArmR = -1;
+                _boneForearmR = -1;
+            }
+
+            if (_mat != null)
+            {
+                for (int i = 0; i < _meshes.Count; i++)
+                {
+                    _meshes[i].MaterialOverride = _mat;
+                }
+            }
+
+            ConfigureLocalFirstPerson(_isLocalFirstPerson);
+            SetAppearance(_lastColor, _lastAlpha, _lastVisible);
 
             if (_animPlayer != null)
             {
                 foreach (string animName in _animPlayer.GetAnimationList())
                 {
-                    if (animName.EndsWith("_Loop") || animName is "Jog" or "Sneak" or "Sneak2" or "Sprint")
+                    if (animName.EndsWith("_Loop")
+                        || animName is "Idle" or "Walk" or "Jog_Fwd" or "Sprint" or "Crouch_Idle" or "Crouch_Fwd" or "Jump" or "Jog" or "Sneak" or "Sneak2")
                     {
                         var anim = _animPlayer.GetAnimation(animName);
                         if (anim != null)
@@ -96,12 +132,57 @@ namespace Gameplay.Characters
                     }
                 }
 
-                PlayAnim(PickAnim("Idle_Loop", "Sneak2", "Sneak"), blend: 0.0, forceRestart: true);
+                PlayAnim(PickAnim("Idle_Loop", "Idle", "Sneak2", "Sneak"), blend: 0.0, forceRestart: true);
             }
             else
             {
                 GD.PushWarning($"[HumanoidVisualController] No AnimationPlayer found under '{Name}'.");
             }
+        }
+
+        public void ApplyTeamVisual(TeamRole team, float targetStandHeight)
+        {
+            string targetPath = team == TeamRole.Kid ? KidModelPath : GuardModelPath;
+            float targetRawHeight = team == TeamRole.Kid ? KidRawHeight : GuardRawHeight;
+
+            Node3D currentModel = GetNodeOrNull<Node3D>("HumanoidModel");
+            if (currentModel == null || currentModel.SceneFilePath != targetPath || _activeTeamModel != team)
+            {
+                if (currentModel != null && currentModel.SceneFilePath != targetPath)
+                {
+                    currentModel.Name = "OldHumanoidModel";
+                    currentModel.QueueFree();
+                    currentModel = null;
+                }
+
+                if (currentModel == null)
+                {
+                    PackedScene scene = team == TeamRole.Kid
+                        ? (_kidModelScene ??= ResourceLoader.Load<PackedScene>(KidModelPath))
+                        : (_guardModelScene ??= ResourceLoader.Load<PackedScene>(GuardModelPath));
+
+                    if (scene != null)
+                    {
+                        var newModel = scene.Instantiate<Node3D>();
+                        newModel.Name = "HumanoidModel";
+                        newModel.Transform = new Transform3D(
+                            new Basis(new Vector3(-1f, 0f, 0f), new Vector3(0f, 1f, 0f), new Vector3(0f, 0f, -1f)),
+                            Vector3.Zero);
+                        AddChild(newModel);
+                        currentModel = newModel;
+                    }
+                }
+
+                _currentAnim = "";
+                if (currentModel != null)
+                {
+                    BindActiveModel(currentModel);
+                }
+                _activeTeamModel = team;
+            }
+
+            RawModelHeight = targetRawHeight;
+            ApplyTeamScale(targetStandHeight);
         }
 
         private static int FindFirstBone(Skeleton3D sk, params string[] names)
@@ -169,6 +250,7 @@ namespace Gameplay.Characters
 
         public void ConfigureLocalFirstPerson(bool isLocalFirstPerson)
         {
+            _isLocalFirstPerson = isLocalFirstPerson;
             uint layer = isLocalFirstPerson ? 2u : 1u;
             for (int i = 0; i < _meshes.Count; i++)
             {
@@ -189,6 +271,10 @@ namespace Gameplay.Characters
 
         public void SetAppearance(Color color, float alpha, bool visible)
         {
+            _lastColor = color;
+            _lastAlpha = alpha;
+            _lastVisible = visible;
+
             if (_mat != null)
             {
                 _mat.Transparency = alpha < 0.995f
@@ -219,7 +305,7 @@ namespace Gameplay.Characters
             _heavyFollowThroughTimer = 0f;
             _currentAnim = "";
             if (_parryShieldArc != null) _parryShieldArc.Visible = false;
-            PlayAnim(PickAnim("Idle_Loop", "Sneak2", "Sneak"), blend: 0.0, forceRestart: true);
+            PlayAnim(PickAnim("Idle_Loop", "Idle", "Sneak2", "Sneak"), blend: 0.0, forceRestart: true);
         }
 
         public override void _Process(double delta)
@@ -309,7 +395,7 @@ namespace Gameplay.Characters
             }
             else if (_isParryingPose)
             {
-                targetAnim = PickAnim("Idle_Loop", "Sword_Idle", "Sneak2", "Sneak");
+                targetAnim = PickAnim("Idle_Loop", "Idle", "Sword_Idle", "Sneak2", "Sneak");
             }
             else if (isWindingUp)
             {
@@ -326,13 +412,13 @@ namespace Gameplay.Characters
             }
             else if (!isOnFloor)
             {
-                targetAnim = PickAnim("Jump_Loop", "Sprint", "Jog");
+                targetAnim = PickAnim("Jump_Loop", "Jump", "Sprint", "Jog");
             }
             else if (isCrouching)
             {
                 targetAnim = horizontalSpeed > 0.2f
-                    ? PickAnim("Crouch_Fwd_Loop", "Sneak", "Sneak2")
-                    : PickAnim("Crouch_Idle_Loop", "Sneak2", "Sneak");
+                    ? PickAnim("Crouch_Fwd_Loop", "Crouch_Fwd", "Sneak", "Sneak2")
+                    : PickAnim("Crouch_Idle_Loop", "Crouch_Idle", "Sneak2", "Sneak");
             }
             else if (isSprinting && horizontalSpeed > 4.5f)
             {
@@ -340,20 +426,31 @@ namespace Gameplay.Characters
             }
             else if (horizontalSpeed > 2.8f)
             {
-                targetAnim = PickAnim("Jog_Fwd_Loop", "Jog", "Walk_Loop");
+                targetAnim = PickAnim("Jog_Fwd_Loop", "Jog_Fwd", "Jog", "Walk_Loop", "Walk");
             }
             else if (horizontalSpeed > 0.25f)
             {
-                targetAnim = PickAnim("Walk_Loop", "Sneak", "Jog");
+                targetAnim = PickAnim("Walk_Loop", "Walk", "Sneak", "Jog");
             }
             else
             {
-                targetAnim = PickAnim("Idle_Loop", "Sneak2", "Sneak");
+                targetAnim = PickAnim("Idle_Loop", "Idle", "Sneak2", "Sneak");
             }
 
             if (!string.IsNullOrEmpty(targetAnim))
             {
                 PlayAnim(targetAnim, blend: 0.14, forceRestart: isOneShot);
+            }
+
+            if (_animPlayer != null)
+            {
+                bool isGirlRigWithoutIdle = !_animPlayer.HasAnimation("Idle_Loop")
+                    && !_animPlayer.HasAnimation("Idle")
+                    && !_animPlayer.HasAnimation("Crouch_Idle_Loop")
+                    && !_animPlayer.HasAnimation("Crouch_Idle");
+                _animPlayer.SpeedScale = (isGirlRigWithoutIdle && horizontalSpeed <= 0.15f && !ShowcaseIdleFullSpeed)
+                    ? 0.22f
+                    : 1.0f;
             }
         }
 
