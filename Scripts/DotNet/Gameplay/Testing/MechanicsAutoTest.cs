@@ -327,6 +327,33 @@ namespace Gameplay.Testing
             artifact.Throw(player.GlobalPosition + Vector3.Up * 0.6f, new Vector3(0f, 1f, 0f), null);
             await WaitPhysicsFrames(4);
             AssertTrue(match.State == MatchManager.MatchState.RoundOver && match.Winner == MatchManager.RoundWinner.Guards, "Guard catching airborne throw intercepts & wins round");
+
+            match.RequestRestartRound();
+            await WaitFrames(3);
+
+            // 18. Jump stamina regen fix: stamina must NOT refill on jump frame or while airborne, refills once grounded
+            player.ApplyTeam(TeamRole.Kid);
+            player.CurrentStamina = 40f;
+            player.UpdateStamina(isOnFloor: true, jumpedThisFrame: true, isSprintingOnGround: false, dt: 0.25f);
+            AssertTrue(Mathf.IsEqualApprox(player.CurrentStamina, 40f), $"Stamina does NOT refill on jump frame (stamina={player.CurrentStamina:F2})");
+            player.UpdateStamina(isOnFloor: false, jumpedThisFrame: false, isSprintingOnGround: false, dt: 0.5f);
+            AssertTrue(Mathf.IsEqualApprox(player.CurrentStamina, 40f), $"Stamina does NOT refill while airborne (stamina={player.CurrentStamina:F2})");
+            player.UpdateStamina(isOnFloor: true, jumpedThisFrame: false, isSprintingOnGround: true, dt: 0.25f);
+            AssertTrue(Mathf.IsEqualApprox(player.CurrentStamina, 40f), $"Stamina does NOT refill while sprinting (stamina={player.CurrentStamina:F2})");
+            player.UpdateStamina(isOnFloor: true, jumpedThisFrame: false, isSprintingOnGround: false, dt: 0.5f);
+            AssertTrue(player.CurrentStamina > 45f, $"Stamina refills normally once grounded & not sprinting (stamina={player.CurrentStamina:F2})");
+
+            // 19. Girl.glb model + animator clips wired on DummyKidHidePatrol
+            var girlDummy = arena.GetNodeOrNull<DummyPlayer>("DummyKidHidePatrol");
+            var girlVisual = girlDummy?.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+            bool hasAllGirlAnims = girlVisual != null
+                && girlVisual.HasAnimation("Jog")
+                && girlVisual.HasAnimation("Sneak")
+                && girlVisual.HasAnimation("Sneak2")
+                && girlVisual.HasAnimation("Sprint");
+            AssertTrue(hasAllGirlAnims, "Girl.glb dummy has Jog, Sneak, Sneak2, and Sprint animations");
+            AssertTrue(girlVisual != null && !string.IsNullOrEmpty(girlVisual.CurrentAnimation) && girlVisual.CurrentAnimation != "T",
+                $"Girl.glb dummy actively plays non-T animation ('{girlVisual?.CurrentAnimation}')");
         }
 
         private async Task RunNetHostTests()

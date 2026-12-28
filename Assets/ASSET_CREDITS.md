@@ -45,3 +45,32 @@ All 3D models, character animations, and PBR textures in `Assets/Models/`, `Asse
 ## 3. Earlier Realistic Factory Library (Retained — Poly Haven CC0 1.0)
 All 39 Poly Haven 1K glTF props remain in `res://Assets/Models/Factory/` (several such as `security_camera_01`, `television_02`, `classic_laptop`, `WetFloorSign_01`, `korean_fire_extinguisher_01`, `fire_alarm`, `rubber_duck_toy`, `gamepad`, `football`, `baseball_01`, `baseball_bat` are actively used in-game!) and the 8 industrial PBR sets remain in `res://Assets/Textures/Factory/` & `res://Assets/Materials/Factory/`.
 Open `res://Scenes/AssetShowcase.tscn` to browse the Poly Haven library.
+
+---
+
+## 4. Additional Stylized Packs & Character Model (Added 2026-12-28)
+
+### Custom Character Model (`res://Assets/Models/Characters/Girl.glb`)
+- Provided directly by the team animator with embedded animations: `Jog`, `Sneak`, `Sneak2`, `Sprint` (plus bind pose `T`).
+- Wired into `res://Scenes/DummyGirlPrefab.tscn` (`DummyKidHidePatrol` in `MechanicsTestArena.tscn`) cycling through all four locomotion clips.
+
+### Mint.gg (`res://Assets/Models/Stylized/MintGG/`)
+- Source: [Mint.gg — Tall Wooden Side Table](https://mint.gg/free-3d-models/tall-wooden-side-table)
+- `tall-wooden-side-table.glb`
+
+### Grab3D — Cozy Factory Automation Kit (`res://Assets/Models/Stylized/Grab3D_CozyFactory/`)
+- Source: [Grab3D Cozy Factory Automation](https://grab3d.com/kits/cozy-factory-automation/)
+- 30 stylized factory automation GLBs (packers, sorters, conveyors, silos, robot arms, status light towers, pallets, tanks, booths).
+
+### Grab3D — Cozy Industrial Kit (`res://Assets/Models/Stylized/Grab3D_CozyIndustrial/`)
+- Source: [Grab3D Cozy Industrial](https://grab3d.com/kits/cozy-industrial/)
+- 37 stylized industrial GLBs (control panels, boilers, barrels, storage boxes, pipes, cranes, electrical cabinets, catwalks, stairs).
+
+### Poly.pizza — Building Kit (`res://Assets/Models/Stylized/PolyPizza_BuildingKit/`)
+- Source: [Poly.pizza Building Kit](https://poly.pizza/bundle/Building-Kit-HMVCsp80XU) by **Kenney** — **CC0 1.0**
+- 79 modular low-poly building GLBs (walls, roofs, windows, doors, overhangs, gutters).
+
+### Sketchfab Cereal Boxes (Manual Download — Login Required)
+- `res://Assets/Models/Stylized/CerealBoxes/README.txt` lists the two CC Attribution Sketchfab cereal box links for manual download (Sketchfab anonymous API returns HTTP 401):
+  - [Cornflakes](https://sketchfab.com/3d-models/cornflakes-0c30ec1902474589a486c2826f6773b2) (CC BY 4.0)
+  - [Cereal Box Game Prop](https://sketchfab.com/3d-models/cereal-box-game-prop-6067b40cce464a149cf80ab695287a21) (CC BY 4.0)

@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://testarena1"]
 
 [ext_resource type="PackedScene" path="res://Scenes/DummyPrefab.tscn" id="2_dummy"]
+[ext_resource type="PackedScene" path="res://Scenes/DummyGirlPrefab.tscn" id="2_dummygirl"]
 [ext_resource type="PackedScene" path="res://Scenes/Transporter.tscn" id="3_transporter"]
 [ext_resource type="PackedScene" path="res://Scenes/HideSpot.tscn" id="4_hidespot"]
 [ext_resource type="PackedScene" uid="uid://securitycam" path="res://Scenes/SecurityCamera.tscn" id="5_camera"]
@@ -72,6 +73,19 @@
 [ext_resource type="PackedScene" path="res://Assets/Models/Factory/Toys/football/football_1k.gltf" id="71_ball"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Factory/Toys/baseball_bat/baseball_bat_1k.gltf" id="72_bat"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Factory/Toys/baseball_01/baseball_01_1k.gltf" id="73_bball"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/MintGG/tall-wooden-side-table.glb" id="74_mint_table"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-box-packer.glb" id="75_cf_packer"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-sorting-machine.glb" id="76_cf_sorter"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-material-silo.glb" id="77_cf_silo"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-status-light-tower.glb" id="78_cf_tower"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-pallet-loaded.glb" id="79_cf_pallet"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/industrial-control-panel.glb" id="80_ci_panel"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/boiler.glb" id="81_ci_boiler"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/barrel-stack.glb" id="82_ci_barrels"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/storage-box.glb" id="83_ci_sbox"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Wall_Window_Wide.glb" id="84_pp_win"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Column_Wide.glb" id="85_pp_col"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Red_Door.glb" id="86_pp_rdoor"]
 
 [sub_resource type="Environment" id="Environment_dusk"]
 background_mode = 1
@@ -585,6 +599,48 @@ transform = Transform3D(0.707, 0.707, 0, 0, 0, -1, -0.707, 0.707, 0, -2.1, 0.53,
 [node name="Baseball" parent="Environment/FactoryDecor" instance=ExtResource("73_bball")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.65, 0.54, 8.2)
 
+[node name="GuardSideTable" parent="Environment/FactoryDecor" instance=ExtResource("74_mint_table")]
+transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 18.1, 0.5, -14.2)
+
+[node name="CozyBoxPacker" parent="Environment/FactoryDecor" instance=ExtResource("75_cf_packer")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -14.2, 0.5, 11.4)
+
+[node name="CozySortingMachine" parent="Environment/FactoryDecor" instance=ExtResource("76_cf_sorter")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.4, 0.5, 16.0)
+
+[node name="CozyMaterialSilo" parent="Environment/FactoryDecor" instance=ExtResource("77_cf_silo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.4, 0.5, -16.8)
+
+[node name="CozyStatusTower" parent="Environment/FactoryDecor" instance=ExtResource("78_cf_tower")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, -13.8, 0.5, 1.0)
+
+[node name="CozyLoadedPallet" parent="Environment/FactoryDecor" instance=ExtResource("79_cf_pallet")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 14.2, 0.5, 13.8)
+
+[node name="IndustrialControlPanel" parent="Environment/FactoryDecor" instance=ExtResource("80_ci_panel")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.8, 0.5, -10.5)
+
+[node name="IndustrialBoiler" parent="Environment/FactoryDecor" instance=ExtResource("81_ci_boiler")]
+transform = Transform3D(0, 0, 0.95, 0, 0.95, 0, -0.95, 0, 0, 7.8, 0.5, -16.8)
+
+[node name="IndustrialBarrelStack" parent="Environment/FactoryDecor" instance=ExtResource("82_ci_barrels")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.2, 0.5, -5.8)
+
+[node name="IndustrialStorageBox" parent="Environment/FactoryDecor" instance=ExtResource("83_ci_sbox")]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, -6.2, 0.5, 16.5)
+
+[node name="BuildingWindowAccent" parent="Environment/FactoryDecor" instance=ExtResource("84_pp_win")]
+transform = Transform3D(0, 0, 1.25, 0, 1.25, 0, -1.25, 0, 0, -12.8, 1.1, -19.25)
+
+[node name="BuildingColumnLeft" parent="Environment/FactoryDecor" instance=ExtResource("85_pp_col")]
+transform = Transform3D(1.05, 0, 0, 0, 2.0, 0, 0, 0, 1.05, -6.6, 0.5, -8.0)
+
+[node name="BuildingColumnRight" parent="Environment/FactoryDecor" instance=ExtResource("85_pp_col")]
+transform = Transform3D(1.05, 0, 0, 0, 2.0, 0, 0, 0, 1.05, 7.4, 0.5, -8.0)
+
+[node name="BuildingAccentDoor" parent="Environment/FactoryDecor" instance=ExtResource("86_pp_rdoor")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 19.22, 0.5, 12.0)
+
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="Environment" unique_id=365278624]
 transform = Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75, 0.433013, 0, 10, 0)
 light_energy = 0.48
@@ -615,13 +671,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.0, 0.5, 1.0)
 Team = 0
 Mode = 0
 
-[node name="DummyKidHidePatrol" parent="." unique_id=2147000101 instance=ExtResource("2_dummy")]
+[node name="DummyKidHidePatrol" parent="." unique_id=2147000101 instance=ExtResource("2_dummygirl")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.0, 0.5, 3.0)
 Team = 0
 Mode = 3
 PatrolPointA = Vector3(-9, 0.5, 3)
 PatrolPointB = Vector3(-9, 0.5, -5)
 HideSpotCenter = Vector3(-9, 0.5, -1)
+ShowcaseAnimatorClips = true
 
 [node name="DummyGuardAggressive" parent="." unique_id=1618146434 instance=ExtResource("2_dummy")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.5, -3.5)

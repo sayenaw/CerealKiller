@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bl2e7e7nln6th"
+path.s3tc="res://.godot/imported/pipe-elbow_pipe-elbow_body_metallic-pipe-elbow_body_roughness.jpg-79e9b53bbe127d26ef44e562087f3d34.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "f828a29ca3dd51e2d06bb17d9b564a96"
+}
+
+[deps]
+
+source_file="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/pipe-elbow_pipe-elbow_body_metallic-pipe-elbow_body_roughness.jpg"
+dest_files=["res://.godot/imported/pipe-elbow_pipe-elbow_body_metallic-pipe-elbow_body_roughness.jpg-79e9b53bbe127d26ef44e562087f3d34.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

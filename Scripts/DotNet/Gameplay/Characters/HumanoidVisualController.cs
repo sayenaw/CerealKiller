@@ -7,6 +7,7 @@ namespace Gameplay.Characters
     public partial class HumanoidVisualController : Node3D
     {
         public const float RawMannequinHeight = 1.83f;
+        [Export] public float RawModelHeight = 1.83f;
 
         private readonly List<MeshInstance3D> _meshes = new();
         private AnimationPlayer _animPlayer;
@@ -27,6 +28,9 @@ namespace Gameplay.Characters
         private float _parryBlend = 0f;
         private float _heavyFollowThroughTimer = 0f;
 
+        public string CurrentAnimation => _currentAnim;
+        public bool HasAnimation(string name) => _animPlayer != null && _animPlayer.HasAnimation(name);
+
         public override void _Ready()
         {
             Node searchRoot = GetNodeOrNull<Node>("HumanoidModel") ?? this;
@@ -36,10 +40,10 @@ namespace Gameplay.Characters
 
             if (_skeleton != null)
             {
-                _boneUpperArmL = _skeleton.FindBone("DEF-upper_arm.L");
-                _boneForearmL = _skeleton.FindBone("DEF-forearm.L");
-                _boneUpperArmR = _skeleton.FindBone("DEF-upper_arm.R");
-                _boneForearmR = _skeleton.FindBone("DEF-forearm.R");
+                _boneUpperArmL = FindFirstBone(_skeleton, "DEF-upper_arm.L", "arm_stretch.l");
+                _boneForearmL = FindFirstBone(_skeleton, "DEF-forearm.L", "forearm_stretch.l");
+                _boneUpperArmR = FindFirstBone(_skeleton, "DEF-upper_arm.R", "arm_stretch.r");
+                _boneForearmR = FindFirstBone(_skeleton, "DEF-forearm.R", "forearm_stretch.r");
             }
 
             // Third-person translucent parry shield arc shown during Parry guard stance
@@ -82,7 +86,7 @@ namespace Gameplay.Characters
             {
                 foreach (string animName in _animPlayer.GetAnimationList())
                 {
-                    if (animName.EndsWith("_Loop"))
+                    if (animName.EndsWith("_Loop") || animName is "Jog" or "Sneak" or "Sneak2" or "Sprint")
                     {
                         var anim = _animPlayer.GetAnimation(animName);
                         if (anim != null)
@@ -92,12 +96,40 @@ namespace Gameplay.Characters
                     }
                 }
 
-                PlayAnim("Idle_Loop", blend: 0.0, forceRestart: true);
+                PlayAnim(PickAnim("Idle_Loop", "Sneak2", "Sneak"), blend: 0.0, forceRestart: true);
             }
             else
             {
                 GD.PushWarning($"[HumanoidVisualController] No AnimationPlayer found under '{Name}'.");
             }
+        }
+
+        private static int FindFirstBone(Skeleton3D sk, params string[] names)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                int idx = sk.FindBone(names[i]);
+                if (idx >= 0) return idx;
+            }
+            return -1;
+        }
+
+        private string PickAnim(params string[] candidates)
+        {
+            if (_animPlayer == null) return "";
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                if (_animPlayer.HasAnimation(candidates[i])) return candidates[i];
+            }
+            return "";
+        }
+
+        public void PlayForcedLoop(string animName)
+        {
+            if (_animPlayer == null || !_animPlayer.HasAnimation(animName)) return;
+            var anim = _animPlayer.GetAnimation(animName);
+            if (anim != null) anim.LoopMode = Animation.LoopModeEnum.Linear;
+            PlayAnim(animName, blend: 0.0, forceRestart: true);
         }
 
         private void FindMeshesRecursive(Node node)
@@ -150,7 +182,8 @@ namespace Gameplay.Characters
 
         public void ApplyTeamScale(float targetStandHeight)
         {
-            float factor = Mathf.Max(targetStandHeight / RawMannequinHeight, 0.1f);
+            float baseH = RawModelHeight > 0.05f ? RawModelHeight : RawMannequinHeight;
+            float factor = Mathf.Max(targetStandHeight / baseH, 0.1f);
             Scale = Vector3.One * factor;
         }
 
@@ -186,7 +219,7 @@ namespace Gameplay.Characters
             _heavyFollowThroughTimer = 0f;
             _currentAnim = "";
             if (_parryShieldArc != null) _parryShieldArc.Visible = false;
-            PlayAnim("Idle_Loop", blend: 0.0, forceRestart: true);
+            PlayAnim(PickAnim("Idle_Loop", "Sneak2", "Sneak"), blend: 0.0, forceRestart: true);
         }
 
         public override void _Process(double delta)
@@ -250,7 +283,9 @@ namespace Gameplay.Characters
                     _wasDead = true;
                     _wasWindingUp = false;
                     _heavyFollowThroughTimer = 0f;
-                    PlayAnim("Death01", blend: 0.1, forceRestart: true);
+                    string deathAnim = PickAnim("Death01");
+                    if (!string.IsNullOrEmpty(deathAnim)) PlayAnim(deathAnim, blend: 0.1, forceRestart: true);
+                    else _animPlayer.Stop(keepState: true);
                 }
                 return;
             }
@@ -269,57 +304,62 @@ namespace Gameplay.Characters
 
             if (melee != null && melee.IsStunned)
             {
-                targetAnim = "Hit_Chest";
+                targetAnim = PickAnim("Hit_Chest", "Sneak2", "Sneak");
                 isOneShot = _currentAnim != targetAnim;
             }
             else if (_isParryingPose)
             {
-                targetAnim = _animPlayer.HasAnimation("Idle_Loop") ? "Idle_Loop" : "Sword_Idle";
+                targetAnim = PickAnim("Idle_Loop", "Sword_Idle", "Sneak2", "Sneak");
             }
             else if (isWindingUp)
             {
-                targetAnim = "Punch_Enter";
+                targetAnim = PickAnim("Punch_Enter", "Sneak", "Sneak2");
             }
             else if (_heavyFollowThroughTimer > 0f)
             {
-                targetAnim = "Punch_Cross";
+                targetAnim = PickAnim("Punch_Cross", "Sprint", "Jog");
             }
             else if (melee != null && melee.IsLightAttacking)
             {
-                targetAnim = "Punch_Jab";
+                targetAnim = PickAnim("Punch_Jab", "Sprint", "Jog");
                 isOneShot = _currentAnim != targetAnim;
             }
             else if (!isOnFloor)
             {
-                targetAnim = "Jump_Loop";
+                targetAnim = PickAnim("Jump_Loop", "Sprint", "Jog");
             }
             else if (isCrouching)
             {
-                targetAnim = horizontalSpeed > 0.2f ? "Crouch_Fwd_Loop" : "Crouch_Idle_Loop";
+                targetAnim = horizontalSpeed > 0.2f
+                    ? PickAnim("Crouch_Fwd_Loop", "Sneak", "Sneak2")
+                    : PickAnim("Crouch_Idle_Loop", "Sneak2", "Sneak");
             }
             else if (isSprinting && horizontalSpeed > 4.5f)
             {
-                targetAnim = "Sprint_Loop";
+                targetAnim = PickAnim("Sprint_Loop", "Sprint", "Jog");
             }
             else if (horizontalSpeed > 2.8f)
             {
-                targetAnim = "Jog_Fwd_Loop";
+                targetAnim = PickAnim("Jog_Fwd_Loop", "Jog", "Walk_Loop");
             }
             else if (horizontalSpeed > 0.25f)
             {
-                targetAnim = "Walk_Loop";
+                targetAnim = PickAnim("Walk_Loop", "Sneak", "Jog");
             }
             else
             {
-                targetAnim = "Idle_Loop";
+                targetAnim = PickAnim("Idle_Loop", "Sneak2", "Sneak");
             }
 
-            PlayAnim(targetAnim, blend: 0.14, forceRestart: isOneShot);
+            if (!string.IsNullOrEmpty(targetAnim))
+            {
+                PlayAnim(targetAnim, blend: 0.14, forceRestart: isOneShot);
+            }
         }
 
         private void PlayAnim(string animName, double blend, bool forceRestart)
         {
-            if (_animPlayer == null || !_animPlayer.HasAnimation(animName)) return;
+            if (_animPlayer == null || string.IsNullOrEmpty(animName) || !_animPlayer.HasAnimation(animName)) return;
             if (!forceRestart && _currentAnim == animName && _animPlayer.IsPlaying()) return;
 
             _currentAnim = animName;

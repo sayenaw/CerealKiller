@@ -638,6 +638,15 @@ namespace Gameplay.Characters
             }
         }
 
+        public void UpdateStamina(bool isOnFloor, bool jumpedThisFrame, bool isSprintingOnGround, float dt)
+        {
+            if (isOnFloor && !jumpedThisFrame && !isSprintingOnGround)
+            {
+                CurrentStamina += StaminaRegenRate * dt;
+            }
+            CurrentStamina = Mathf.Clamp(CurrentStamina, 0f, MaxStamina);
+        }
+
         public override void _PhysicsProcess(double delta)
         {
             float dt = (float)delta;
@@ -748,6 +757,7 @@ namespace Gameplay.Characters
 
             Vector3 newVelocity = Velocity;
             float speed = _walkSpeed;
+            bool jumpedThisFrame = false;
 
             if (isOnFloor)
             {
@@ -777,6 +787,7 @@ namespace Gameplay.Characters
                 {
                     newVelocity.Y = _jumpVelocity;
                     CurrentStamina -= 10f;
+                    jumpedThisFrame = true;
                     _airSpeedCap = Mathf.Max(_walkSpeed, new Vector2(newVelocity.X, newVelocity.Z).Length());
                 }
             }
@@ -803,13 +814,10 @@ namespace Gameplay.Characters
                 newVelocity.Z = horizVel.Y;
             }
 
-            if (!IsSprintPressed || direction == Vector3.Zero || !isOnFloor)
-            {
-                CurrentStamina += StaminaRegenRate * dt;
-            }
+            bool isSprintingOnGround = isOnFloor && IsSprintPressed && direction != Vector3.Zero && !IsCrouchPressed;
+            UpdateStamina(isOnFloor, jumpedThisFrame, isSprintingOnGround, dt);
 
             Velocity = newVelocity;
-            CurrentStamina = Mathf.Clamp(CurrentStamina, 0f, MaxStamina);
 
             if (_camera != null)
             {

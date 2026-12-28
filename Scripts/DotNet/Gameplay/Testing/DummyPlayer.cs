@@ -20,6 +20,7 @@ namespace Gameplay.Testing
         [Export] public float PauseAtEnds = 1.4f;
         [Export] public float PauseInsideHideSpot = 2.5f;
         [Export] public float HideFadeDuration = 0.65f;
+        [Export] public bool ShowcaseAnimatorClips = false;
 
         public bool IsHidden { get; private set; } = false;
         public bool IsDead { get; private set; } = false;
@@ -244,7 +245,17 @@ namespace Gameplay.Testing
                     }
                     break;
                 case DummyMode.HideSpotPatrol:
-                    _modeLabel.Text = $"{teamTag} Hide Spot Patrol\nWalks into smoke (fades out) & back out";
+                    if (ShowcaseAnimatorClips)
+                    {
+                        string animName = _humanoidVisual != null && !string.IsNullOrEmpty(_humanoidVisual.CurrentAnimation)
+                            ? _humanoidVisual.CurrentAnimation
+                            : "Sneak";
+                        _modeLabel.Text = $"{teamTag} Girl Model\nAnim: {animName}";
+                    }
+                    else
+                    {
+                        _modeLabel.Text = $"{teamTag} Hide Spot Patrol\nWalks into smoke (fades out) & back out";
+                    }
                     _modeBaseColor = new Color(0.35f, 0.95f, 0.65f);
                     break;
             }
@@ -330,7 +341,25 @@ namespace Gameplay.Testing
             ApplyVisibility(alpha, combatColor);
 
             float horizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
-            _humanoidVisual?.UpdateAnimation(horizSpeed, IsOnFloor(), false, false, _combat, isDead: false);
+            bool animCrouching = false;
+            bool animSprinting = false;
+            if (Mode == DummyMode.HideSpotPatrol && ShowcaseAnimatorClips)
+            {
+                if (_patrolPauseTimer > 0f)
+                {
+                    animCrouching = true;
+                }
+                else if (_patrolStep == 0 || _patrolStep == 2)
+                {
+                    animCrouching = true;
+                }
+                else if (_patrolStep == 3)
+                {
+                    animSprinting = true;
+                }
+                UpdateModeLabel();
+            }
+            _humanoidVisual?.UpdateAnimation(horizSpeed, IsOnFloor(), animCrouching, animSprinting, _combat, isDead: false);
 
             if (_combat == null || MatchManager.IsRoundOver) return;
 
@@ -429,9 +458,20 @@ namespace Gameplay.Testing
             }
             else
             {
+                float moveSpeed = PatrolSpeed;
+                if (ShowcaseAnimatorClips)
+                {
+                    moveSpeed = _patrolStep switch
+                    {
+                        0 => 2.2f, // Sneak
+                        1 => 3.4f, // Jog
+                        2 => 2.2f, // Sneak
+                        _ => 5.2f  // Sprint
+                    };
+                }
                 Vector3 dir = toTarget / dist;
-                vel.X = dir.X * PatrolSpeed;
-                vel.Z = dir.Z * PatrolSpeed;
+                vel.X = dir.X * moveSpeed;
+                vel.Z = dir.Z * moveSpeed;
 
                 float targetYaw = Mathf.Atan2(-dir.X, -dir.Z);
                 Vector3 rot = Rotation;
