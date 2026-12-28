@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Gameplay.Characters;
 using Gameplay.Match;
+using Gameplay.Multiplayer.Steam;
 using Gameplay.Teams;
 using Gameplay.Testing;
 
@@ -15,6 +16,9 @@ namespace Gameplay.Multiplayer
 
         public bool IsOnline => Multiplayer.HasMultiplayerPeer() && !(Multiplayer.MultiplayerPeer is OfflineMultiplayerPeer);
         public bool IsHost => !IsOnline || Multiplayer.IsServer();
+        public bool IsSteamSession { get; private set; } = false;
+        public SteamService Steam { get; private set; }
+        public ulong ActiveSteamLobbyId => Steam?.CurrentLobbyId ?? 0UL;
         public bool IncludeDummiesInMatch { get; set; } = true;
         public int LastPort { get; private set; } = 7777;
         public string LastStatus { get; private set; } = "";
@@ -38,12 +42,41 @@ namespace Gameplay.Multiplayer
         {
             _playerScene = ResourceLoader.Load<PackedScene>("res://Scenes/PlayerPrefab.tscn");
             AttachMultiplayerHooks();
+
+            Steam = new SteamService();
+            Steam.StatusChanged += OnSteamStatusChanged;
+            Steam.LobbyInviteAccepted += OnSteamLobbyInviteAccepted;
+            Steam.Initialize();
+
             CallDeferred(nameof(HandleCommandLineArgs));
+        }
+
+        public override void _Process(double delta)
+        {
+            Steam?.RunCallbacks();
         }
 
         public override void _ExitTree()
         {
+            if (Steam != null)
+            {
+                Steam.StatusChanged -= OnSteamStatusChanged;
+                Steam.LobbyInviteAccepted -= OnSteamLobbyInviteAccepted;
+                Steam.Shutdown();
+            }
             if (Instance == this) Instance = null;
+        }
+
+        private void OnSteamStatusChanged(string msg)
+        {
+            LastStatus = msg;
+            EmitSignal(SignalName.StatusChanged, msg);
+        }
+
+        private void OnSteamLobbyInviteAccepted(ulong lobbyId)
+        {
+            SetStatus($"Accepting Steam invite to lobby {lobbyId}...");
+            _ = JoinSteamLobbyAsync(lobbyId, GameSessionConfig.StartingTeam);
         }
 
         private void AttachMultiplayerHooks()
@@ -137,6 +170,14 @@ namespace Gameplay.Multiplayer
             else if (doJoin)
             {
                 JoinGame(ip, port, preferredTeam: teamSpecified ? team : TeamRole.Guard);
+            }
+            else if (Steam != null)
+            {
+                ulong pendingLobby = Steam.ConsumePendingJoinLobbyId();
+                if (pendingLobby != 0)
+                {
+                    _ = JoinSteamLobbyAsync(pendingLobby, teamSpecified ? team : GameSessionConfig.StartingTeam);
+                }
             }
         }
 
@@ -244,6 +285,102 @@ namespace Gameplay.Multiplayer
             return Error.Ok;
         }
 
+        public async Task<Error> HostSteamGameAsync(bool includeDummies = true, TeamRole hostTeam = TeamRole.Kid)
+        {
+            Disconnect();
+
+            if (Steam == null || !Steam.IsAvailable)
+            {
+                string msg = "Steam is not running! Open Steam desktop app to host online.";
+                SetStatus(msg);
+                EmitSignal(SignalName.ConnectionFailed, msg);
+                return Error.Unavailable;
+            }
+
+            _activeLevelPath = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
+                ? "res://Scenes/MechanicsTestArena.tscn"
+                : GameSessionConfig.SelectedLevelPath;
+
+            var lobby = await Steam.CreateLobbyAsync(4, _activeLevelPath, includeDummies);
+            if (!lobby.HasValue)
+            {
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return Error.CantCreate;
+            }
+
+            var peer = new SteamMultiplayerPeer();
+            Error err = peer.CreateHost(Steam.LocalSteamId);
+            if (err != Error.Ok)
+            {
+                Steam.LeaveLobby();
+                SetStatus($"Could not open Steam relay socket ({err}).");
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return err;
+            }
+
+            Multiplayer.MultiplayerPeer = peer;
+            IsSteamSession = true;
+            IncludeDummiesInMatch = includeDummies;
+            GameSessionConfig.StartingTeam = hostTeam;
+            _peerTeams[1] = hostTeam;
+
+            SetStatus($"Hosting Steam Lobby {lobby.Value.Id.Value}! Invite friends or share ID.");
+            GetTree().ChangeSceneToFile(_activeLevelPath);
+            return Error.Ok;
+        }
+
+        public async Task<Error> JoinSteamLobbyAsync(ulong lobbyId, TeamRole preferredTeam = TeamRole.Guard)
+        {
+            Disconnect();
+
+            if (Steam == null || !Steam.IsAvailable)
+            {
+                string msg = "Steam is not running! Open Steam desktop app to join online.";
+                SetStatus(msg);
+                EmitSignal(SignalName.ConnectionFailed, msg);
+                return Error.Unavailable;
+            }
+
+            var lobby = await Steam.JoinLobbyByIdAsync(lobbyId);
+            if (!lobby.HasValue)
+            {
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return Error.CantConnect;
+            }
+
+            Steamworks.SteamId hostSteamId = lobby.Value.Owner.Id;
+            if (hostSteamId.Value == 0)
+            {
+                Steam.LeaveLobby();
+                SetStatus("Could not determine lobby host Steam ID.");
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return Error.CantConnect;
+            }
+
+            string mapPath = lobby.Value.GetData("map");
+            if (!string.IsNullOrEmpty(mapPath))
+            {
+                GameSessionConfig.SelectedLevelPath = mapPath;
+                _activeLevelPath = mapPath;
+            }
+
+            var peer = new SteamMultiplayerPeer();
+            Error err = peer.CreateClient(Steam.LocalSteamId, hostSteamId);
+            if (err != Error.Ok)
+            {
+                Steam.LeaveLobby();
+                SetStatus($"Could not connect via Steam Relay ({err}).");
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return err;
+            }
+
+            Multiplayer.MultiplayerPeer = peer;
+            IsSteamSession = true;
+            GameSessionConfig.StartingTeam = preferredTeam;
+            SetStatus($"Connecting to {lobby.Value.Owner.Name} via Steam Relay...");
+            return Error.Ok;
+        }
+
         public void Disconnect()
         {
             _peerTeams.Clear();
@@ -252,6 +389,8 @@ namespace Gameplay.Multiplayer
                 Multiplayer.MultiplayerPeer.Close();
             }
             Multiplayer.MultiplayerPeer = new OfflineMultiplayerPeer();
+            IsSteamSession = false;
+            Steam?.LeaveLobby();
         }
 
         public void LaunchSecondLocalInstance(string ip, int port, TeamRole team)

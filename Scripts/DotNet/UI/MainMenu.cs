@@ -1,5 +1,7 @@
 using Godot;
+using System.Collections.Generic;
 using Gameplay.Multiplayer;
+using Gameplay.Multiplayer.Steam;
 using Gameplay.Teams;
 
 namespace Gameplay.UI
@@ -29,8 +31,17 @@ namespace Gameplay.UI
         private LineEdit _ipField;
         private LineEdit _portField;
         private CheckBox _dummiesCheck;
+        private CheckBox _steamDummiesCheck;
         private CheckBox _upnpCheck;
         private Label _netStatusLabel;
+        private Label _steamBadgeLabel;
+        private LineEdit _lobbyIdField;
+        private VBoxContainer _lobbyListBox;
+        private Button _steamTabBtn;
+        private Button _lanTabBtn;
+        private VBoxContainer _steamTabContent;
+        private VBoxContainer _lanTabContent;
+        private bool _steamRefreshedOnce = false;
 
         public override void _Ready()
         {
@@ -55,6 +66,7 @@ namespace Gameplay.UI
                     _netStatusLabel.Text = NetworkManager.Instance.LastStatus;
                 }
             }
+            RefreshSteamBadge();
         }
 
         public override void _ExitTree()
@@ -215,7 +227,16 @@ namespace Gameplay.UI
             {
                 bool show = !_multiplayerPanel.Visible;
                 _multiplayerPanel.Visible = show;
-                if (show) _howToPanel.Visible = false;
+                if (show)
+                {
+                    _howToPanel.Visible = false;
+                    RefreshSteamBadge();
+                    if (!_steamRefreshedOnce && NetworkManager.Instance?.Steam?.IsAvailable == true)
+                    {
+                        _steamRefreshedOnce = true;
+                        RefreshSteamLobbiesAsync();
+                    }
+                }
             };
             btnStack.AddChild(mpBtn);
 
@@ -294,21 +315,130 @@ namespace Gameplay.UI
             heading.AddThemeFontSizeOverride("font_size", 30);
             vbox.AddChild(heading);
 
+            // Tab switcher: Steam Online (default) | LAN / Direct IP
+            var tabRow = new HBoxContainer();
+            tabRow.AddThemeConstantOverride("separation", 8);
+            vbox.AddChild(tabRow);
+
+            _steamTabBtn = CreateButton("Steam Online", AccentHoney, Colors.White, new Vector2(0f, 38f), 17);
+            _steamTabBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _steamTabBtn.Pressed += () => SetMultiplayerTab(useSteam: true);
+            tabRow.AddChild(_steamTabBtn);
+
+            _lanTabBtn = CreateButton("LAN / Direct IP", SoftOat, TextCocoa, new Vector2(0f, 38f), 17);
+            _lanTabBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _lanTabBtn.Pressed += () => SetMultiplayerTab(useSteam: false);
+            tabRow.AddChild(_lanTabBtn);
+
+            // --- Steam Online Tab ---
+            _steamTabContent = new VBoxContainer();
+            _steamTabContent.AddThemeConstantOverride("separation", 8);
+            vbox.AddChild(_steamTabContent);
+
+            _steamBadgeLabel = new Label
+            {
+                Text = "Checking Steam status...",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                Modulate = TextCocoa
+            };
+            if (_bodyFont != null) _steamBadgeLabel.AddThemeFontOverride("font", _bodyFont);
+            _steamBadgeLabel.AddThemeFontSizeOverride("font_size", 13);
+            _steamTabContent.AddChild(_steamBadgeLabel);
+
+            _steamDummiesCheck = new CheckBox
+            {
+                Text = "Include test dummies (Host)",
+                ButtonPressed = true,
+                Modulate = TextCocoa
+            };
+            if (_bodyFont != null) _steamDummiesCheck.AddThemeFontOverride("font", _bodyFont);
+            _steamTabContent.AddChild(_steamDummiesCheck);
+
+            var steamActionRow = new HBoxContainer();
+            steamActionRow.AddThemeConstantOverride("separation", 8);
+            _steamTabContent.AddChild(steamActionRow);
+
+            var hostSteamBtn = CreateButton("Host Steam Lobby", AccentHoney, Colors.White, new Vector2(0f, 42f), 18);
+            hostSteamBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            hostSteamBtn.Pressed += () =>
+            {
+                _ = NetworkManager.Instance?.HostSteamGameAsync(_steamDummiesCheck.ButtonPressed, GameSessionConfig.StartingTeam);
+            };
+            steamActionRow.AddChild(hostSteamBtn);
+
+            var refreshBtn = CreateButton("Refresh Lobbies", AccentSky, Colors.White, new Vector2(0f, 42f), 18);
+            refreshBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            refreshBtn.Pressed += () => RefreshSteamLobbiesAsync();
+            steamActionRow.AddChild(refreshBtn);
+
+            var lobbyScroll = new ScrollContainer
+            {
+                CustomMinimumSize = new Vector2(0f, 118f),
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+            };
+            var scrollBg = new PanelContainer();
+            scrollBg.AddThemeStyleboxOverride("panel", CreateInsetStyle());
+            scrollBg.AddChild(lobbyScroll);
+            _steamTabContent.AddChild(scrollBg);
+
+            _lobbyListBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            _lobbyListBox.AddThemeConstantOverride("separation", 6);
+            lobbyScroll.AddChild(_lobbyListBox);
+            PopulateLobbyListPlaceholder("Click Refresh Lobbies to find games.");
+
+            var idJoinRow = new HBoxContainer();
+            idJoinRow.AddThemeConstantOverride("separation", 8);
+            _steamTabContent.AddChild(idJoinRow);
+
+            _lobbyIdField = CreateLineEdit("", "Paste Steam Lobby ID...");
+            _lobbyIdField.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            idJoinRow.AddChild(_lobbyIdField);
+
+            var joinIdBtn = CreateButton("Join Lobby ID", AccentSky, Colors.White, new Vector2(132f, 36f), 16);
+            joinIdBtn.Pressed += () =>
+            {
+                string raw = _lobbyIdField.Text?.Trim() ?? "";
+                if (ulong.TryParse(raw, out ulong lobbyId) && lobbyId > 0)
+                {
+                    _ = NetworkManager.Instance?.JoinSteamLobbyAsync(lobbyId, GameSessionConfig.StartingTeam);
+                }
+                else
+                {
+                    OnNetworkStatusChanged("Enter a valid numeric Steam Lobby ID.");
+                }
+            };
+            idJoinRow.AddChild(joinIdBtn);
+
+            var steamTip = new Label
+            {
+                Text = "Zero port forwarding! Powered by Steam Relay (AppID 480 dev mode).",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                Modulate = TextMocha
+            };
+            if (_bodyFont != null) steamTip.AddThemeFontOverride("font", _bodyFont);
+            steamTip.AddThemeFontSizeOverride("font_size", 12);
+            _steamTabContent.AddChild(steamTip);
+
+            // --- LAN / Direct IP Tab ---
+            _lanTabContent = new VBoxContainer { Visible = false };
+            _lanTabContent.AddThemeConstantOverride("separation", 8);
+            vbox.AddChild(_lanTabContent);
+
             var ipLabel = new Label { Text = "Host IP Address", Modulate = TextCocoa };
             if (_bodyFont != null) ipLabel.AddThemeFontOverride("font", _bodyFont);
             ipLabel.AddThemeFontSizeOverride("font_size", 13);
-            vbox.AddChild(ipLabel);
+            _lanTabContent.AddChild(ipLabel);
 
             _ipField = CreateLineEdit("127.0.0.1", "127.0.0.1 or friend's IP");
-            vbox.AddChild(_ipField);
+            _lanTabContent.AddChild(_ipField);
 
             var portLabel = new Label { Text = "Port (UDP)", Modulate = TextCocoa };
             if (_bodyFont != null) portLabel.AddThemeFontOverride("font", _bodyFont);
             portLabel.AddThemeFontSizeOverride("font_size", 13);
-            vbox.AddChild(portLabel);
+            _lanTabContent.AddChild(portLabel);
 
             _portField = CreateLineEdit("7777", "7777");
-            vbox.AddChild(_portField);
+            _lanTabContent.AddChild(_portField);
 
             _dummiesCheck = new CheckBox
             {
@@ -317,7 +447,7 @@ namespace Gameplay.UI
                 Modulate = TextCocoa
             };
             if (_bodyFont != null) _dummiesCheck.AddThemeFontOverride("font", _bodyFont);
-            vbox.AddChild(_dummiesCheck);
+            _lanTabContent.AddChild(_dummiesCheck);
 
             _upnpCheck = new CheckBox
             {
@@ -326,11 +456,11 @@ namespace Gameplay.UI
                 Modulate = TextCocoa
             };
             if (_bodyFont != null) _upnpCheck.AddThemeFontOverride("font", _bodyFont);
-            vbox.AddChild(_upnpCheck);
+            _lanTabContent.AddChild(_upnpCheck);
 
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 10);
-            vbox.AddChild(row);
+            _lanTabContent.AddChild(row);
 
             var hostBtn = CreateButton("Host Game", AccentHoney, Colors.White, new Vector2(184f, 44f), 20);
             hostBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -357,11 +487,21 @@ namespace Gameplay.UI
                 TeamRole otherTeam = GameSessionConfig.StartingTeam == TeamRole.Kid ? TeamRole.Guard : TeamRole.Kid;
                 NetworkManager.Instance?.LaunchSecondLocalInstance("127.0.0.1", port, otherTeam);
             };
-            vbox.AddChild(localBtn);
+            _lanTabContent.AddChild(localBtn);
+
+            var tip = new Label
+            {
+                Text = "Same PC: Open 2nd Window (127.0.0.1)  ·  LAN: Host IP  ·  Online: Steam tab or Tailscale/ZeroTier/Playit.gg",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                Modulate = TextMocha
+            };
+            if (_bodyFont != null) tip.AddThemeFontOverride("font", _bodyFont);
+            tip.AddThemeFontSizeOverride("font_size", 12);
+            _lanTabContent.AddChild(tip);
 
             _netStatusLabel = new Label
             {
-                Text = "Ready! Host first, then join or open a 2nd window.",
+                Text = "Ready! Host a Steam lobby, or switch to LAN for 2 local windows.",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 Modulate = TextMocha
             };
@@ -369,17 +509,119 @@ namespace Gameplay.UI
             _netStatusLabel.AddThemeFontSizeOverride("font_size", 13);
             vbox.AddChild(_netStatusLabel);
 
-            var tip = new Label
+            SetMultiplayerTab(useSteam: true);
+            return panel;
+        }
+
+        private void SetMultiplayerTab(bool useSteam)
+        {
+            if (_steamTabContent != null) _steamTabContent.Visible = useSteam;
+            if (_lanTabContent != null) _lanTabContent.Visible = !useSteam;
+            if (_steamTabBtn != null) ApplyButtonStyle(_steamTabBtn, useSteam ? AccentHoney : SoftOat, useSteam);
+            if (_lanTabBtn != null) ApplyButtonStyle(_lanTabBtn, !useSteam ? AccentSky : SoftOat, !useSteam);
+            if (_steamTabBtn != null) _steamTabBtn.AddThemeColorOverride("font_color", useSteam ? Colors.White : TextCocoa);
+            if (_lanTabBtn != null) _lanTabBtn.AddThemeColorOverride("font_color", !useSteam ? Colors.White : TextCocoa);
+            if (_steamTabBtn != null) _steamTabBtn.AddThemeColorOverride("font_hover_color", useSteam ? Colors.White : TextCocoa);
+            if (_lanTabBtn != null) _lanTabBtn.AddThemeColorOverride("font_hover_color", !useSteam ? Colors.White : TextCocoa);
+        }
+
+        private void RefreshSteamBadge()
+        {
+            if (_steamBadgeLabel == null || !IsInstanceValid(_steamBadgeLabel)) return;
+            var steam = NetworkManager.Instance?.Steam;
+            if (steam != null && steam.IsAvailable)
             {
-                Text = "Same PC: 127.0.0.1  ·  LAN: Host IP  ·  Free Online: Tailscale / ZeroTier / Playit.gg (UDP) or UPnP",
+                _steamBadgeLabel.Text = $"Steam Online: {steam.LocalPlayerName} (AppID {steam.ActiveAppId})";
+                _steamBadgeLabel.Modulate = new Color(0.18f, 0.52f, 0.25f);
+            }
+            else
+            {
+                _steamBadgeLabel.Text = "Steam Offline — open the Steam app for online lobbies (or use LAN tab).";
+                _steamBadgeLabel.Modulate = new Color(0.68f, 0.34f, 0.16f);
+            }
+        }
+
+        private async void RefreshSteamLobbiesAsync()
+        {
+            var steam = NetworkManager.Instance?.Steam;
+            if (steam == null || !steam.IsAvailable)
+            {
+                RefreshSteamBadge();
+                PopulateLobbyListPlaceholder("Open Steam desktop app to browse online lobbies.");
+                return;
+            }
+
+            PopulateLobbyListPlaceholder("Searching Steam lobbies...");
+            List<SteamLobbyInfo> lobbies = await steam.RefreshLobbiesAsync();
+            if (!IsInstanceValid(_lobbyListBox)) return;
+
+            ClearLobbyList();
+            if (lobbies.Count == 0)
+            {
+                PopulateLobbyListPlaceholder("No open CerealKiller lobbies found. Host one!");
+                return;
+            }
+
+            foreach (SteamLobbyInfo info in lobbies)
+            {
+                ulong id = info.LobbyId;
+                var btn = CreateButton(
+                    $"Join: {info.HostName} · {info.MapDisplayName} ({info.MemberCount}/{info.MaxMembers})",
+                    SoftOat,
+                    TextCocoa,
+                    new Vector2(0f, 34f),
+                    14);
+                btn.Pressed += () =>
+                {
+                    _ = NetworkManager.Instance?.JoinSteamLobbyAsync(id, GameSessionConfig.StartingTeam);
+                };
+                _lobbyListBox.AddChild(btn);
+            }
+        }
+
+        private void ClearLobbyList()
+        {
+            if (_lobbyListBox == null) return;
+            foreach (Node child in _lobbyListBox.GetChildren())
+            {
+                child.QueueFree();
+            }
+        }
+
+        private void PopulateLobbyListPlaceholder(string text)
+        {
+            ClearLobbyList();
+            if (_lobbyListBox == null) return;
+            var lbl = new Label
+            {
+                Text = text,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 Modulate = TextMocha
             };
-            if (_bodyFont != null) tip.AddThemeFontOverride("font", _bodyFont);
-            tip.AddThemeFontSizeOverride("font_size", 12);
-            vbox.AddChild(tip);
+            if (_bodyFont != null) lbl.AddThemeFontOverride("font", _bodyFont);
+            lbl.AddThemeFontSizeOverride("font_size", 13);
+            _lobbyListBox.AddChild(lbl);
+        }
 
-            return panel;
+        private static StyleBoxFlat CreateInsetStyle()
+        {
+            return new StyleBoxFlat
+            {
+                BgColor = BgCream,
+                BorderColor = BorderCaramel,
+                BorderWidthLeft = 2,
+                BorderWidthRight = 2,
+                BorderWidthTop = 2,
+                BorderWidthBottom = 2,
+                CornerRadiusBottomLeft = 10,
+                CornerRadiusBottomRight = 10,
+                CornerRadiusTopLeft = 10,
+                CornerRadiusTopRight = 10,
+                ContentMarginLeft = 8,
+                ContentMarginRight = 8,
+                ContentMarginTop = 8,
+                ContentMarginBottom = 8
+            };
         }
 
         private int ParsePort()
