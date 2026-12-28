@@ -24,6 +24,8 @@ namespace Gameplay.UI
         private Button _guardBtn;
         private Button _restartBtn;
         private Button _lightsBtn;
+        private HBoxContainer _steamRow;
+        private Button _copyLobbyBtn;
         private FontFile _goofyFont;
         private FontFile _bodyFont;
 
@@ -142,6 +144,33 @@ namespace Gameplay.UI
                 RefreshLabels();
             };
             vbox.AddChild(_lightsBtn);
+
+            _steamRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, Visible = false };
+            _steamRow.AddThemeConstantOverride("separation", 10);
+            vbox.AddChild(_steamRow);
+
+            var inviteBtn = CreateButton("Invite Steam Friend", AccentSky, Colors.White, new Vector2(180f, 40f), 16);
+            inviteBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            inviteBtn.Pressed += () => NetworkManager.Instance?.Steam?.OpenInviteOverlay();
+            _steamRow.AddChild(inviteBtn);
+
+            _copyLobbyBtn = CreateButton("Copy Lobby ID", SoftOat, TextCocoa, new Vector2(160f, 40f), 16);
+            _copyLobbyBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _copyLobbyBtn.Pressed += () =>
+            {
+                ulong id = NetworkManager.Instance?.ActiveSteamLobbyId ?? 0UL;
+                if (id == 0) return;
+                DisplayServer.ClipboardSet(id.ToString());
+                _copyLobbyBtn.Text = "Copied!";
+                GetTree().CreateTimer(1.5).Timeout += () =>
+                {
+                    if (_copyLobbyBtn != null && IsInstanceValid(_copyLobbyBtn))
+                    {
+                        _copyLobbyBtn.Text = "Copy Lobby ID";
+                    }
+                };
+            };
+            _steamRow.AddChild(_copyLobbyBtn);
 
             var menuBtn = CreateButton("Main Menu", SoftOat, TextCocoa, new Vector2(0f, 40f), 18);
             menuBtn.Pressed += () =>
@@ -281,6 +310,14 @@ namespace Gameplay.UI
             {
                 _lightsBtn.Disabled = !isHost;
                 _lightsBtn.Text = MatchManager.IsDarkPhase ? "Toggle Lights (Dark)" : "Toggle Lights (On)";
+            }
+
+            if (_steamRow != null)
+            {
+                bool showSteam = NetworkManager.Instance != null
+                    && NetworkManager.Instance.IsSteamSession
+                    && NetworkManager.Instance.ActiveSteamLobbyId != 0;
+                _steamRow.Visible = showSteam;
             }
         }
 

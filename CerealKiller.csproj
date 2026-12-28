@@ -4,4 +4,22 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>CerealKiller</RootNamespace>
   </PropertyGroup>
+  <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
+    <Reference Include="Facepunch.Steamworks.Win64">
+      <HintPath>ThirdParty\Steamworks\Facepunch.Steamworks.Win64.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <Reference Include="Facepunch.Steamworks.Posix">
+      <HintPath>ThirdParty\Steamworks\Facepunch.Steamworks.Posix.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="steam_api64.dll" Condition="Exists('steam_api64.dll')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="steam_appid.txt" Condition="Exists('steam_appid.txt')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
 </Project>
