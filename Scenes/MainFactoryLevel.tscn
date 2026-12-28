@@ -1,0 +1,296 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/Transporter.tscn" id="1_transporter"]
+[ext_resource type="PackedScene" path="res://Scenes/HideSpot.tscn" id="2_hidespot"]
+[ext_resource type="PackedScene" uid="uid://securitycam" path="res://Scenes/SecurityCamera.tscn" id="3_camera"]
+[ext_resource type="PackedScene" uid="uid://hackabledoor" path="res://Scenes/HackableDoor.tscn" id="4_door"]
+[ext_resource type="PackedScene" uid="uid://dwtwpm0yyetfj" path="res://Scenes/SecurityTerminal.tscn" id="5_term"]
+[ext_resource type="PackedScene" uid="uid://cereal_artifact" path="res://Scenes/CerealArtifact.tscn" id="6_cereal"]
+[ext_resource type="PackedScene" path="res://Scenes/ExitZone.tscn" id="7_exit"]
+[ext_resource type="PackedScene" path="res://Scenes/PauseMenu.tscn" id="8_pause"]
+[ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Match/MatchManager.cs" id="9_match"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulFloor_CerealTerrazzo.tres" id="10_floor_terrazzo"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulFloor_CheckeredGuard.tres" id="11_floor_guard"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulWall_ButterCream.tres" id="12_wall_cream"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulWall_MintPop.tres" id="13_wall_mint"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulWall_SkyTiles.tres" id="14_wall_sky"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulCeiling_SkyCream.tres" id="15_ceil_sky"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulTrim_HazardYellow.tres" id="16_hazard"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Conveyor/conveyor-long-stripe-sides.glb" id="17_conv"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Conveyor/cover-stripe-hopper.glb" id="18_hopper"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Conveyor/robot-arm-a.glb" id="19_arma"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Restaurant/kitchentable_A_large_decorated.gltf" id="20_ktable"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Restaurant/fridge_A_decorated.gltf" id="21_fridge"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Restaurant/crate.gltf" id="22_crate"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Furniture/couch_pillows.gltf" id="23_couch"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Furniture/shelf_B_large_decorated.gltf" id="24_shelf"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PrototypeBits/Barrel_A.gltf" id="25_barrel"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PrototypeBits/Box_A.gltf" id="26_box"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Factory/Toys/rubber_duck_toy/rubber_duck_toy_1k.gltf" id="27_duck"]
+
+[sub_resource type="Environment" id="Environment_NoGI"]
+background_mode = 1
+background_color = Color(0.1, 0.13, 0.22, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.5, 0.64, 0.78, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 2
+ssao_enabled = false
+ssil_enabled = false
+sdfgi_enabled = false
+glow_enabled = false
+adjustment_enabled = true
+adjustment_brightness = 1.04
+adjustment_saturation = 1.2
+
+[node name="MainFactoryLevel" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_NoGI")
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="LevelCSG" type="CSGCombiner3D" parent="Geometry"]
+use_collision = true
+
+[node name="Floor_Main" type="CSGBox3D" parent="Geometry/LevelCSG"]
+size = Vector3(60, 1, 50)
+material = ExtResource("10_floor_terrazzo")
+
+[node name="Ceiling_Main" type="CSGBox3D" parent="Geometry/LevelCSG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.75, 0)
+cast_shadow = 0
+size = Vector3(60, 0.5, 50)
+material = ExtResource("15_ceil_sky")
+
+[node name="OuterWall_North" type="CSGBox3D" parent="Geometry/LevelCSG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, -25)
+size = Vector3(60, 8, 1)
+material = ExtResource("12_wall_cream")
+
+[node name="OuterWall_South" type="CSGBox3D" parent="Geometry/LevelCSG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, 25)
+size = Vector3(60, 8, 1)
+material = ExtResource("12_wall_cream")
+
+[node name="OuterWall_West" type="CSGBox3D" parent="Geometry/LevelCSG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 4.5, 0)
+size = Vector3(1, 8, 50)
+material = ExtResource("12_wall_cream")
+
+[node name="OuterWall_East" type="CSGBox3D" parent="Geometry/LevelCSG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 4.5, 0)
+size = Vector3(1, 8, 50)
+material = ExtResource("12_wall_cream")
+
+[node name="DividerWall_Hallway" type="CSGBox3D" parent="Geometry/LevelCSG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, -8)
+size = Vector3(32, 8, 0.8)
+material = ExtResource("13_wall_mint")
+
+[node name="DividerWall_GuardRoom" type="CSGBox3D" parent="Geometry/LevelCSG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 4.5, -16.5)
+size = Vector3(0.8, 8, 17)
+material = ExtResource("14_wall_sky")
+
+[node name="DoorCutout_Example" type="CSGBox3D" parent="Geometry/LevelCSG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, -8)
+operation = 2
+size = Vector3(4.2, 3.2, 1.6)
+
+[node name="KidVentCutout_Example" type="CSGBox3D" parent="Geometry/LevelCSG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 1.25, -8)
+operation = 2
+size = Vector3(1.2, 1.55, 1.6)
+
+[node name="DoorCutout_GuardRoom" type="CSGBox3D" parent="Geometry/LevelCSG"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 2.05, -14)
+operation = 2
+size = Vector3(1.6, 3.2, 4.2)
+
+[node name="GuardRoomFloorAccent" type="CSGBox3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.8, 0.51, -16.5)
+size = Vector3(13, 0.04, 16)
+material = ExtResource("11_floor_guard")
+
+[node name="KidVentTrim" type="CSGBox3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 2.1, -8)
+size = Vector3(1.4, 0.2, 0.96)
+material = ExtResource("16_hazard")
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Lights"]
+transform = Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75, 0.433013, 0, 14, 0)
+light_energy = 0.48
+shadow_enabled = true
+
+[node name="Phase2FactoryLights" type="Node3D" parent="Lights"]
+
+[node name="CeilingLight_MainW" type="OmniLight3D" parent="Lights/Phase2FactoryLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 7.2, 6)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 2.8
+omni_range = 24.0
+
+[node name="CeilingLight_MainE" type="OmniLight3D" parent="Lights/Phase2FactoryLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 7.2, 6)
+light_color = Color(0.94, 0.97, 1, 1)
+light_energy = 2.8
+omni_range = 24.0
+
+[node name="CeilingLight_North" type="OmniLight3D" parent="Lights/Phase2FactoryLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, -16)
+light_color = Color(1, 0.96, 0.9, 1)
+light_energy = 2.6
+omni_range = 22.0
+
+[node name="CeilingLight_GuardRoom" type="OmniLight3D" parent="Lights/Phase2FactoryLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 7.2, -16)
+light_color = Color(1, 0.93, 0.8, 1)
+light_energy = 2.5
+omni_range = 18.0
+
+[node name="NightAccentLights" type="Node3D" parent="Lights"]
+
+[node name="NightLight_Cereal" type="OmniLight3D" parent="Lights/NightAccentLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, 12)
+light_color = Color(1, 0.82, 0.55, 1)
+light_energy = 1.2
+omni_range = 14.0
+
+[node name="NightLight_GuardRoom" type="OmniLight3D" parent="Lights/NightAccentLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 4.2, -16)
+light_color = Color(0.55, 0.88, 1, 1)
+light_energy = 1.3
+omni_range = 14.0
+
+[node name="Spawns" type="Node3D" parent="."]
+
+[node name="KidSpawn1" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.5, 14)
+
+[node name="KidSpawn2" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.5, 14)
+
+[node name="GuardSpawn1" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, -18)
+
+[node name="GuardSpawn2" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 0.5, -18)
+
+[node name="ArtifactSpawn" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 12)
+
+[node name="Gameplay" type="Node3D" parent="."]
+
+[node name="HackableDoor1" parent="Gameplay" instance=ExtResource("4_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -8)
+
+[node name="HackableDoor2" parent="Gameplay" instance=ExtResource("4_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 0.5, -14)
+
+[node name="SecurityCamera1" parent="Gameplay" node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("3_camera")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 4.5, -7.2)
+LinkedDoor = NodePath("../HackableDoor1")
+CameraName = "CAM-01 MAIN"
+
+[node name="SecurityCamera2" parent="Gameplay" node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("3_camera")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15.2, 4.5, -10.5)
+LinkedDoor = NodePath("../HackableDoor2")
+CameraName = "CAM-02 GUARD"
+
+[node name="SecurityTerminal1" parent="Gameplay" node_paths=PackedStringArray("TargetCamera", "ExtraCameras", "LinkedDoor") instance=ExtResource("5_term")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0.5, -22)
+TargetCamera = NodePath("../SecurityCamera1")
+ExtraCameras = [NodePath("../SecurityCamera2")]
+LinkedDoor = NodePath("../HackableDoor1")
+
+[node name="TransporterA" parent="Gameplay" node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("1_transporter")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0.5, 10)
+TargetTransporter = NodePath("../TransporterB")
+ReceivePoint = NodePath("ReceivePoint")
+StationName = "Transporter A"
+
+[node name="TransporterB" parent="Gameplay" node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("1_transporter")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0.5, 10)
+TargetTransporter = NodePath("../TransporterA")
+ReceivePoint = NodePath("ReceivePoint")
+StationName = "Transporter B"
+
+[node name="HideSpot1" parent="Gameplay" instance=ExtResource("2_hidespot")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 0.5, 2)
+
+[node name="HideSpot2" parent="Gameplay" instance=ExtResource("2_hidespot")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.5, -16)
+
+[node name="ExitZone" parent="Gameplay" instance=ExtResource("7_exit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -22)
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="StarterConveyor" parent="Props" instance=ExtResource("17_conv")]
+transform = Transform3D(0, 0, 1.4, 0, 1.4, 0, -1.4, 0, 0, -24, 0.5, 4)
+
+[node name="StarterDuck" parent="Props" instance=ExtResource("27_duck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.5, 16.5)
+
+[node name="AssetPalette_CopyFromHere" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0.5, -12)
+
+[node name="PaletteLabel" type="Label3D" parent="AssetPalette_CopyFromHere"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
+billboard = 1
+text = "ASSET PALETTE (Ctrl+D & drag into Props/)"
+font_size = 42
+
+[node name="Conveyor" parent="AssetPalette_CopyFromHere" instance=ExtResource("17_conv")]
+transform = Transform3D(1.4, 0, 0, 0, 1.4, 0, 0, 0, 1.4, 0, 0, 0)
+
+[node name="Hopper" parent="AssetPalette_CopyFromHere" instance=ExtResource("18_hopper")]
+transform = Transform3D(1.4, 0, 0, 0, 1.4, 0, 0, 0, 1.4, 3.5, 0, 0)
+
+[node name="RobotArm" parent="AssetPalette_CopyFromHere" instance=ExtResource("19_arma")]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 7, 0, 0)
+
+[node name="KitchenTable" parent="AssetPalette_CopyFromHere" instance=ExtResource("20_ktable")]
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, 0, 0, 4)
+
+[node name="Fridge" parent="AssetPalette_CopyFromHere" instance=ExtResource("21_fridge")]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 4, 0, 4)
+
+[node name="Crate" parent="AssetPalette_CopyFromHere" instance=ExtResource("22_crate")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 7.5, 0, 4)
+
+[node name="Couch" parent="AssetPalette_CopyFromHere" instance=ExtResource("23_couch")]
+transform = Transform3D(0.92, 0, 0, 0, 0.92, 0, 0, 0, 0.92, 0, 0, 8)
+
+[node name="Shelf" parent="AssetPalette_CopyFromHere" instance=ExtResource("24_shelf")]
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 4, 0, 8)
+
+[node name="Barrel" parent="AssetPalette_CopyFromHere" instance=ExtResource("25_barrel")]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 7.5, 0.475, 8)
+
+[node name="Box" parent="AssetPalette_CopyFromHere" instance=ExtResource("26_box")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 10, 0, 8)
+
+[node name="CerealArtifact" parent="." instance=ExtResource("6_cereal")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 12)
+
+[node name="Players" type="Node3D" parent="."]
+
+[node name="PlayerSpawner" type="MultiplayerSpawner" parent="."]
+_spawnable_scenes = PackedStringArray("res://Scenes/PlayerPrefab.tscn")
+spawn_path = NodePath("../Players")
+
+[node name="MatchManager" type="Node" parent="." node_paths=PackedStringArray("ArenaEnvironment", "ArenaDirectionalLight", "Phase2LightsRoot", "KidSpawnPoint", "GuardSpawnPoint", "ArtifactSpawnPoint", "PlayersContainer")]
+script = ExtResource("9_match")
+ArenaEnvironment = NodePath("../WorldEnvironment")
+ArenaDirectionalLight = NodePath("../Lights/DirectionalLight3D")
+Phase2LightsRoot = NodePath("../Lights/Phase2FactoryLights")
+KidSpawnPoint = NodePath("../Spawns/KidSpawn1")
+GuardSpawnPoint = NodePath("../Spawns/GuardSpawn1")
+ArtifactSpawnPoint = NodePath("../Spawns/ArtifactSpawn")
+PlayersContainer = NodePath("../Players")
+
+[node name="PauseMenu" parent="." instance=ExtResource("8_pause")]

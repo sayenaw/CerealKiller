@@ -20,12 +20,14 @@ namespace Gameplay.Match
         public static bool IsDarkPhase => Instance == null || Instance.CurrentPhase == LightingPhase.Phase1Dark;
 
         [Export] public float Phase1Duration = 60f;
+        [Export] public float GuardSecureDuration = 10f;
         [Export] public float BaseGuardRespawnTime = 4f;
         [Export] public float GuardRespawnScalePerMinute = 4f;
         [Export] public float MaxGuardRespawnTime = 20f;
 
         [Export] public WorldEnvironment ArenaEnvironment;
         [Export] public DirectionalLight3D ArenaDirectionalLight;
+        [Export] public Node3D Phase2LightsRoot;
         [Export] public Node3D KidSpawnPoint;
         [Export] public Node3D GuardSpawnPoint;
         [Export] public Node3D ArtifactSpawnPoint;
@@ -35,8 +37,13 @@ namespace Gameplay.Match
         public LightingPhase CurrentPhase { get; private set; } = LightingPhase.Phase1Dark;
         public RoundWinner Winner { get; private set; } = RoundWinner.None;
         public float ElapsedTime { get; private set; } = 0f;
+        public bool IsGuardSecuringCereal { get; private set; } = false;
+        public float GuardSecureRemaining { get; private set; } = 0f;
 
         private readonly Dictionary<Node3D, float> _pendingGuardRespawns = new();
+        private readonly List<Marker3D> _kidSpawns = new();
+        private readonly List<Marker3D> _guardSpawns = new();
+        private readonly List<(Light3D light, float baseEnergy)> _phase2Lights = new();
         private Vector3 _defaultArtifactSpawn = new(0f, 1.0f, 1.5f);
         private bool _lightsOverride = false;
         private float _clockSyncTimer = 0f;
@@ -46,6 +53,7 @@ namespace Gameplay.Match
         // Top UI — Stopwatch ONLY (no bars, no extra details)
         private CanvasLayer _hudLayer;
         private Label _timerLabel;
+        private Label _guardSecureBanner;
         private Label _statusBanner;
 
         // Round Over Panel (cute cream/cocoa palette)
@@ -72,12 +80,54 @@ namespace Gameplay.Match
             else if (Artifact.ActiveInstance != null) _defaultArtifactSpawn = Artifact.ActiveInstance.GlobalPosition;
 
             PlayersContainer ??= GetParent()?.GetNodeOrNull<Node3D>("Players");
+            CollectSpawnPoints();
+            CollectPhase2Lights();
 
             BuildMatchHud();
             ApplyLightingInstant();
             UpdateGuardFlashlights();
 
             NetworkManager.Instance?.OnArenaReady(GetParent(), PlayersContainer);
+        }
+
+        private void CollectSpawnPoints()
+        {
+            _kidSpawns.Clear();
+            _guardSpawns.Clear();
+
+            var spawnsNode = GetParent()?.GetNodeOrNull("Spawns");
+            if (spawnsNode != null)
+            {
+                foreach (Node child in spawnsNode.GetChildren())
+                {
+                    if (child is not Marker3D marker) continue;
+                    string n = marker.Name.ToString();
+                    if (n.StartsWith("KidSpawn")) _kidSpawns.Add(marker);
+                    else if (n.StartsWith("GuardSpawn")) _guardSpawns.Add(marker);
+                }
+            }
+
+            if (_kidSpawns.Count == 0 && KidSpawnPoint is Marker3D km) _kidSpawns.Add(km);
+            if (_guardSpawns.Count == 0 && GuardSpawnPoint is Marker3D gm) _guardSpawns.Add(gm);
+        }
+
+        private void CollectPhase2Lights()
+        {
+            _phase2Lights.Clear();
+            if (Phase2LightsRoot == null) return;
+            CollectLightsRecursive(Phase2LightsRoot);
+        }
+
+        private void CollectLightsRecursive(Node node)
+        {
+            if (node is Light3D light)
+            {
+                _phase2Lights.Add((light, light.LightEnergy));
+            }
+            foreach (Node child in node.GetChildren())
+            {
+                CollectLightsRecursive(child);
+            }
         }
 
         private void BuildMatchHud()
@@ -125,6 +175,27 @@ namespace Gameplay.Match
             if (goofyFont != null) _timerLabel.AddThemeFontOverride("font", goofyFont);
             _timerLabel.AddThemeFontSizeOverride("font_size", 28);
             topPill.AddChild(_timerLabel);
+
+            // Text-only urgent countdown shown ONLY while a Guard is holding a dropped cereal box
+            var secureCenter = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            secureCenter.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+            secureCenter.OffsetTop = 70;
+            secureCenter.OffsetBottom = 112;
+            _hudLayer.AddChild(secureCenter);
+
+            _guardSecureBanner = new Label
+            {
+                Text = "",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Visible = false,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Modulate = new Color(1f, 0.88f, 0.25f)
+            };
+            if (goofyFont != null) _guardSecureBanner.AddThemeFontOverride("font", goofyFont);
+            _guardSecureBanner.AddThemeFontSizeOverride("font_size", 26);
+            _guardSecureBanner.AddThemeColorOverride("font_outline_color", new Color(0.10f, 0.14f, 0.24f));
+            _guardSecureBanner.AddThemeConstantOverride("outline_size", 6);
+            secureCenter.AddChild(_guardSecureBanner);
 
             // Center respawn/eliminated banner (shown only when local player dies)
             var midCenter = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -260,8 +331,14 @@ namespace Gameplay.Match
 
         public bool IsGuardRespawning(Node3D guard) => _pendingGuardRespawns.ContainsKey(guard);
 
-        public Vector3 GetSpawnPosition(TeamRole role)
+        public Vector3 GetSpawnPosition(TeamRole role, int slotIndex = 0)
         {
+            var list = role == TeamRole.Kid ? _kidSpawns : _guardSpawns;
+            if (list.Count > 0)
+            {
+                int idx = Mathf.Abs(slotIndex) % list.Count;
+                return list[idx].GlobalPosition;
+            }
             if (role == TeamRole.Kid && KidSpawnPoint != null) return KidSpawnPoint.GlobalPosition;
             if (role == TeamRole.Guard && GuardSpawnPoint != null) return GuardSpawnPoint.GlobalPosition;
             return role == TeamRole.Kid ? new Vector3(0f, 0.5f, 4f) : new Vector3(12f, 0.5f, -13f);
@@ -310,6 +387,7 @@ namespace Gameplay.Match
         {
             if (!Multiplayer.IsServer()) return;
             RpcId(peerId, nameof(RpcSyncClockAndPhase), ElapsedTime, (int)CurrentPhase);
+            RpcId(peerId, nameof(RpcSyncGuardSecureTimer), IsGuardSecuringCereal, GuardSecureRemaining);
         }
 
         [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
@@ -318,6 +396,45 @@ namespace Gameplay.Match
             ElapsedTime = elapsed;
             CurrentPhase = (LightingPhase)phaseInt;
             UpdateGuardFlashlights();
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+        public void RpcSyncGuardSecureTimer(bool active, float remaining)
+        {
+            IsGuardSecuringCereal = active;
+            GuardSecureRemaining = Mathf.Max(0f, remaining);
+        }
+
+        public void OnArtifactCarrierChanged(PlayerCharacter carrier)
+        {
+            if (!Multiplayer.IsServer() || State != MatchState.Playing) return;
+
+            bool guardCarrying = carrier != null && IsInstanceValid(carrier) && !carrier.IsDead && carrier.Team == TeamRole.Guard;
+            if (guardCarrying)
+            {
+                if (!IsGuardSecuringCereal)
+                {
+                    IsGuardSecuringCereal = true;
+                    GuardSecureRemaining = GuardSecureDuration;
+                    GD.Print($"[MatchManager] Guard {carrier.Name} picked up the cereal! {GuardSecureDuration:F0}s secure countdown started.");
+                }
+                BroadcastGuardSecureTimer();
+            }
+            else if (IsGuardSecuringCereal)
+            {
+                IsGuardSecuringCereal = false;
+                GuardSecureRemaining = 0f;
+                GD.Print("[MatchManager] Guard cereal secure timer cancelled.");
+                BroadcastGuardSecureTimer();
+            }
+        }
+
+        private void BroadcastGuardSecureTimer()
+        {
+            if (NetworkManager.Instance != null && NetworkManager.Instance.IsOnline)
+            {
+                Rpc(nameof(RpcSyncGuardSecureTimer), IsGuardSecuringCereal, GuardSecureRemaining);
+            }
         }
 
         public void OnKidEscapedWithArtifact(PlayerCharacter kid)
@@ -347,15 +464,13 @@ namespace Gameplay.Match
                     RpcId(remoteKid.GetMultiplayerAuthority(), nameof(RpcShowLocalEliminated));
                 }
 
-                if (wasCarryingArtifact)
-                {
-                    BroadcastEndRound(RoundWinner.Guards, "Guard caught the cereal carrier!");
-                    return;
-                }
-
                 if (CountAliveKids() <= 0)
                 {
                     BroadcastEndRound(RoundWinner.Guards, "All Kids were caught!");
+                }
+                else if (wasCarryingArtifact)
+                {
+                    GD.Print("[MatchManager] Kid carrier eliminated — cereal dropped! Survive or Guards can secure it for 10s.");
                 }
             }
             else
@@ -411,6 +526,8 @@ namespace Gameplay.Match
             State = MatchState.RoundOver;
             Winner = (RoundWinner)winnerInt;
             ElapsedTime = finalTime;
+            IsGuardSecuringCereal = false;
+            GuardSecureRemaining = 0f;
             _pendingGuardRespawns.Clear();
             _localRespawnBannerTimer = 0f;
             _localPlayerEliminatedBanner = false;
@@ -445,6 +562,8 @@ namespace Gameplay.Match
             Winner = RoundWinner.None;
             ElapsedTime = 0f;
             CurrentPhase = LightingPhase.Phase1Dark;
+            IsGuardSecuringCereal = false;
+            GuardSecureRemaining = 0f;
             _lightsOverride = false;
             _pendingGuardRespawns.Clear();
             _localRespawnBannerTimer = 0f;
@@ -519,6 +638,28 @@ namespace Gameplay.Match
                         }
                     }
 
+                    if (IsGuardSecuringCereal)
+                    {
+                        var carrier = Artifact.ActiveInstance?.Carrier;
+                        if (carrier == null || !IsInstanceValid(carrier) || carrier.IsDead || carrier.Team != TeamRole.Guard)
+                        {
+                            IsGuardSecuringCereal = false;
+                            GuardSecureRemaining = 0f;
+                            BroadcastGuardSecureTimer();
+                        }
+                        else
+                        {
+                            GuardSecureRemaining -= dt;
+                            if (GuardSecureRemaining <= 0f)
+                            {
+                                IsGuardSecuringCereal = false;
+                                GuardSecureRemaining = 0f;
+                                BroadcastGuardSecureTimer();
+                                BroadcastEndRound(RoundWinner.Guards, "Guards secured the CerealKiller box for 10 seconds!");
+                            }
+                        }
+                    }
+
                     TickGuardRespawns(dt);
 
                     if (NetworkManager.Instance != null && NetworkManager.Instance.IsOnline)
@@ -528,8 +669,13 @@ namespace Gameplay.Match
                         {
                             _clockSyncTimer = 0f;
                             Rpc(nameof(RpcSyncClockAndPhase), ElapsedTime, (int)CurrentPhase);
+                            if (IsGuardSecuringCereal) BroadcastGuardSecureTimer();
                         }
                     }
+                }
+                else if (IsGuardSecuringCereal)
+                {
+                    GuardSecureRemaining = Mathf.Max(0f, GuardSecureRemaining - dt);
                 }
             }
 
@@ -609,6 +755,12 @@ namespace Gameplay.Match
                 ArenaEnvironment.Environment.AmbientLightEnergy = ambEnergy;
                 ArenaEnvironment.Environment.AmbientLightColor = ambColor;
             }
+            float p2Target = CurrentPhase == LightingPhase.Phase2LightsOn ? 1f : 0f;
+            for (int i = 0; i < _phase2Lights.Count; i++)
+            {
+                var (light, baseEnergy) = _phase2Lights[i];
+                if (IsInstanceValid(light)) light.LightEnergy = baseEnergy * p2Target;
+            }
         }
 
         private void UpdateLightingSmooth(float dt)
@@ -625,6 +777,15 @@ namespace Gameplay.Match
                 ArenaEnvironment.Environment.AmbientLightEnergy = Mathf.Lerp(ArenaEnvironment.Environment.AmbientLightEnergy, ambEnergy, t);
                 ArenaEnvironment.Environment.AmbientLightColor = ArenaEnvironment.Environment.AmbientLightColor.Lerp(ambColor, t);
             }
+            float p2Target = CurrentPhase == LightingPhase.Phase2LightsOn ? 1f : 0f;
+            for (int i = 0; i < _phase2Lights.Count; i++)
+            {
+                var (light, baseEnergy) = _phase2Lights[i];
+                if (IsInstanceValid(light))
+                {
+                    light.LightEnergy = Mathf.Lerp(light.LightEnergy, baseEnergy * p2Target, t);
+                }
+            }
         }
 
         private void UpdateStopwatchAndBanner()
@@ -632,6 +793,21 @@ namespace Gameplay.Match
             if (_timerLabel != null)
             {
                 _timerLabel.Text = FormatTime(ElapsedTime);
+            }
+
+            if (_guardSecureBanner != null)
+            {
+                bool showSecure = IsGuardSecuringCereal && State == MatchState.Playing;
+                _guardSecureBanner.Visible = showSecure;
+                if (showSecure)
+                {
+                    int secLeft = Mathf.CeilToInt(Mathf.Max(0f, GuardSecureRemaining));
+                    bool urgent = secLeft <= 3;
+                    _guardSecureBanner.Text = $"GUARD HAS CEREAL!  {secLeft}s";
+                    _guardSecureBanner.Modulate = urgent
+                        ? new Color(1f, 0.36f, 0.25f)
+                        : new Color(1f, 0.88f, 0.25f);
+                }
             }
 
             if (_statusBanner != null && State == MatchState.Playing)

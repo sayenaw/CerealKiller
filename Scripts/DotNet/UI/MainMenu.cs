@@ -21,6 +21,8 @@ namespace Gameplay.UI
 
         private Button _kidStartBtn;
         private Button _guardStartBtn;
+        private Button _testArenaBtn;
+        private Button _mainFactoryBtn;
         private PanelContainer _howToPanel;
         private PanelContainer _multiplayerPanel;
 
@@ -43,6 +45,7 @@ namespace Gameplay.UI
 
             BuildUi();
             RefreshTeamButtons();
+            RefreshMapButtons();
 
             if (NetworkManager.Instance != null)
             {
@@ -162,6 +165,35 @@ namespace Gameplay.UI
             };
             teamRow.AddChild(_guardStartBtn);
 
+            var mapCaption = new Label
+            {
+                Text = "Pick your map",
+                Modulate = TextCocoa
+            };
+            if (_bodyFont != null) mapCaption.AddThemeFontOverride("font", _bodyFont);
+            mapCaption.AddThemeFontSizeOverride("font_size", 14);
+            leftCol.AddChild(mapCaption);
+
+            var mapRow = new HBoxContainer();
+            mapRow.AddThemeConstantOverride("separation", 12);
+            leftCol.AddChild(mapRow);
+
+            _testArenaBtn = CreateButton("Test Arena", SoftOat, TextCocoa, new Vector2(180f, 40f), 19);
+            _testArenaBtn.Pressed += () =>
+            {
+                GameSessionConfig.SelectedLevelPath = "res://Scenes/MechanicsTestArena.tscn";
+                RefreshMapButtons();
+            };
+            mapRow.AddChild(_testArenaBtn);
+
+            _mainFactoryBtn = CreateButton("Main Factory", SoftOat, TextCocoa, new Vector2(180f, 40f), 19);
+            _mainFactoryBtn.Pressed += () =>
+            {
+                GameSessionConfig.SelectedLevelPath = "res://Scenes/MainFactoryLevel.tscn";
+                RefreshMapButtons();
+            };
+            mapRow.AddChild(_mainFactoryBtn);
+
             var btnStack = new VBoxContainer
             {
                 CustomMinimumSize = new Vector2(372f, 0f),
@@ -170,11 +202,11 @@ namespace Gameplay.UI
             btnStack.AddThemeConstantOverride("separation", 10);
             leftCol.AddChild(btnStack);
 
-            var playBtn = CreateButton("Play Solo (Test Arena)", AccentHoney, Colors.White, new Vector2(0f, 52f), 24);
+            var playBtn = CreateButton("Play Solo", AccentHoney, Colors.White, new Vector2(0f, 52f), 24);
             playBtn.Pressed += () =>
             {
                 if (NetworkManager.Instance != null) NetworkManager.Instance.StartSolo();
-                else GetTree().ChangeSceneToFile("res://Scenes/MechanicsTestArena.tscn");
+                else GetTree().ChangeSceneToFile(GameSessionConfig.SelectedLevelPath);
             };
             btnStack.AddChild(playBtn);
 
@@ -448,6 +480,13 @@ namespace Gameplay.UI
         {
             ApplyButtonStyle(_kidStartBtn, AccentHoney, GameSessionConfig.StartingTeam == TeamRole.Kid);
             ApplyButtonStyle(_guardStartBtn, AccentSky, GameSessionConfig.StartingTeam == TeamRole.Guard);
+        }
+
+        private void RefreshMapButtons()
+        {
+            bool isMain = GameSessionConfig.SelectedLevelPath.Contains("MainFactoryLevel");
+            ApplyButtonStyle(_testArenaBtn, SoftOat, !isMain);
+            ApplyButtonStyle(_mainFactoryBtn, SoftOat, isMain);
         }
     }
 }

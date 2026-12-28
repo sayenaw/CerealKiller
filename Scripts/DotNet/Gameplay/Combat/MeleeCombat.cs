@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using Gameplay.Characters;
 using Gameplay.Environment;
 using Gameplay.Multiplayer;
 using Gameplay.Teams;
@@ -242,6 +243,10 @@ namespace Gameplay.Combat
             _parryActiveTimer = 0f;
 
             EmitSignal(SignalName.Stunned, duration);
+            if (_owner is PlayerCharacter stunnedPc && stunnedPc.Team == TeamRole.Guard && stunnedPc.HasArtifact)
+            {
+                stunnedPc.CarriedArtifact.Drop(stunnedPc.GlobalPosition + Vector3.Up * 0.9f, stunnedPc);
+            }
             BroadcastVisualsIfChanged(force: true);
         }
 
@@ -340,6 +345,11 @@ namespace Gameplay.Combat
                 }
 
                 targetHealth?.TakeDamage(damage);
+
+                if (isHeavy && target is PlayerCharacter hitPc && hitPc.Team == TeamRole.Guard && hitPc.HasArtifact)
+                {
+                    hitPc.CarriedArtifact.Drop(hitPc.GlobalPosition + Vector3.Up * 0.9f, hitPc);
+                }
 
                 if (target is DummyPlayer dummy && dummy.IsHidden)
                 {

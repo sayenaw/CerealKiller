@@ -48,6 +48,7 @@ namespace Gameplay.Characters
         private CapsuleMesh _capsuleMesh;
         private StandardMaterial3D _mat;
         private HumanoidVisualController _humanoidVisual;
+        private FirstPersonCombatAnimator _fpAnimator;
         private Vector3 _lastVisualPos;
         private Label3D _overheadLabel;
 
@@ -114,6 +115,8 @@ namespace Gameplay.Characters
             _melee = GetNodeOrNull<MeleeCombat>("MeleeCombat");
             _throwing = GetNodeOrNull<ThrowingSystem>("ThrowingSystem");
             _healthSystem = GetNodeOrNull<HealthSystem>("HealthSystem");
+            _fpAnimator = GetNodeOrNull<FirstPersonCombatAnimator>("CameraPivot/FirstPersonHands");
+            _fpAnimator?.Bind(this, _melee);
 
             _teamLabel = GetNodeOrNull<Label>("HUD/Margin/VBox/TeamLabel");
             _healthBar = GetNodeOrNull<ProgressBar>("HUD/Margin/VBox/HealthBar");
@@ -307,7 +310,7 @@ namespace Gameplay.Characters
 
         public void ApplyTeam(TeamRole newTeam, bool teleportToSpawn = false)
         {
-            if (Multiplayer.IsServer() && HasArtifact && newTeam != TeamRole.Kid)
+            if (Multiplayer.IsServer() && HasArtifact)
             {
                 CarriedArtifact.Drop(GlobalPosition + Vector3.Up * 0.8f, this);
             }
@@ -358,6 +361,7 @@ namespace Gameplay.Characters
             }
 
             _humanoidVisual?.ApplyTeamScale(_standHeight);
+            _fpAnimator?.ApplyTeamColor(cfg.BaseColor);
 
             if (_cameraPivot != null)
             {
@@ -439,6 +443,7 @@ namespace Gameplay.Characters
             }
             _humanoidVisual?.ResetToAlive();
             _humanoidVisual?.SetAppearance(_baseTeamColor, 1f, true);
+            if (_fpAnimator != null && IsMultiplayerAuthority()) _fpAnimator.Visible = true;
             _lastVisualPos = pos;
 
             UpdateFlashlightVisibility();
@@ -448,9 +453,10 @@ namespace Gameplay.Characters
 
         public void SetHudVisible(bool visible)
         {
-            if (_hudLayer != null && IsMultiplayerAuthority())
+            if (IsMultiplayerAuthority())
             {
-                _hudLayer.Visible = visible;
+                if (_hudLayer != null) _hudLayer.Visible = visible;
+                if (_fpAnimator != null) _fpAnimator.Visible = visible && !IsDead;
             }
         }
 
@@ -483,8 +489,16 @@ namespace Gameplay.Characters
 
             if (Team == TeamRole.Guard)
             {
-                _cerealStatusLabel.Text = "Cereal: GUARD (Catch thrown box mid-air or eliminate carrier!)";
-                _cerealStatusLabel.Modulate = new Color(0.45f, 0.78f, 1f);
+                if (HasArtifact)
+                {
+                    _cerealStatusLabel.Text = "Cereal: SECURING! Hold for 10s to win! (Watch out for Heavy hits & Parries!)";
+                    _cerealStatusLabel.Modulate = new Color(1f, 0.85f, 0.2f);
+                }
+                else
+                {
+                    _cerealStatusLabel.Text = "Cereal: GUARD (Catch mid-air to win, or grab dropped box for 10s!)";
+                    _cerealStatusLabel.Modulate = new Color(0.45f, 0.78f, 1f);
+                }
             }
             else if (HasArtifact)
             {
@@ -588,6 +602,7 @@ namespace Gameplay.Characters
             if (_mesh != null) _mesh.Visible = false;
             _humanoidVisual?.UpdateAnimation(0f, true, false, false, _melee, isDead: true);
             _humanoidVisual?.SetAppearance(_baseTeamColor.Darkened(0.25f), 1f, true);
+            if (_fpAnimator != null) _fpAnimator.Visible = false;
             if (_overheadLabel != null) _overheadLabel.Visible = false;
             if (_guardFlashlight != null) _guardFlashlight.Visible = false;
         }

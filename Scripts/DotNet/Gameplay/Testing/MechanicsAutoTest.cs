@@ -249,16 +249,51 @@ namespace Gameplay.Testing
             await WaitFrames(3);
             AssertTrue(match.State == MatchManager.MatchState.Playing && !guardAgg.IsDead, "RestartRound resets match & revives dummies");
 
-            // 12. Guard kill-carrier win condition
+            // 12. First-person combat animator present on local player
+            var fpHands = player.GetNodeOrNull<FirstPersonCombatAnimator>("CameraPivot/FirstPersonHands");
+            AssertTrue(fpHands != null, "FirstPersonCombatAnimator wired on local player");
+
+            // 13. Killing Kid carrier drops cereal & keeps round playing while another Kid lives
             artifact.PickUp(player);
             pHealth.TakeDamage(999f);
             await WaitFrames(2);
-            AssertTrue(match.State == MatchManager.MatchState.RoundOver && match.Winner == MatchManager.RoundWinner.Guards, "Killing Kid carrying cereal ends round (Guards win)");
+            AssertTrue(match.State == MatchManager.MatchState.Playing && !artifact.IsCarried, "Killing Kid carrier drops cereal while another Kid lives");
+
+            // 14. Killing ALL remaining Kids immediately ends round (Guards win)
+            kidDummy.GetNode<HealthSystem>("HealthSystem").TakeDamage(999f);
+            var kidPatrol = arena.GetNodeOrNull<DummyPlayer>("DummyKidHidePatrol");
+            kidPatrol?.GetNode<HealthSystem>("HealthSystem").TakeDamage(999f);
+            await WaitFrames(2);
+            AssertTrue(match.State == MatchManager.MatchState.RoundOver && match.Winner == MatchManager.RoundWinner.Guards, "Eliminating all Kids immediately ends round (Guards win)");
 
             match.RequestRestartRound();
             await WaitFrames(3);
 
-            // 13. Guard mid-air interception win condition
+            // 15. Guard picks up dropped cereal -> 10s secure countdown starts; stun knocks it loose & cancels timer
+            player.ApplyTeam(TeamRole.Guard);
+            artifact.Drop(player.GlobalPosition + Vector3.Up * 0.5f, null);
+            await WaitPhysicsFrames(4);
+            AssertTrue(player.HasArtifact && match.IsGuardSecuringCereal && match.GuardSecureRemaining > 8.0f, $"Guard pickup of dropped cereal starts 10s timer ({match.GuardSecureRemaining:F2}s)");
+
+            pMelee.ApplyStun(0.5f);
+            await WaitFrames(2);
+            AssertTrue(!player.HasArtifact && !match.IsGuardSecuringCereal, "Stunning Guard carrier drops cereal and cancels 10s timer");
+
+            // 16. Guard holding cereal until timer expires wins the round
+            pMelee.ResetState();
+            float origSecure = match.GuardSecureDuration;
+            match.GuardSecureDuration = 0.5f;
+            artifact.Drop(player.GlobalPosition + Vector3.Up * 0.5f, null);
+            await WaitPhysicsFrames(4);
+            AssertTrue(player.HasArtifact && match.IsGuardSecuringCereal, "Guard re-grabbed cereal and restarted timer");
+            await ToSignal(GetTree().CreateTimer(0.75f), SceneTreeTimer.SignalName.Timeout);
+            match.GuardSecureDuration = origSecure;
+            AssertTrue(match.State == MatchManager.MatchState.RoundOver && match.Winner == MatchManager.RoundWinner.Guards, "Guard holding cereal until timer expires wins round");
+
+            match.RequestRestartRound();
+            await WaitFrames(3);
+
+            // 17. Guard mid-air interception win condition
             player.ApplyTeam(TeamRole.Guard);
             artifact.Throw(player.GlobalPosition + Vector3.Up * 0.6f, new Vector3(0f, 1f, 0f), null);
             await WaitPhysicsFrames(4);

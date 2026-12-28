@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 using Gameplay.Characters;
 using Gameplay.Teams;
 
@@ -7,18 +8,21 @@ namespace Gameplay.Environment
     public partial class SecurityTerminal : Node3D
     {
         [Export] public SecurityCamera TargetCamera;
+        [Export] public Godot.Collections.Array<SecurityCamera> ExtraCameras = new();
         [Export] public HackableDoor LinkedDoor;
 
         private Area3D _area;
         private Label3D _label;
         private PlayerCharacter _interactingPlayer;
         private bool _isViewingCamera = false;
+        private int _activeCamIndex = 0;
         private Camera3D _playerCamera;
 
         private CanvasLayer _overlayLayer;
         private Label _recLabel;
         private Label _statusLabel;
         private Label _alertLabel;
+        private Label _controlsLabel;
         private float _feedElapsed = 0f;
 
         public override void _Ready()
@@ -35,9 +39,32 @@ namespace Gameplay.Environment
             BuildCameraFeedOverlay();
         }
 
+        private List<SecurityCamera> GetAllCameras()
+        {
+            var list = new List<SecurityCamera>();
+            if (TargetCamera != null && IsInstanceValid(TargetCamera)) list.Add(TargetCamera);
+            if (ExtraCameras != null)
+            {
+                for (int i = 0; i < ExtraCameras.Count; i++)
+                {
+                    var c = ExtraCameras[i];
+                    if (c != null && IsInstanceValid(c) && !list.Contains(c)) list.Add(c);
+                }
+            }
+            return list;
+        }
+
+        private SecurityCamera GetActiveCamera()
+        {
+            var cams = GetAllCameras();
+            if (cams.Count == 0) return null;
+            if (_activeCamIndex < 0 || _activeCamIndex >= cams.Count) _activeCamIndex = 0;
+            return cams[_activeCamIndex];
+        }
+
         private HackableDoor GetControlledDoor()
         {
-            return LinkedDoor ?? TargetCamera?.LinkedDoor;
+            return GetActiveCamera()?.LinkedDoor ?? LinkedDoor ?? TargetCamera?.LinkedDoor;
         }
 
         private void BuildCameraFeedOverlay()
@@ -119,14 +146,14 @@ namespace Gameplay.Environment
             _statusLabel.AddThemeFontSizeOverride("font_size", 20);
             topRow.AddChild(_statusLabel);
 
-            var controlsLabel = new Label
+            _controlsLabel = new Label
             {
                 Text = "[A]/[D] Pan   |   [LMB] or [Q] Close / Open Door   |   [E] or [Esc] Exit",
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Modulate = new Color(0.85f, 1f, 0.88f, 0.9f)
             };
-            controlsLabel.AddThemeFontSizeOverride("font_size", 17);
-            bottomVBox.AddChild(controlsLabel);
+            _controlsLabel.AddThemeFontSizeOverride("font_size", 17);
+            bottomVBox.AddChild(_controlsLabel);
         }
 
         private void OnBodyEntered(Node3D body)
@@ -154,11 +181,50 @@ namespace Gameplay.Environment
 
         public override void _Input(InputEvent @event)
         {
-            if (_isViewingCamera && @event is InputEventKey keyEvent && keyEvent.Pressed && keyEvent.Keycode == Key.Escape)
+            if (!_isViewingCamera || @event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo) return;
+
+            if (keyEvent.Keycode == Key.Escape)
             {
                 ExitFeed();
                 GetViewport().SetInputAsHandled();
             }
+            else if (keyEvent.Keycode == Key.Tab)
+            {
+                SwitchCameraByDelta(1);
+                GetViewport().SetInputAsHandled();
+            }
+            else if (keyEvent.Keycode >= Key.Key1 && keyEvent.Keycode <= Key.Key9)
+            {
+                int idx = (int)(keyEvent.Keycode - Key.Key1);
+                SwitchCameraToIndex(idx);
+                GetViewport().SetInputAsHandled();
+            }
+        }
+
+        private void SwitchCameraByDelta(int delta)
+        {
+            var cams = GetAllCameras();
+            if (cams.Count <= 1) return;
+            SwitchCameraToIndex((_activeCamIndex + delta + cams.Count) % cams.Count);
+        }
+
+        private void SwitchCameraToIndex(int index)
+        {
+            var cams = GetAllCameras();
+            if (cams.Count == 0 || index < 0 || index >= cams.Count) return;
+
+            var oldCam = GetActiveCamera();
+            if (oldCam != null) oldCam.IsManuallyControlled = false;
+
+            _activeCamIndex = index;
+            var newCam = cams[_activeCamIndex];
+            var subCam = newCam.GetSubCamera();
+            if (subCam != null)
+            {
+                subCam.Current = true;
+                newCam.IsManuallyControlled = true;
+            }
+            UpdateOverlayHud();
         }
 
         public override void _Process(double delta)
@@ -227,12 +293,15 @@ namespace Gameplay.Environment
 
         private void UpdateOverlayHud()
         {
-            string camName = TargetCamera != null ? TargetCamera.CameraName : "CAM-01";
+            var cams = GetAllCameras();
+            var activeCam = GetActiveCamera();
+            string camName = activeCam != null ? activeCam.CameraName : "CAM-01";
+            string camCountTag = cams.Count > 1 ? $" ({_activeCamIndex + 1}/{cams.Count})" : "";
             bool recBlink = Mathf.Sin(Time.GetTicksMsec() * 0.006f) > 0f;
 
             if (_recLabel != null)
             {
-                _recLabel.Text = $"{(recBlink ? "●" : "○")} REC  {camName}  //  SECURITY FEED";
+                _recLabel.Text = $"{(recBlink ? "●" : "○")} REC  {camName}{camCountTag}  //  SECURITY FEED";
             }
 
             if (_statusLabel != null)
@@ -247,16 +316,24 @@ namespace Gameplay.Environment
 
             if (_alertLabel != null)
             {
-                _alertLabel.Text = (TargetCamera != null && TargetCamera.IsAlerted)
+                _alertLabel.Text = (activeCam != null && activeCam.IsAlerted)
                     ? "! INTRUDER DETECTED !"
                     : "";
+            }
+
+            if (_controlsLabel != null)
+            {
+                _controlsLabel.Text = cams.Count > 1
+                    ? "[Tab]/[1-9] Switch Cam   |   [A]/[D] Pan   |   [LMB]/[Q] Door   |   [E]/[Esc] Exit"
+                    : "[A]/[D] Pan   |   [LMB] or [Q] Close / Open Door   |   [E] or [Esc] Exit";
             }
         }
 
         private void ViewFeed()
         {
-            if (TargetCamera == null || _interactingPlayer == null || _interactingPlayer.Team != TeamRole.Guard) return;
-            var subCam = TargetCamera.GetSubCamera();
+            var activeCam = GetActiveCamera();
+            if (activeCam == null || _interactingPlayer == null || _interactingPlayer.Team != TeamRole.Guard) return;
+            var subCam = activeCam.GetSubCamera();
             if (subCam == null) return;
 
             _playerCamera = _interactingPlayer.GetNodeOrNull<Camera3D>("CameraPivot/Camera3D");
@@ -265,7 +342,7 @@ namespace Gameplay.Environment
             _isViewingCamera = true;
             _feedElapsed = 0f;
             subCam.Current = true;
-            TargetCamera.IsManuallyControlled = true;
+            activeCam.IsManuallyControlled = true;
 
             _interactingPlayer.IsLocked = true;
             _interactingPlayer.SetHudVisible(false);
@@ -284,9 +361,10 @@ namespace Gameplay.Environment
         {
             _isViewingCamera = false;
 
-            if (TargetCamera != null)
+            var cams = GetAllCameras();
+            for (int i = 0; i < cams.Count; i++)
             {
-                TargetCamera.IsManuallyControlled = false;
+                cams[i].IsManuallyControlled = false;
             }
 
             if (_overlayLayer != null) _overlayLayer.Visible = false;

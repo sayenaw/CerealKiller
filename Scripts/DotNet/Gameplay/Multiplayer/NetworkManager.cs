@@ -27,6 +27,7 @@ namespace Gameplay.Multiplayer
         private bool _hooksAttached = false;
         private bool _cliHandled = false;
         private string _pendingAutoTestArg = "";
+        private string _activeLevelPath = "res://Scenes/MechanicsTestArena.tscn";
 
         public override void _EnterTree()
         {
@@ -64,6 +65,12 @@ namespace Gameplay.Multiplayer
             EmitSignal(SignalName.StatusChanged, msg);
         }
 
+        private Node3D GetPlayersContainer()
+        {
+            return MatchManager.Instance?.PlayersContainer
+                ?? GetTree().CurrentScene?.GetNodeOrNull<Node3D>("Players");
+        }
+
         private void HandleCommandLineArgs()
         {
             if (_cliHandled) return;
@@ -85,6 +92,13 @@ namespace Gameplay.Multiplayer
                 if (raw == "--host" || raw == "--server") doHost = true;
                 else if (raw == "--join") doJoin = true;
                 else if (raw == "--nodummies") includeDummies = false;
+                else if (raw.StartsWith("--level="))
+                {
+                    string lvl = raw.Substring(8).Trim().ToLowerInvariant();
+                    GameSessionConfig.SelectedLevelPath = lvl == "main"
+                        ? "res://Scenes/MainFactoryLevel.tscn"
+                        : "res://Scenes/MechanicsTestArena.tscn";
+                }
                 else if (raw.StartsWith("--port=") && int.TryParse(raw.Substring(7), out int parsedPort)) port = parsedPort;
                 else if (raw.StartsWith("--ip=")) ip = raw.Substring(5).Trim();
                 else if (raw.StartsWith("--team="))
@@ -96,18 +110,21 @@ namespace Gameplay.Multiplayer
                 else if (raw == "--autotest-solo")
                 {
                     _pendingAutoTestArg = "solo";
+                    GameSessionConfig.SelectedLevelPath = "res://Scenes/MechanicsTestArena.tscn";
                     StartSolo();
                     return;
                 }
                 else if (raw == "--autotest-net-host")
                 {
                     _pendingAutoTestArg = "net-host";
+                    GameSessionConfig.SelectedLevelPath = "res://Scenes/MechanicsTestArena.tscn";
                     HostGame(port == 7777 ? 17777 : port, tryUpnp: false, includeDummies: true, hostTeam: TeamRole.Kid);
                     return;
                 }
                 else if (raw == "--autotest-net-client")
                 {
                     _pendingAutoTestArg = "net-client";
+                    GameSessionConfig.SelectedLevelPath = "res://Scenes/MechanicsTestArena.tscn";
                     JoinGame(ip, port == 7777 ? 17777 : port, preferredTeam: TeamRole.Guard);
                     return;
                 }
@@ -127,8 +144,11 @@ namespace Gameplay.Multiplayer
         {
             Disconnect();
             IncludeDummiesInMatch = true;
-            SetStatus("Starting solo test arena...");
-            GetTree().ChangeSceneToFile("res://Scenes/MechanicsTestArena.tscn");
+            _activeLevelPath = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
+                ? "res://Scenes/MechanicsTestArena.tscn"
+                : GameSessionConfig.SelectedLevelPath;
+            SetStatus($"Starting solo ({System.IO.Path.GetFileNameWithoutExtension(_activeLevelPath)})...");
+            GetTree().ChangeSceneToFile(_activeLevelPath);
         }
 
         public Error HostGame(int port = 7777, bool tryUpnp = false, bool includeDummies = true, TeamRole hostTeam = TeamRole.Kid)
@@ -148,6 +168,9 @@ namespace Gameplay.Multiplayer
             LastPort = port;
             IncludeDummiesInMatch = includeDummies;
             GameSessionConfig.StartingTeam = hostTeam;
+            _activeLevelPath = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
+                ? "res://Scenes/MechanicsTestArena.tscn"
+                : GameSessionConfig.SelectedLevelPath;
             _peerTeams[1] = hostTeam;
 
             SetStatus($"Hosting on port {port} (Local IP: 127.0.0.1)...");
@@ -157,7 +180,7 @@ namespace Gameplay.Multiplayer
                 StartUpnpForwardAsync(port);
             }
 
-            GetTree().ChangeSceneToFile("res://Scenes/MechanicsTestArena.tscn");
+            GetTree().ChangeSceneToFile(_activeLevelPath);
             return Error.Ok;
         }
 
@@ -263,6 +286,22 @@ namespace Gameplay.Multiplayer
         private void OnPeerConnected(long id)
         {
             GD.Print($"[NetworkManager] Peer connected: {id}");
+            if (Multiplayer.IsServer())
+            {
+                RpcId(id, nameof(RpcLoadLevel), _activeLevelPath);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = false)]
+        public void RpcLoadLevel(string levelPath)
+        {
+            if (string.IsNullOrEmpty(levelPath)) return;
+            GameSessionConfig.SelectedLevelPath = levelPath;
+            _activeLevelPath = levelPath;
+            if (GetTree().CurrentScene?.SceneFilePath != levelPath)
+            {
+                GetTree().ChangeSceneToFile(levelPath);
+            }
         }
 
         private void OnPeerDisconnected(long id)
@@ -272,7 +311,7 @@ namespace Gameplay.Multiplayer
 
             if (Multiplayer.IsServer())
             {
-                var playersNode = GetTree().Root.GetNodeOrNull<Node3D>("TestArena/Players");
+                var playersNode = GetPlayersContainer();
                 var player = playersNode?.GetNodeOrNull(id.ToString());
                 if (player is PlayerCharacter pc && pc.HasArtifact)
                 {
@@ -284,8 +323,11 @@ namespace Gameplay.Multiplayer
 
         private void OnConnectedToServer()
         {
-            SetStatus("Connected! Loading arena...");
-            GetTree().ChangeSceneToFile("res://Scenes/MechanicsTestArena.tscn");
+            string targetLevel = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
+                ? "res://Scenes/MechanicsTestArena.tscn"
+                : GameSessionConfig.SelectedLevelPath;
+            SetStatus("Connected! Loading level...");
+            GetTree().ChangeSceneToFile(targetLevel);
         }
 
         private void OnConnectionFailed()
@@ -336,7 +378,7 @@ namespace Gameplay.Multiplayer
             if (!Multiplayer.IsServer()) return;
 
             long senderId = Multiplayer.GetRemoteSenderId();
-            var playersContainer = GetTree().Root.GetNodeOrNull<Node3D>("TestArena/Players");
+            var playersContainer = GetPlayersContainer();
             if (playersContainer == null) return;
 
             TeamRole requested = preferredTeamInt == (int)TeamRole.Guard ? TeamRole.Guard : TeamRole.Kid;
@@ -364,7 +406,7 @@ namespace Gameplay.Multiplayer
             long senderId = Multiplayer.GetRemoteSenderId();
             MatchManager.Instance?.SendClockSnapshotToPeer(senderId);
 
-            var playersContainer = GetTree().Root.GetNodeOrNull<Node3D>("TestArena/Players");
+            var playersContainer = GetPlayersContainer();
             var pc = playersContainer?.GetNodeOrNull<PlayerCharacter>(targetPeerId.ToString());
             pc?.SendFullStateToPeer(senderId);
         }
@@ -399,17 +441,16 @@ namespace Gameplay.Multiplayer
             player.SetMultiplayerAuthority((int)peerId);
             _peerTeams[peerId] = team;
 
-            Vector3 spawnPos = MatchManager.Instance != null
-                ? MatchManager.Instance.GetSpawnPosition(team)
-                : (team == TeamRole.Kid ? new Vector3(0f, 0.5f, 4f) : new Vector3(12f, 0.5f, -13f));
-
-            // Slight horizontal offset so multiple players on same team don't stack identically
+            // Count existing teammates to pick the next spawn marker cleanly
             int sameTeamCount = 0;
             foreach (Node child in playersContainer.GetChildren())
             {
                 if (child is PlayerCharacter other && other.Team == team) sameTeamCount++;
             }
-            spawnPos += new Vector3(sameTeamCount * 1.4f, 0f, 0f);
+
+            Vector3 spawnPos = MatchManager.Instance != null
+                ? MatchManager.Instance.GetSpawnPosition(team, sameTeamCount)
+                : (team == TeamRole.Kid ? new Vector3(0f, 0.5f, 4f) : new Vector3(12f, 0.5f, -13f));
 
             var melee = player.GetNodeOrNull<Gameplay.Combat.MeleeCombat>("MeleeCombat");
             if (melee != null) melee.SuppressSpawnBroadcast = true;

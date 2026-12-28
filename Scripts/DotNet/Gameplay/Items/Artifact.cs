@@ -74,7 +74,7 @@ namespace Gameplay.Items
             IsInTransit = inTransit;
             if (carrierPeerId > 0)
             {
-                var playersNode = GetTree().Root.GetNodeOrNull<Node3D>("TestArena/Players");
+                var playersNode = MatchManager.Instance?.PlayersContainer ?? GetTree().CurrentScene?.GetNodeOrNull<Node3D>("Players");
                 var player = playersNode?.GetNodeOrNull<PlayerCharacter>(carrierPeerId.ToString());
                 if (player != null)
                 {
@@ -151,14 +151,21 @@ namespace Gameplay.Items
             {
                 PickUp(player);
             }
-            else if (player.Team == TeamRole.Guard && _isAirborneThrow && player != _lastThrower)
+            else if (player.Team == TeamRole.Guard)
             {
-                _isAirborneThrow = false;
-                Freeze = true;
-                LinearVelocity = Vector3.Zero;
-                AngularVelocity = Vector3.Zero;
-                BroadcastArtifactState();
-                MatchManager.Instance?.OnGuardInterceptedArtifact(player);
+                if (_isAirborneThrow && player != _lastThrower)
+                {
+                    _isAirborneThrow = false;
+                    Freeze = true;
+                    LinearVelocity = Vector3.Zero;
+                    AngularVelocity = Vector3.Zero;
+                    BroadcastArtifactState();
+                    MatchManager.Instance?.OnGuardInterceptedArtifact(player);
+                }
+                else
+                {
+                    PickUp(player);
+                }
             }
         }
 
@@ -182,6 +189,7 @@ namespace Gameplay.Items
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, false);
 
             player.SetCarriedArtifact(this);
+            MatchManager.Instance?.OnArtifactCarrierChanged(player);
             BroadcastArtifactState();
         }
 
@@ -208,6 +216,7 @@ namespace Gameplay.Items
 
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, false);
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, true);
+            MatchManager.Instance?.OnArtifactCarrierChanged(null);
             BroadcastArtifactState();
         }
 
@@ -234,6 +243,7 @@ namespace Gameplay.Items
 
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, false);
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, true);
+            MatchManager.Instance?.OnArtifactCarrierChanged(null);
             BroadcastArtifactState();
         }
 
@@ -253,6 +263,7 @@ namespace Gameplay.Items
 
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, false);
+            MatchManager.Instance?.OnArtifactCarrierChanged(null);
             BroadcastArtifactState();
         }
 
@@ -293,6 +304,7 @@ namespace Gameplay.Items
 
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, false);
             _pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, true);
+            MatchManager.Instance?.OnArtifactCarrierChanged(null);
             BroadcastArtifactState();
         }
     }

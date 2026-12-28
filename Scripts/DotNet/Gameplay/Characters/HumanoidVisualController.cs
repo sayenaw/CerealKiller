@@ -10,11 +10,21 @@ namespace Gameplay.Characters
 
         private readonly List<MeshInstance3D> _meshes = new();
         private AnimationPlayer _animPlayer;
+        private Skeleton3D _skeleton;
         private StandardMaterial3D _mat;
+        private MeshInstance3D _parryShieldArc;
+        private StandardMaterial3D _parryShieldMat;
+
+        private int _boneUpperArmL = -1;
+        private int _boneForearmL = -1;
+        private int _boneUpperArmR = -1;
+        private int _boneForearmR = -1;
 
         private string _currentAnim = "";
         private bool _wasDead = false;
         private bool _wasWindingUp = false;
+        private bool _isParryingPose = false;
+        private float _parryBlend = 0f;
         private float _heavyFollowThroughTimer = 0f;
 
         public override void _Ready()
@@ -22,6 +32,38 @@ namespace Gameplay.Characters
             Node searchRoot = GetNodeOrNull<Node>("HumanoidModel") ?? this;
             FindMeshesRecursive(searchRoot);
             _animPlayer = FindAnimationPlayerRecursive(searchRoot);
+            _skeleton = FindSkeletonRecursive(searchRoot);
+
+            if (_skeleton != null)
+            {
+                _boneUpperArmL = _skeleton.FindBone("DEF-upper_arm.L");
+                _boneForearmL = _skeleton.FindBone("DEF-forearm.L");
+                _boneUpperArmR = _skeleton.FindBone("DEF-upper_arm.R");
+                _boneForearmR = _skeleton.FindBone("DEF-forearm.R");
+            }
+
+            // Third-person translucent parry shield arc shown during Parry guard stance
+            _parryShieldMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.28f, 0.92f, 1.0f, 0.52f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                EmissionEnabled = true,
+                Emission = new Color(0.25f, 0.92f, 1.0f),
+                EmissionEnergyMultiplier = 1.6f,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled
+            };
+            _parryShieldArc = new MeshInstance3D
+            {
+                Name = "ParryShieldArc",
+                Mesh = new TorusMesh { InnerRadius = 0.28f, OuterRadius = 0.36f, Rings = 24, RingSegments = 12 },
+                MaterialOverride = _parryShieldMat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Position = new Vector3(0f, 1.25f, -0.44f),
+                Rotation = new Vector3(Mathf.Pi * 0.5f, 0f, 0f),
+                Visible = false
+            };
+            AddChild(_parryShieldArc);
 
             _mat = new StandardMaterial3D
             {
@@ -82,12 +124,27 @@ namespace Gameplay.Characters
             return null;
         }
 
+        private static Skeleton3D FindSkeletonRecursive(Node node)
+        {
+            if (node is Skeleton3D sk) return sk;
+            foreach (Node child in node.GetChildren())
+            {
+                var found = FindSkeletonRecursive(child);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
         public void ConfigureLocalFirstPerson(bool isLocalFirstPerson)
         {
             uint layer = isLocalFirstPerson ? 2u : 1u;
             for (int i = 0; i < _meshes.Count; i++)
             {
                 _meshes[i].Layers = layer;
+            }
+            if (_parryShieldArc != null)
+            {
+                _parryShieldArc.Layers = layer;
             }
         }
 
@@ -124,9 +181,49 @@ namespace Gameplay.Characters
         {
             _wasDead = false;
             _wasWindingUp = false;
+            _isParryingPose = false;
+            _parryBlend = 0f;
             _heavyFollowThroughTimer = 0f;
             _currentAnim = "";
+            if (_parryShieldArc != null) _parryShieldArc.Visible = false;
             PlayAnim("Idle_Loop", blend: 0.0, forceRestart: true);
+        }
+
+        public override void _Process(double delta)
+        {
+            float dt = (float)delta;
+            _parryBlend = Mathf.MoveToward(_parryBlend, _isParryingPose && !_wasDead ? 1f : 0f, dt * 10f);
+
+            if (_parryShieldArc != null)
+            {
+                bool show = _parryBlend > 0.1f && !_wasDead;
+                _parryShieldArc.Visible = show;
+                if (show)
+                {
+                    float pulse = 1.0f + 0.08f * Mathf.Sin(Time.GetTicksMsec() * 0.018f);
+                    _parryShieldArc.Scale = Vector3.One * (pulse * Mathf.Lerp(0.7f, 1.05f, _parryBlend));
+                    if (_parryShieldMat != null)
+                    {
+                        _parryShieldMat.AlbedoColor = new Color(0.28f, 0.92f, 1.0f, 0.55f * _parryBlend);
+                    }
+                }
+            }
+
+            // Smoothly overlay raised crossed-forearms X-block parry pose onto the humanoid skeleton
+            if (_skeleton != null && _parryBlend > 0.001f)
+            {
+                ApplyBlendedBoneRot(_boneUpperArmL, Quaternion.FromEuler(new Vector3(1.15f, -0.35f, -0.55f)), _parryBlend);
+                ApplyBlendedBoneRot(_boneForearmL, Quaternion.FromEuler(new Vector3(0.45f, 0.15f, -1.25f)), _parryBlend);
+                ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(1.15f, 0.35f, 0.55f)), _parryBlend);
+                ApplyBlendedBoneRot(_boneForearmR, Quaternion.FromEuler(new Vector3(0.45f, -0.15f, 1.25f)), _parryBlend);
+            }
+        }
+
+        private void ApplyBlendedBoneRot(int boneIdx, Quaternion targetOffset, float weight)
+        {
+            if (boneIdx < 0 || _skeleton == null) return;
+            Quaternion current = _skeleton.GetBonePoseRotation(boneIdx);
+            _skeleton.SetBonePoseRotation(boneIdx, current.Slerp(current * targetOffset, weight));
         }
 
         public void UpdateAnimation(
@@ -147,6 +244,7 @@ namespace Gameplay.Characters
 
             if (isDead)
             {
+                _isParryingPose = false;
                 if (!_wasDead)
                 {
                     _wasDead = true;
@@ -156,6 +254,8 @@ namespace Gameplay.Characters
                 }
                 return;
             }
+
+            _isParryingPose = melee != null && melee.IsParrying;
 
             bool isWindingUp = melee != null && melee.IsWindingUp;
             if (_wasWindingUp && !isWindingUp)
@@ -172,9 +272,9 @@ namespace Gameplay.Characters
                 targetAnim = "Hit_Chest";
                 isOneShot = _currentAnim != targetAnim;
             }
-            else if (melee != null && melee.IsParrying)
+            else if (_isParryingPose)
             {
-                targetAnim = "Sword_Idle";
+                targetAnim = _animPlayer.HasAnimation("Idle_Loop") ? "Idle_Loop" : "Sword_Idle";
             }
             else if (isWindingUp)
             {

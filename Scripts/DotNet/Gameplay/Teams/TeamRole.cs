@@ -110,5 +110,6 @@ namespace Gameplay.Teams
     public static class GameSessionConfig
     {
         public static TeamRole StartingTeam { get; set; } = TeamRole.Kid;
+        public static string SelectedLevelPath { get; set; } = "res://Scenes/MechanicsTestArena.tscn";
     }
 }
