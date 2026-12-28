@@ -14,7 +14,7 @@ namespace Gameplay.Combat
         [Export] public float HeavyWindupTime = 0.65f;
         [Export] public float LightDamage = 10f;
         [Export] public float HeavyDamage = 35f;
-        [Export] public float LightRecoveryTime = 0.35f;
+        [Export] public float LightRecoveryTime = 0.58f;
         [Export] public float HeavyRecoveryTime = 0.55f;
         [Export] public float ParryWindow = 0.9f;
         [Export] public float ParrySuccessCooldown = 1.0f;
@@ -32,6 +32,7 @@ namespace Gameplay.Combat
         [Export] public bool IsStunned { get; private set; } = false;
 
         public float ParryCooldownRemaining => Mathf.Max(_parryCooldownTimer, 0f);
+        public float AttackCooldownRemaining => Mathf.Max(_attackRecoveryTimer, 0f);
         public float StunRemaining => Mathf.Max(_stunTimer, 0f);
         public float AttackHoldRatio => HeavyWindupTime > 0f ? Mathf.Clamp(_attackHoldTimer / HeavyWindupTime, 0f, 1f) : 0f;
 
@@ -325,23 +326,9 @@ namespace Gameplay.Combat
                 var targetCombat = target.GetNodeOrNull<MeleeCombat>("MeleeCombat");
                 if (targetCombat != null && targetCombat.IsParrying)
                 {
-                    Vector3 dirTargetToAttacker = _owner.GlobalPosition - target.GlobalPosition;
-                    dirTargetToAttacker.Y = 0f;
-                    Vector3 targetForward = -target.GlobalTransform.Basis.Z;
-                    targetForward.Y = 0f;
-
-                    if (dirTargetToAttacker.LengthSquared() > 0.0001f && targetForward.LengthSquared() > 0.0001f)
-                    {
-                        dirTargetToAttacker = dirTargetToAttacker.Normalized();
-                        targetForward = targetForward.Normalized();
-
-                        if (targetForward.Dot(dirTargetToAttacker) > 0.1f)
-                        {
-                            targetCombat.NotifyParrySucceeded();
-                            ApplyStun(isHeavy ? HeavyParryStunDuration : LightParryStunDuration);
-                            return;
-                        }
-                    }
+                    targetCombat.NotifyParrySucceeded();
+                    ApplyStun(isHeavy ? HeavyParryStunDuration : LightParryStunDuration);
+                    return;
                 }
 
                 targetHealth?.TakeDamage(damage);

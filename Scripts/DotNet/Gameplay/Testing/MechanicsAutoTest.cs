@@ -133,13 +133,16 @@ namespace Gameplay.Testing
             var pHealth = player.GetNode<HealthSystem>("HealthSystem");
             var pMelee = player.GetNode<MeleeCombat>("MeleeCombat");
             AssertTrue(Mathf.IsEqualApprox(pHealth.MaxHealth, 80f), "Kid MaxHealth == 80");
-            AssertTrue(Mathf.IsEqualApprox(player.MaxStamina, 140f), "Kid MaxStamina == 140");
+            AssertTrue(Mathf.IsEqualApprox(player.MaxStamina, 85f), "Kid MaxStamina == 85");
             AssertTrue(Mathf.IsEqualApprox(pMelee.HeavyDamage, 25f), "Kid HeavyDamage == 25");
 
             player.ApplyTeam(TeamRole.Guard);
             AssertTrue(Mathf.IsEqualApprox(pHealth.MaxHealth, 140f), "Guard MaxHealth == 140");
-            AssertTrue(Mathf.IsEqualApprox(player.MaxStamina, 90f), "Guard MaxStamina == 90");
+            AssertTrue(Mathf.IsEqualApprox(player.MaxStamina, 145f), "Guard MaxStamina == 145");
             AssertTrue(Mathf.IsEqualApprox(pMelee.HeavyDamage, 45f), "Guard HeavyDamage == 45");
+            AssertTrue(TeamConfig.Kid.SprintSpeed > TeamConfig.Guard.SprintSpeed && TeamConfig.Kid.WalkSpeed > TeamConfig.Guard.WalkSpeed, "Kids are faster than Guards");
+            AssertTrue(TeamConfig.Guard.MaxStamina > TeamConfig.Kid.MaxStamina, "Guards have more stamina than Kids");
+            AssertTrue(player.GravityMultiplier >= 1.8f && TeamConfig.Kid.JumpVelocity > 6.5f, "Heavier gravity & crisp jump configured");
             var flashlight = player.GetNodeOrNull<SpotLight3D>("CameraPivot/GuardFlashlight");
             AssertTrue(flashlight != null && flashlight.Visible, "Guard flashlight active in Phase 1 dark");
 
@@ -183,15 +186,41 @@ namespace Gameplay.Testing
             pMelee.StartLightAttack();
             await WaitFrames(2);
             AssertTrue(gdHealth.CurrentHealth < hpBefore && Mathf.IsEqualApprox(hpBefore - gdHealth.CurrentHealth, 8f), $"Kid light attack deals 8 dmg ({hpBefore}->{gdHealth.CurrentHealth})");
+            AssertTrue(pMelee.AttackCooldownRemaining > 0.3f, $"Light attack applies cooldown ({pMelee.AttackCooldownRemaining:F2}s)");
+
+            // Spamming light attack during cooldown must be blocked
+            float hpAfterFirst = gdHealth.CurrentHealth;
+            pMelee.StartLightAttack();
+            await WaitFrames(2);
+            AssertTrue(Mathf.IsEqualApprox(gdHealth.CurrentHealth, hpAfterFirst), "Spamming light attack during cooldown deals no extra damage");
+
+            // 10s DPS comparison: Heavy > Light for both teams
+            float kidLight10 = Mathf.Floor(10f / pMelee.LightRecoveryTime) * TeamConfig.Kid.LightDamage;
+            float kidHeavy10 = Mathf.Floor(10f / (pMelee.HeavyWindupTime + pMelee.HeavyRecoveryTime)) * TeamConfig.Kid.HeavyDamage;
+            float guardLight10 = Mathf.Floor(10f / pMelee.LightRecoveryTime) * TeamConfig.Guard.LightDamage;
+            float guardHeavy10 = Mathf.Floor(10f / (pMelee.HeavyWindupTime + pMelee.HeavyRecoveryTime)) * TeamConfig.Guard.HeavyDamage;
+            AssertTrue(kidLight10 < kidHeavy10 && guardLight10 < guardHeavy10, $"10s DPS: Heavy beats Light (Kid {kidLight10}<{kidHeavy10}, Guard {guardLight10}<{guardHeavy10})");
 
             // Wait for recovery, test parry against Light attack
-            await ToSignal(GetTree().CreateTimer(0.45f), SceneTreeTimer.SignalName.Timeout);
+            await ToSignal(GetTree().CreateTimer(pMelee.LightRecoveryTime + 0.12f), SceneTreeTimer.SignalName.Timeout);
             gdMelee.Parry();
             await WaitFrames(1);
             pMelee.StartLightAttack();
             await WaitFrames(2);
             AssertTrue(pMelee.IsStunned, "Light attack CAN be parried (attacker stunned)");
             AssertTrue(gdMelee.ParryCooldownRemaining > 0.1f && gdMelee.ParryCooldownRemaining <= 1.2f, $"Successful parry short cooldown ({gdMelee.ParryCooldownRemaining:F2}s)");
+
+            // 360-degree parry check: attack Guard from behind while Guard is parrying
+            pMelee.ResetState();
+            gdMelee.ResetState();
+            guardDef.RotateY(Mathf.Pi);
+            await WaitPhysicsFrames(2);
+            gdMelee.Parry();
+            await WaitFrames(1);
+            pMelee.StartLightAttack();
+            await WaitFrames(2);
+            AssertTrue(pMelee.IsStunned, "Parry works from behind (360-degree omnidirectional)");
+            guardDef.RotateY(-Mathf.Pi);
 
             // Whiff parry penalty cooldown
             pMelee.ResetState();

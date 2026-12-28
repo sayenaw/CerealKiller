@@ -16,11 +16,13 @@ namespace Gameplay.Characters
         [Export] public bool IsSprintPressed = false;
         [Export] public Node3D HoldPoint;
         [Export] public float HideFadeDuration = 0.65f;
+        [Export] public float GravityMultiplier = 2.0f;
+        [Export] public float AirControlRate = 6.5f;
 
-        public float MaxStamina = 140f;
-        public float CurrentStamina = 140f;
-        public float StaminaRegenRate = 18f;
-        public float SprintStaminaDrain = 16f;
+        public float MaxStamina = 85f;
+        public float CurrentStamina = 85f;
+        public float StaminaRegenRate = 17f;
+        public float SprintStaminaDrain = 20f;
 
         public Vector2 MoveInput = Vector2.Zero;
         public float MouseSensitivity = 0.002f;
@@ -31,10 +33,11 @@ namespace Gameplay.Characters
         public bool IsDead { get; private set; }
         public bool IsStunned => _melee != null && _melee.IsStunned;
 
-        private float _walkSpeed = 3.6f;
-        private float _sprintSpeed = 7.0f;
-        private float _crouchSpeed = 1.9f;
-        private float _jumpVelocity = 5.2f;
+        private float _walkSpeed = 4.4f;
+        private float _sprintSpeed = 8.2f;
+        private float _crouchSpeed = 2.4f;
+        private float _jumpVelocity = 7.3f;
+        private float _airSpeedCap = 4.4f;
         private float _standHeight = 1.45f;
         private float _crouchHeight = 0.85f;
         private Color _baseTeamColor = new(0.96f, 0.50f, 0.14f);
@@ -362,6 +365,7 @@ namespace Gameplay.Characters
 
             _humanoidVisual?.ApplyTeamScale(_standHeight);
             _fpAnimator?.ApplyTeamColor(cfg.BaseColor);
+            _airSpeedCap = _walkSpeed;
 
             if (_cameraPivot != null)
             {
@@ -432,6 +436,7 @@ namespace Gameplay.Characters
 
             _healthSystem?.ResetHealth();
             CurrentStamina = MaxStamina;
+            _airSpeedCap = _walkSpeed;
             _melee?.ResetState();
             _throwing?.CancelCharging();
 
@@ -725,7 +730,7 @@ namespace Gameplay.Characters
 
             if (IsLocked || PauseMenu.IsOpen || MatchManager.IsRoundOver)
             {
-                if (!IsOnFloor()) Velocity += GetGravity() * dt;
+                if (!IsOnFloor()) Velocity += GetGravity() * GravityMultiplier * dt;
                 else Velocity = new Vector3(0, Velocity.Y, 0);
                 MoveAndSlide();
                 return;
@@ -741,28 +746,61 @@ namespace Gameplay.Characters
 
             Vector3 direction = (Transform.Basis * new Vector3(MoveInput.X, 0, MoveInput.Y)).Normalized();
 
-            float speed = _walkSpeed;
-            if (isStunned) speed = 0f;
-            else if (IsCrouchPressed) speed = _crouchSpeed;
-            else if (IsSprintPressed && CurrentStamina > 0f && isOnFloor) speed = _sprintSpeed;
-
             Vector3 newVelocity = Velocity;
+            float speed = _walkSpeed;
 
-            if (direction != Vector3.Zero && !isStunned)
+            if (isOnFloor)
             {
-                newVelocity.X = direction.X * speed;
-                newVelocity.Z = direction.Z * speed;
+                if (isStunned) speed = 0f;
+                else if (IsCrouchPressed) speed = _crouchSpeed;
+                else if (IsSprintPressed && CurrentStamina > 0f) speed = _sprintSpeed;
 
-                if (IsSprintPressed && !IsCrouchPressed && isOnFloor)
+                if (direction != Vector3.Zero && !isStunned)
                 {
-                    CurrentStamina -= SprintStaminaDrain * dt;
+                    newVelocity.X = direction.X * speed;
+                    newVelocity.Z = direction.Z * speed;
+
+                    if (IsSprintPressed && !IsCrouchPressed)
+                    {
+                        CurrentStamina -= SprintStaminaDrain * dt;
+                    }
+                }
+                else
+                {
+                    newVelocity.X = Mathf.MoveToward(Velocity.X, 0f, speed);
+                    newVelocity.Z = Mathf.MoveToward(Velocity.Z, 0f, speed);
+                }
+
+                _airSpeedCap = Mathf.Max(_walkSpeed, new Vector2(newVelocity.X, newVelocity.Z).Length());
+
+                if (Input.IsActionJustPressed("jump") && !IsCrouchPressed && !isStunned && CurrentStamina >= 10f)
+                {
+                    newVelocity.Y = _jumpVelocity;
+                    CurrentStamina -= 10f;
+                    _airSpeedCap = Mathf.Max(_walkSpeed, new Vector2(newVelocity.X, newVelocity.Z).Length());
                 }
             }
             else
             {
-                float friction = isOnFloor ? speed : speed * 0.1f;
-                newVelocity.X = Mathf.MoveToward(Velocity.X, 0f, friction);
-                newVelocity.Z = Mathf.MoveToward(Velocity.Z, 0f, friction);
+                // Heavier gravity for a snappy, non-floaty jump arc
+                newVelocity.Y += GetGravity().Y * GravityMultiplier * dt;
+
+                // Preserve horizontal run-jump momentum while allowing responsive air steering
+                float airTargetSpeed = isStunned ? 0f : Mathf.Max(_walkSpeed, _airSpeedCap);
+                Vector2 horizVel = new(newVelocity.X, newVelocity.Z);
+
+                if (direction != Vector3.Zero && !isStunned)
+                {
+                    Vector2 targetHoriz = new Vector2(direction.X, direction.Z) * airTargetSpeed;
+                    horizVel = horizVel.MoveToward(targetHoriz, airTargetSpeed * AirControlRate * dt);
+                }
+                else
+                {
+                    horizVel = horizVel.MoveToward(Vector2.Zero, _walkSpeed * 0.45f * dt);
+                }
+
+                newVelocity.X = horizVel.X;
+                newVelocity.Z = horizVel.Y;
             }
 
             if (!IsSprintPressed || direction == Vector3.Zero || !isOnFloor)
@@ -770,22 +808,15 @@ namespace Gameplay.Characters
                 CurrentStamina += StaminaRegenRate * dt;
             }
 
-            if (!isOnFloor)
-            {
-                newVelocity.Y += GetGravity().Y * dt;
-            }
-            else if (Input.IsActionJustPressed("jump") && !IsCrouchPressed && !isStunned && CurrentStamina >= 10f)
-            {
-                newVelocity.Y = _jumpVelocity;
-                CurrentStamina -= 10f;
-            }
-
             Velocity = newVelocity;
             CurrentStamina = Mathf.Clamp(CurrentStamina, 0f, MaxStamina);
 
             if (_camera != null)
             {
-                float targetFov = (speed == _sprintSpeed && direction != Vector3.Zero) ? _sprintFov : _baseFov;
+                float curHorizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
+                bool fastFov = (isOnFloor && IsSprintPressed && direction != Vector3.Zero && CurrentStamina > 0f && !IsCrouchPressed)
+                    || (!isOnFloor && curHorizSpeed > _walkSpeed + 0.6f);
+                float targetFov = fastFov ? _sprintFov : _baseFov;
                 _camera.Fov = Mathf.Lerp(_camera.Fov, targetFov, 10f * dt);
             }
 
