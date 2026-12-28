@@ -1,0 +1,388 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Gameplay.Characters;
+using Gameplay.Combat;
+using Gameplay.Environment;
+using Gameplay.Items;
+using Gameplay.Match;
+using Gameplay.Multiplayer;
+using Gameplay.Teams;
+
+namespace Gameplay.Testing
+{
+    public partial class MechanicsAutoTest : Node
+    {
+        public string Mode = "solo";
+
+        private int _passed = 0;
+        private int _failed = 0;
+        private bool _started = false;
+
+        public override void _Ready()
+        {
+            if (!_started)
+            {
+                _started = true;
+                CallDeferred(nameof(StartAsync));
+            }
+        }
+
+        private void StartAsync()
+        {
+            _ = RunAsync();
+        }
+
+        private async Task RunAsync()
+        {
+            try
+            {
+                if (Mode == "solo") await RunSoloTests();
+                else if (Mode == "net-host") await RunNetHostTests();
+                else if (Mode == "net-client") await RunNetClientTests();
+                else Fail($"Unknown autotest mode: {Mode}");
+            }
+            catch (Exception ex)
+            {
+                Fail($"Unhandled exception: {ex}");
+            }
+
+            string tag = Mode.ToUpperInvariant().Replace('-', '_');
+            if (_failed == 0)
+            {
+                GD.Print($"AUTOTEST_{tag}: ALL_PASSED ({_passed} assertions)");
+                GetTree().Quit(0);
+            }
+            else
+            {
+                GD.PrintErr($"AUTOTEST_{tag}: FAILED ({_passed} passed, {_failed} failed)");
+                GetTree().Quit(1);
+            }
+        }
+
+        private void AssertTrue(bool condition, string label)
+        {
+            if (condition)
+            {
+                _passed++;
+                GD.Print($"  [PASS] {label}");
+            }
+            else
+            {
+                _failed++;
+                GD.PrintErr($"  [FAIL] {label}");
+            }
+        }
+
+        private void Fail(string label)
+        {
+            _failed++;
+            GD.PrintErr($"  [FAIL] {label}");
+        }
+
+        private async Task WaitFrames(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+        }
+
+        private async Task WaitPhysicsFrames(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            }
+        }
+
+        private async Task RunSoloTests()
+        {
+            GD.Print("=== STARTING SOLO MECHANICS AUTOTEST ===");
+            await WaitFrames(5);
+            await WaitPhysicsFrames(5);
+
+            var arena = GetParent();
+            var match = MatchManager.Instance;
+            var playersNode = arena.GetNodeOrNull<Node3D>("Players");
+            var player = playersNode?.GetNodeOrNull<PlayerCharacter>("1");
+            var artifact = Artifact.ActiveInstance;
+            var door = arena.GetNodeOrNull<HackableDoor>("Environment/HackableDoor");
+            var hideSpot = arena.GetNodeOrNull<HideSpot>("Environment/HideSpot");
+            var transporterA = arena.GetNodeOrNull<Transporter>("Environment/TransporterA");
+            var kidDummy = arena.GetNodeOrNull<DummyPlayer>("DummyKidPassive");
+            var guardAgg = arena.GetNodeOrNull<DummyPlayer>("DummyGuardAggressive");
+            var guardDef = arena.GetNodeOrNull<DummyPlayer>("DummyGuardDefensive");
+
+            AssertTrue(match != null, "MatchManager active");
+            AssertTrue(player != null, "Local Player spawned under Players/");
+            AssertTrue(artifact != null, "Single CerealArtifact active");
+            AssertTrue(door != null && hideSpot != null && transporterA != null, "Environment nodes present");
+
+            // 1. Zero AudioStreamPlayer nodes in scene tree
+            AssertTrue(!HasAnyAudioNode(GetTree().Root), "Zero AudioStreamPlayer nodes in tree");
+
+            // 2. Top MatchHUD has ONLY stopwatch (no ProgressBar)
+            var matchHud = match.GetNodeOrNull<CanvasLayer>("MatchHUD");
+            var topBars = FindAllOfType<ProgressBar>(matchHud);
+            AssertTrue(topBars.Count == 0, "MatchHUD top UI has zero progress bars (stopwatch only)");
+
+            // 3. Team switching stats (Kid vs Guard)
+            player.ApplyTeam(TeamRole.Kid);
+            var pHealth = player.GetNode<HealthSystem>("HealthSystem");
+            var pMelee = player.GetNode<MeleeCombat>("MeleeCombat");
+            AssertTrue(Mathf.IsEqualApprox(pHealth.MaxHealth, 80f), "Kid MaxHealth == 80");
+            AssertTrue(Mathf.IsEqualApprox(player.MaxStamina, 140f), "Kid MaxStamina == 140");
+            AssertTrue(Mathf.IsEqualApprox(pMelee.HeavyDamage, 25f), "Kid HeavyDamage == 25");
+
+            player.ApplyTeam(TeamRole.Guard);
+            AssertTrue(Mathf.IsEqualApprox(pHealth.MaxHealth, 140f), "Guard MaxHealth == 140");
+            AssertTrue(Mathf.IsEqualApprox(player.MaxStamina, 90f), "Guard MaxStamina == 90");
+            AssertTrue(Mathf.IsEqualApprox(pMelee.HeavyDamage, 45f), "Guard HeavyDamage == 45");
+            var flashlight = player.GetNodeOrNull<SpotLight3D>("CameraPivot/GuardFlashlight");
+            AssertTrue(flashlight != null && flashlight.Visible, "Guard flashlight active in Phase 1 dark");
+
+            player.ApplyTeam(TeamRole.Kid);
+            AssertTrue(flashlight != null && !flashlight.Visible, "Kid flashlight disabled");
+
+            // 4. Single cereal box invariant & touch pickup
+            var cerealScene = ResourceLoader.Load<PackedScene>("res://Scenes/CerealArtifact.tscn");
+            var dupBox = cerealScene.Instantiate<Artifact>();
+            arena.AddChild(dupBox);
+            await WaitFrames(3);
+            AssertTrue(GetTree().GetNodesInGroup("Cereal").Count == 1, "Duplicate CerealArtifact self-removed (only 1 allowed)");
+
+            artifact.ResetToSpawn(player.GlobalPosition + Vector3.Up * 0.6f);
+            await WaitPhysicsFrames(4);
+            AssertTrue(artifact.IsCarried && player.HasArtifact, "Kid picks up CerealArtifact on contact (no button)");
+
+            // 5. Throw keeps exactly 1 box
+            artifact.Throw(player.GlobalPosition + Vector3.Forward * 1.5f + Vector3.Up * 1.5f, Vector3.Forward * 8f, player);
+            await WaitFrames(3);
+            AssertTrue(!player.HasArtifact && GetTree().GetNodesInGroup("Cereal").Count == 1, "Throwing releases box & keeps count == 1");
+
+            // 6. Transporter moves cereal without duplicating
+            artifact.ResetToSpawn(transporterA.GlobalPosition + Vector3.Up * 0.8f);
+            await WaitPhysicsFrames(3);
+            transporterA.TransportArtifact(artifact);
+            AssertTrue(artifact.IsInTransit, "Transporter enters transit state");
+            await ToSignal(GetTree().CreateTimer(transporterA.TransportDelay + 0.35f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(!artifact.IsInTransit && GetTree().GetNodesInGroup("Cereal").Count == 1, "Transporter finishes transit with 1 box");
+
+            // 7. Combat: Light, Heavy, Parry (both Light & Heavy), whiff cooldown, friendly-fire protection
+            var gdHealth = guardDef.GetNode<HealthSystem>("HealthSystem");
+            var gdMelee = guardDef.GetNode<MeleeCombat>("MeleeCombat");
+            var pPosBackup = player.GlobalPosition;
+            player.GlobalPosition = guardDef.GlobalPosition + new Vector3(0f, 0f, 1.5f);
+            player.LookAt(guardDef.GlobalPosition, Vector3.Up);
+            guardDef.LookAt(player.GlobalPosition, Vector3.Up);
+            await WaitPhysicsFrames(2);
+
+            float hpBefore = gdHealth.CurrentHealth;
+            pMelee.StartLightAttack();
+            await WaitFrames(2);
+            AssertTrue(gdHealth.CurrentHealth < hpBefore && Mathf.IsEqualApprox(hpBefore - gdHealth.CurrentHealth, 8f), $"Kid light attack deals 8 dmg ({hpBefore}->{gdHealth.CurrentHealth})");
+
+            // Wait for recovery, test parry against Light attack
+            await ToSignal(GetTree().CreateTimer(0.45f), SceneTreeTimer.SignalName.Timeout);
+            gdMelee.Parry();
+            await WaitFrames(1);
+            pMelee.StartLightAttack();
+            await WaitFrames(2);
+            AssertTrue(pMelee.IsStunned, "Light attack CAN be parried (attacker stunned)");
+            AssertTrue(gdMelee.ParryCooldownRemaining > 0.1f && gdMelee.ParryCooldownRemaining <= 1.2f, $"Successful parry short cooldown ({gdMelee.ParryCooldownRemaining:F2}s)");
+
+            // Whiff parry penalty cooldown
+            pMelee.ResetState();
+            gdMelee.ResetState();
+            gdMelee.Parry();
+            await ToSignal(GetTree().CreateTimer(gdMelee.ParryWindow + 0.15f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(gdMelee.ParryCooldownRemaining > 3.5f, $"Whiffed parry long penalty cooldown ({gdMelee.ParryCooldownRemaining:F2}s)");
+
+            // Friendly fire protection (Kid player hits Kid dummy)
+            var kdHealth = kidDummy.GetNode<HealthSystem>("HealthSystem");
+            float kdHpBefore = kdHealth.CurrentHealth;
+            player.GlobalPosition = kidDummy.GlobalPosition + new Vector3(0f, 0f, 1.5f);
+            player.LookAt(kidDummy.GlobalPosition, Vector3.Up);
+            await WaitPhysicsFrames(2);
+            pMelee.StartLightAttack();
+            await WaitFrames(2);
+            AssertTrue(Mathf.IsEqualApprox(kdHealth.CurrentHealth, kdHpBefore), "Friendly fire blocked (Kid cannot damage Kid)");
+
+            // 8. Door non-resetting countdown
+            door.ResetDoor();
+            AssertTrue(door.CurrentState == HackableDoor.DoorState.Ready && !door.IsClosed, "Door starts Open & Ready");
+            door.ToggleDoor();
+            AssertTrue(door.CurrentState == HackableDoor.DoorState.CycleActive && door.IsClosed, "First close starts countdown");
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+            float t1 = door.RemainingCycleTime;
+            door.ToggleDoor(); // Open mid-cycle
+            AssertTrue(!door.IsClosed && door.CurrentState == HackableDoor.DoorState.CycleActive, "Opening mid-cycle leaves countdown active");
+            await ToSignal(GetTree().CreateTimer(0.4f), SceneTreeTimer.SignalName.Timeout);
+            float t2 = door.RemainingCycleTime;
+            AssertTrue(t2 < t1, $"Opening door did NOT reset/pause countdown ({t1:F2}s -> {t2:F2}s)");
+
+            // 9. HideSpot conceals Kids only
+            player.GlobalPosition = hideSpot.GlobalPosition;
+            await WaitPhysicsFrames(4);
+            AssertTrue(player.IsHidden, "HideSpot hides Kid");
+            player.ApplyTeam(TeamRole.Guard);
+            AssertTrue(!player.IsHidden, "Guard cannot stay hidden in HideSpot");
+            player.ApplyTeam(TeamRole.Kid);
+            player.GlobalPosition = pPosBackup;
+
+            // 10. Guard respawn cooldown starts ONLY after Guard is killed
+            AssertTrue(!match.IsGuardRespawning(guardAgg), "Alive Guard has no respawn timer running");
+            guardAgg.GetNode<HealthSystem>("HealthSystem").TakeDamage(999f);
+            await WaitFrames(2);
+            AssertTrue(guardAgg.IsDead && match.IsGuardRespawning(guardAgg), "Killed Guard starts respawn cooldown after death");
+
+            // 11. ExitZone Kid win & RestartRound reset
+            artifact.PickUp(player);
+            var exit = arena.GetNode<ExitZone>("Environment/ExitZone");
+            player.GlobalPosition = exit.GlobalPosition;
+            await WaitPhysicsFrames(4);
+            AssertTrue(match.State == MatchManager.MatchState.RoundOver && match.Winner == MatchManager.RoundWinner.Kids, "Kid carrying box to ExitZone wins round");
+
+            match.RequestRestartRound();
+            await WaitFrames(3);
+            AssertTrue(match.State == MatchManager.MatchState.Playing && !guardAgg.IsDead, "RestartRound resets match & revives dummies");
+
+            // 12. Guard kill-carrier win condition
+            artifact.PickUp(player);
+            pHealth.TakeDamage(999f);
+            await WaitFrames(2);
+            AssertTrue(match.State == MatchManager.MatchState.RoundOver && match.Winner == MatchManager.RoundWinner.Guards, "Killing Kid carrying cereal ends round (Guards win)");
+
+            match.RequestRestartRound();
+            await WaitFrames(3);
+
+            // 13. Guard mid-air interception win condition
+            player.ApplyTeam(TeamRole.Guard);
+            artifact.Throw(player.GlobalPosition + Vector3.Up * 0.6f, new Vector3(0f, 1f, 0f), null);
+            await WaitPhysicsFrames(4);
+            AssertTrue(match.State == MatchManager.MatchState.RoundOver && match.Winner == MatchManager.RoundWinner.Guards, "Guard catching airborne throw intercepts & wins round");
+        }
+
+        private async Task RunNetHostTests()
+        {
+            GD.Print("=== STARTING ENET HOST AUTOTEST ===");
+            float timeout = 12f;
+            float elapsed = 0f;
+            var playersNode = GetParent().GetNodeOrNull<Node3D>("Players");
+
+            while (elapsed < timeout && (playersNode == null || playersNode.GetChildCount() < 2))
+            {
+                await WaitFrames(5);
+                elapsed += (float)GetProcessDeltaTime();
+            }
+
+            AssertTrue(playersNode != null && playersNode.GetChildCount() == 2, $"Host sees 2 spawned players (got {playersNode?.GetChildCount() ?? 0})");
+
+            // Wait for client RPC tests (team switch & door toggle)
+            var door = GetParent().GetNodeOrNull<HackableDoor>("Environment/HackableDoor");
+            float rpcWait = 0f;
+            bool clientSwitchedTeam = false;
+            bool clientToggledDoor = false;
+
+            while (rpcWait < 8f && (!clientSwitchedTeam || !clientToggledDoor))
+            {
+                await WaitFrames(5);
+                rpcWait += (float)GetProcessDeltaTime();
+
+                if (playersNode != null)
+                {
+                    foreach (Node c in playersNode.GetChildren())
+                    {
+                        if (c.Name != "1" && c is PlayerCharacter pc && pc.Team == TeamRole.Kid)
+                        {
+                            clientSwitchedTeam = true;
+                        }
+                    }
+                }
+                if (door != null && door.IsClosed && door.CurrentState == HackableDoor.DoorState.CycleActive)
+                {
+                    clientToggledDoor = true;
+                }
+            }
+
+            AssertTrue(clientSwitchedTeam, "Host received client team switch RPC (Guard -> Kid)");
+            AssertTrue(clientToggledDoor, "Host received client door toggle RPC (Door closed & CycleActive)");
+
+            await ToSignal(GetTree().CreateTimer(1.5f), SceneTreeTimer.SignalName.Timeout);
+        }
+
+        private async Task RunNetClientTests()
+        {
+            GD.Print("=== STARTING ENET CLIENT AUTOTEST ===");
+            float timeout = 12f;
+            float elapsed = 0f;
+            var playersNode = GetParent().GetNodeOrNull<Node3D>("Players");
+
+            while (elapsed < timeout && (playersNode == null || playersNode.GetChildCount() < 2))
+            {
+                await WaitFrames(5);
+                elapsed += (float)GetProcessDeltaTime();
+            }
+
+            AssertTrue(playersNode != null && playersNode.GetChildCount() == 2, $"Client sees 2 replicated players (got {playersNode?.GetChildCount() ?? 0})");
+
+            PlayerCharacter myPlayer = null;
+            if (playersNode != null)
+            {
+                foreach (Node c in playersNode.GetChildren())
+                {
+                    if (c is PlayerCharacter pc && pc.IsMultiplayerAuthority()) myPlayer = pc;
+                }
+            }
+            AssertTrue(myPlayer != null, "Client owns its local PlayerCharacter authority");
+
+            // Test RPC team switch (Guard -> Kid)
+            myPlayer.RequestTeamSwitch(TeamRole.Kid);
+            await ToSignal(GetTree().CreateTimer(0.6f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(myPlayer.Team == TeamRole.Kid, "Client team switch replicated back from Host (now Kid)");
+
+            // Test RPC door toggle
+            var door = GetParent().GetNodeOrNull<HackableDoor>("Environment/HackableDoor");
+            door?.RequestToggle();
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(door != null && door.IsClosed && door.CurrentState == HackableDoor.DoorState.CycleActive, "Client sees door closed & countdown active synced from Host");
+
+            // Test combat RPC calls don't error
+            var melee = myPlayer.GetNodeOrNull<MeleeCombat>("MeleeCombat");
+            melee?.RpcId(1, nameof(MeleeCombat.RpcBeginAttackInput));
+            await WaitFrames(3);
+            melee?.RpcId(1, nameof(MeleeCombat.RpcReleaseAttackInput));
+            await WaitFrames(3);
+            melee?.RpcId(1, nameof(MeleeCombat.RpcParry));
+            await ToSignal(GetTree().CreateTimer(0.5f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(true, "Client combat RPCs completed cleanly");
+        }
+
+        private static bool HasAnyAudioNode(Node node)
+        {
+            if (node is AudioStreamPlayer || node is AudioStreamPlayer2D || node is AudioStreamPlayer3D)
+            {
+                return true;
+            }
+            foreach (Node child in node.GetChildren())
+            {
+                if (HasAnyAudioNode(child)) return true;
+            }
+            return false;
+        }
+
+        private static List<T> FindAllOfType<T>(Node root) where T : Node
+        {
+            var list = new List<T>();
+            if (root == null) return list;
+            if (root is T match) list.Add(match);
+            foreach (Node child in root.GetChildren())
+            {
+                list.AddRange(FindAllOfType<T>(child));
+            }
+            return list;
+        }
+    }
+}

@@ -1,60 +1,171 @@
 using Godot;
-using System;
+using System.Collections.Generic;
+using Gameplay.Characters;
+using Gameplay.Combat;
+using Gameplay.Multiplayer;
+using Gameplay.Teams;
+using Gameplay.Testing;
 
 namespace Gameplay.Environment
 {
     public partial class HideSpot : Area3D
     {
-        private MeshInstance3D _hideBoxMesh;
-        private StandardMaterial3D _hideMat;
         private Label3D _label;
-        
+        private readonly HashSet<Node3D> _hiddenEntities = new();
+        private bool _localPlayerHidden = false;
+        private bool _localGuardInside = false;
+        private float _flushFeedbackTimer = 0f;
+
         public override void _Ready()
         {
             BodyEntered += OnBodyEntered;
             BodyExited += OnBodyExited;
-            
-            _hideBoxMesh = GetNodeOrNull<MeshInstance3D>("MeshInstance3D");
-            if (_hideBoxMesh != null && _hideBoxMesh.MaterialOverride is StandardMaterial3D mat)
-            {
-                _hideMat = (StandardMaterial3D)mat.Duplicate();
-                _hideBoxMesh.MaterialOverride = _hideMat;
-            }
 
             _label = GetNodeOrNull<Label3D>("Label3D");
+            UpdateVisuals();
         }
-        
-        private void OnBodyEntered(Node3D body)
+
+        public override void _Process(double delta)
         {
-            if (body.Name.ToString().Contains("Player"))
+            _hiddenEntities.RemoveWhere(entity => !IsInstanceValid(entity));
+
+            if (_flushFeedbackTimer > 0f)
             {
-                GD.Print("[HideSpot] Player hidden inside!");
-                if (_hideMat != null)
+                _flushFeedbackTimer -= (float)delta;
+                if (_flushFeedbackTimer <= 0f)
                 {
-                    _hideMat.AlbedoColor = new Color(0.1f, 0.9f, 0.3f, 0.3f); // Semi-transparent green
-                }
-                if (_label != null)
-                {
-                    _label.Text = "[ Hiding Inside ]\nGuards must melee to check";
-                    _label.Modulate = new Color(0.2f, 1f, 0.4f);
+                    UpdateVisuals();
                 }
             }
         }
-        
+
+        private void OnBodyEntered(Node3D body)
+        {
+            if (body is PlayerCharacter player)
+            {
+                if (player.Team == TeamRole.Kid)
+                {
+                    if (Multiplayer.IsServer())
+                    {
+                        _hiddenEntities.Add(player);
+                        player.BroadcastHidden(true);
+                    }
+                    if (player.IsMultiplayerAuthority()) _localPlayerHidden = true;
+                }
+                else if (player.IsMultiplayerAuthority())
+                {
+                    _localGuardInside = true;
+                }
+                UpdateVisuals();
+            }
+            else if (body is DummyPlayer dummy && dummy.Team == TeamRole.Kid)
+            {
+                _hiddenEntities.Add(dummy);
+                dummy.SetHidden(true);
+                UpdateVisuals();
+            }
+        }
+
         private void OnBodyExited(Node3D body)
         {
-            if (body.Name.ToString().Contains("Player"))
+            if (body is PlayerCharacter player)
             {
-                GD.Print("[HideSpot] Player left hide spot.");
-                if (_hideMat != null)
+                if (Multiplayer.IsServer())
                 {
-                    _hideMat.AlbedoColor = new Color(0.5f, 0.5f, 0.5f, 0.9f); // Solid gray
+                    _hiddenEntities.Remove(player);
+                    player.BroadcastHidden(false);
                 }
-                if (_label != null)
+                if (player.IsMultiplayerAuthority())
                 {
-                    _label.Text = "[ Hide Spot ]\nStep inside to hide";
-                    _label.Modulate = new Color(0.8f, 0.8f, 0.8f);
+                    _localPlayerHidden = false;
+                    _localGuardInside = false;
                 }
+                UpdateVisuals();
+            }
+            else if (body is DummyPlayer dummy)
+            {
+                _hiddenEntities.Remove(dummy);
+                dummy.SetHidden(false);
+                UpdateVisuals();
+            }
+        }
+
+        public void HitHiddenPlayers(Node3D attacker, float damage, HashSet<Node3D> alreadyProcessed = null)
+        {
+            if (!Multiplayer.IsServer()) return;
+
+            bool flushedAny = false;
+            ITeamMember attackerTeam = attacker as ITeamMember;
+
+            List<Node3D> snapshot = new(_hiddenEntities);
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                Node3D entity = snapshot[i];
+                if (!IsInstanceValid(entity) || entity == attacker) continue;
+
+                if (attackerTeam != null && entity is ITeamMember targetTeam && attackerTeam.Team == targetTeam.Team)
+                {
+                    continue;
+                }
+
+                if (alreadyProcessed != null && !alreadyProcessed.Add(entity)) continue;
+
+                var health = entity.GetNodeOrNull<HealthSystem>("HealthSystem");
+                if (health != null && !health.IsDead)
+                {
+                    health.TakeDamage(damage);
+                    flushedAny = true;
+                }
+
+                if (entity is DummyPlayer dummy)
+                {
+                    dummy.RevealBriefly(1.2f);
+                }
+            }
+
+            if (flushedAny)
+            {
+                if (NetworkManager.Instance != null && NetworkManager.Instance.IsOnline)
+                {
+                    Rpc(nameof(RpcShowFlushedFeedback));
+                }
+                else
+                {
+                    RpcShowFlushedFeedback();
+                }
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+        public void RpcShowFlushedFeedback()
+        {
+            GD.Print("[HideSpot] Hidden Kid flushed out by melee attack!");
+            if (_label != null)
+            {
+                _label.Text = "[ FLUSHED OUT! ]";
+                _label.Modulate = new Color(1f, 0.25f, 0.2f);
+            }
+            _flushFeedbackTimer = 1.5f;
+        }
+
+        private void UpdateVisuals()
+        {
+            if (_label == null || _flushFeedbackTimer > 0f) return;
+
+            if (_localPlayerHidden)
+            {
+                _label.Text = "[ Hiding Inside ]\nGuards must melee to check";
+                _label.Modulate = new Color(0.2f, 1f, 0.4f);
+            }
+            else if (_localGuardInside)
+            {
+                _label.Text = "[ Hide Spot ]\nGuards cannot hide — Melee smoke to check!";
+                _label.Modulate = new Color(0.45f, 0.78f, 1f);
+            }
+            else
+            {
+                _label.Text = "[ Hide Spot ]\nKids hide in smoke\n(Guards: melee to check)";
+                _label.Modulate = new Color(0.8f, 0.85f, 0.9f);
             }
         }
     }

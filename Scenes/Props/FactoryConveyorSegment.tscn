@@ -1,0 +1,120 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Material" path="res://Assets/Materials/Factory/FactoryMachinery_Steel.tres" id="1_steel"]
+[ext_resource type="Material" path="res://Assets/Materials/Factory/FactoryConveyor_RubberBelt.tres" id="2_belt"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(3.0, 0.85, 1.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_belt"]
+material = ExtResource("2_belt")
+size = Vector3(2.84, 0.08, 0.92)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rail"]
+material = ExtResource("1_steel")
+size = Vector3(3.0, 0.2, 0.09)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bed"]
+material = ExtResource("1_steel")
+size = Vector3(2.86, 0.1, 0.96)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_roller"]
+material = ExtResource("1_steel")
+top_radius = 0.085
+bottom_radius = 0.085
+height = 0.96
+radial_segments = 20
+
+[sub_resource type="BoxMesh" id="BoxMesh_leg"]
+material = ExtResource("1_steel")
+size = Vector3(0.08, 0.68, 0.08)
+
+[sub_resource type="BoxMesh" id="BoxMesh_crossbrace"]
+material = ExtResource("1_steel")
+size = Vector3(0.06, 0.06, 0.94)
+
+[sub_resource type="BoxMesh" id="BoxMesh_longbrace"]
+material = ExtResource("1_steel")
+size = Vector3(2.44, 0.05, 0.05)
+
+[sub_resource type="BoxMesh" id="BoxMesh_foot"]
+material = ExtResource("1_steel")
+size = Vector3(0.14, 0.03, 0.14)
+
+[node name="FactoryConveyorSegment" type="StaticBody3D"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
+shape = SubResource("BoxShape3D_body")
+
+[node name="RubberBelt" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.81, 0)
+mesh = SubResource("BoxMesh_belt")
+
+[node name="FrameBed" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+mesh = SubResource("BoxMesh_bed")
+
+[node name="SideRailFront" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0.505)
+mesh = SubResource("BoxMesh_rail")
+
+[node name="SideRailBack" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, -0.505)
+mesh = SubResource("BoxMesh_rail")
+
+[node name="RollerLeft" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -1.42, 0.765, 0)
+mesh = SubResource("CylinderMesh_roller")
+
+[node name="RollerRight" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 1.42, 0.765, 0)
+mesh = SubResource("CylinderMesh_roller")
+
+[node name="LegFL" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.22, 0.34, 0.45)
+mesh = SubResource("BoxMesh_leg")
+
+[node name="LegBL" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.22, 0.34, -0.45)
+mesh = SubResource("BoxMesh_leg")
+
+[node name="LegFR" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.22, 0.34, 0.45)
+mesh = SubResource("BoxMesh_leg")
+
+[node name="LegBR" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.22, 0.34, -0.45)
+mesh = SubResource("BoxMesh_leg")
+
+[node name="FootFL" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.22, 0.015, 0.45)
+mesh = SubResource("BoxMesh_foot")
+
+[node name="FootBL" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.22, 0.015, -0.45)
+mesh = SubResource("BoxMesh_foot")
+
+[node name="FootFR" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.22, 0.015, 0.45)
+mesh = SubResource("BoxMesh_foot")
+
+[node name="FootBR" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.22, 0.015, -0.45)
+mesh = SubResource("BoxMesh_foot")
+
+[node name="CrossBraceL" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.22, 0.22, 0)
+mesh = SubResource("BoxMesh_crossbrace")
+
+[node name="CrossBraceR" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.22, 0.22, 0)
+mesh = SubResource("BoxMesh_crossbrace")
+
+[node name="LongBraceFront" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, 0.45)
+mesh = SubResource("BoxMesh_longbrace")
+
+[node name="LongBraceBack" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, -0.45)
+mesh = SubResource("BoxMesh_longbrace")

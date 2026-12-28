@@ -1,0 +1,87 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/ExitZone.cs" id="1_script"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulTrim_HazardYellow.tres" id="2_hazard"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Conveyor/arrow.glb" id="3_arrow"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Factory/ProductionLineAndFactory/WetFloorSign_01/WetFloorSign_01_1k.gltf" id="4_wetsign"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Factory/ProductionLineAndFactory/korean_fire_extinguisher_01/korean_fire_extinguisher_01_1k.gltf" id="5_ext"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Factory/ProductionLineAndFactory/fire_alarm/fire_alarm_1k.gltf" id="6_alarm"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Exit"]
+size = Vector3(4, 3.2, 3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Pad"]
+size = Vector3(4, 0.14, 3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ExitGlow"]
+albedo_color = Color(0.18, 0.96, 0.52, 1)
+emission_enabled = true
+emission = Color(0.18, 0.96, 0.52, 1)
+emission_energy_multiplier = 2.4
+
+[sub_resource type="BoxMesh" id="BoxMesh_Pillar"]
+size = Vector3(0.38, 3.2, 0.38)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Pillar"]
+albedo_color = Color(0.14, 0.85, 0.45, 1)
+emission_enabled = true
+emission = Color(0.14, 0.9, 0.48, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="BoxMesh" id="BoxMesh_TopBeam"]
+material = ExtResource("2_hazard")
+size = Vector3(4.6, 0.42, 0.52)
+
+[node name="ExitZone" type="Area3D"]
+script = ExtResource("1_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+shape = SubResource("BoxShape3D_Exit")
+
+[node name="FloorPad" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 0)
+mesh = SubResource("BoxMesh_Pad")
+material_override = SubResource("StandardMaterial3D_ExitGlow")
+
+[node name="LeftPillar" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.0, 1.6, 0)
+mesh = SubResource("BoxMesh_Pillar")
+material_override = SubResource("StandardMaterial3D_Pillar")
+
+[node name="RightPillar" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, 1.6, 0)
+mesh = SubResource("BoxMesh_Pillar")
+material_override = SubResource("StandardMaterial3D_Pillar")
+
+[node name="TopBeam" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, 0)
+mesh = SubResource("BoxMesh_TopBeam")
+
+[node name="ExitArrowL" parent="." instance=ExtResource("3_arrow")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, -1.2, 3.48, 0)
+
+[node name="ExitArrowR" parent="." instance=ExtResource("3_arrow")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 1.2, 3.48, 0)
+
+[node name="WetFloorSign" parent="." instance=ExtResource("4_wetsign")]
+transform = Transform3D(0.94, 0, 0.342, 0, 1, 0, -0.342, 0, 0.94, -2.65, 0, 0.9)
+
+[node name="FireExtinguisher" parent="." instance=ExtResource("5_ext")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 0, 0.4)
+
+[node name="FireAlarm" parent="." instance=ExtResource("6_alarm")]
+transform = Transform3D(1.6, 0, 0, 0, 1.6, 0, 0, 0, 1.6, 2.0, 1.6, 0.22)
+
+[node name="ExitLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+light_color = Color(0.25, 1, 0.55, 1)
+light_energy = 4.5
+omni_range = 11.0
+
+[node name="Label3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, 0)
+billboard = 1
+font_size = 48
+modulate = Color(0.3, 1, 0.6, 1)
+text = "[ EXIT ]\nKids: Bring CerealKiller here to escape!"

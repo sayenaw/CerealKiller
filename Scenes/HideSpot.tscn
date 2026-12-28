@@ -1,16 +1,50 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/HideSpot.cs" id="1_script"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Blue.tres" id="2_blue"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulTrim_HazardYellow.tres" id="3_hazard"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_HideSpot"]
 size = Vector3(2.5, 3, 2.5)
 
-[sub_resource type="BoxMesh" id="BoxMesh_HideSpot"]
-size = Vector3(2.5, 3, 2.5)
+[sub_resource type="BoxMesh" id="BoxMesh_FloorVent"]
+material = ExtResource("2_blue")
+size = Vector3(2.5, 0.08, 2.5)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_HideSpot"]
-albedo_color = Color(0.5, 0.5, 0.5, 0.9)
+[sub_resource type="BoxMesh" id="BoxMesh_RimLong"]
+material = ExtResource("3_hazard")
+size = Vector3(2.78, 0.14, 0.16)
+
+[sub_resource type="BoxMesh" id="BoxMesh_RimShort"]
+material = ExtResource("3_hazard")
+size = Vector3(0.16, 0.14, 2.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Smoke"]
 transparency = 1
+depth_draw_mode = 2
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.95, 0.97, 1, 1)
+roughness = 1.0
+emission_enabled = true
+emission = Color(0.6, 0.72, 0.85, 1)
+emission_energy_multiplier = 0.45
+proximity_fade_enabled = true
+proximity_fade_distance = 0.45
+
+[sub_resource type="SphereMesh" id="SphereMesh_Smoke"]
+material = SubResource("StandardMaterial3D_Smoke")
+radius = 0.48
+height = 0.96
+radial_segments = 12
+rings = 6
+
+[sub_resource type="Curve" id="Curve_SmokeScale"]
+_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0, Vector2(0.5, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 1.0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_SmokeColor"]
+offsets = PackedFloat32Array(0, 0.22, 0.72, 1)
+colors = PackedColorArray(0.9, 0.95, 1, 0, 0.92, 0.96, 1, 0.72, 0.82, 0.88, 0.98, 0.48, 0.75, 0.82, 0.95, 0)
 
 [node name="HideSpot" type="Area3D"]
 script = ExtResource("1_script")
@@ -19,14 +53,57 @@ script = ExtResource("1_script")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 shape = SubResource("BoxShape3D_HideSpot")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
-mesh = SubResource("BoxMesh_HideSpot")
-material_override = SubResource("StandardMaterial3D_HideSpot")
+[node name="FloorVent" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+mesh = SubResource("BoxMesh_FloorVent")
+
+[node name="RimNorth" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, -1.33)
+mesh = SubResource("BoxMesh_RimLong")
+
+[node name="RimSouth" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 1.33)
+mesh = SubResource("BoxMesh_RimLong")
+
+[node name="RimWest" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.33, 0.07, 0)
+mesh = SubResource("BoxMesh_RimShort")
+
+[node name="RimEast" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.33, 0.07, 0)
+mesh = SubResource("BoxMesh_RimShort")
+
+[node name="VentGlow" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+light_color = Color(0.65, 0.85, 1, 1)
+light_energy = 1.2
+omni_range = 5.0
+
+[node name="GroundSmoke" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+emitting = true
+amount = 72
+lifetime = 2.6
+preprocess = 2.5
+lifetime_randomness = 0.25
+mesh = SubResource("SphereMesh_Smoke")
+emission_shape = 3
+emission_box_extents = Vector3(1.1, 0.1, 1.1)
+direction = Vector3(0, 1, 0)
+spread = 22.0
+gravity = Vector3(0, 0.35, 0)
+initial_velocity_min = 0.7
+initial_velocity_max = 1.4
+damping_min = 0.15
+damping_max = 0.35
+scale_amount_min = 0.9
+scale_amount_max = 1.65
+scale_amount_curve = SubResource("Curve_SmokeScale")
+color_ramp = SubResource("Gradient_SmokeColor")
 
 [node name="Label3D" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
 billboard = 1
 font_size = 36
-modulate = Color(0.8, 0.8, 0.8, 1)
-text = "[ Hide Spot ]\nStep inside to hide"
+modulate = Color(0.95, 0.98, 1, 1)
+text = "[ Hide Spot ]\nStep into smoke to hide\n(Melee smoke to check)"

@@ -1,15 +1,12 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Testing/DummyPlayer.cs" id="1_dummy"]
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Combat/HealthSystem.cs" id="2_health"]
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Combat/MeleeCombat.cs" id="3_melee"]
+[ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Characters/HumanoidVisualController.cs" id="4_humctrl"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Characters/Humanoid/AnimationLibrary_Godot_Standard.gltf" id="5_hummodel"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_Dummy"]
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_Dummy"]
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Dummy"]
-albedo_color = Color(0.9, 0.2, 0.2, 1)
 
 [node name="DummyPlayer" type="CharacterBody3D"]
 script = ExtResource("1_dummy")
@@ -18,10 +15,11 @@ script = ExtResource("1_dummy")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 shape = SubResource("CapsuleShape3D_Dummy")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-mesh = SubResource("CapsuleMesh_Dummy")
-material_override = SubResource("StandardMaterial3D_Dummy")
+[node name="VisualRoot" type="Node3D" parent="."]
+script = ExtResource("4_humctrl")
+
+[node name="HumanoidModel" parent="VisualRoot" instance=ExtResource("5_hummodel")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 
 [node name="MeleeHitbox" type="ShapeCast3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -1)
@@ -48,4 +46,3 @@ script = ExtResource("2_health")
 [node name="MeleeCombat" type="Node" parent="." node_paths=PackedStringArray("Hitbox")]
 script = ExtResource("3_melee")
 Hitbox = NodePath("../MeleeHitbox")
-

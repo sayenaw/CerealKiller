@@ -1,13 +1,13 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Characters/PlayerCharacter.cs" id="1_player"]
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Combat/HealthSystem.cs" id="2_health"]
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Combat/MeleeCombat.cs" id="3_melee"]
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Combat/ThrowingSystem.cs" id="4_throwing"]
+[ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Characters/HumanoidVisualController.cs" id="5_humctrl"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Characters/Humanoid/AnimationLibrary_Godot_Standard.gltf" id="6_hummodel"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_Player"]
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_Player"]
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_Player"]
 properties/0/path = NodePath(".:position")
@@ -16,35 +16,36 @@ properties/0/replication_mode = 1
 properties/1/path = NodePath(".:rotation")
 properties/1/spawn = true
 properties/1/replication_mode = 1
-properties/2/path = NodePath(".:IsCrouchPressed")
+properties/2/path = NodePath("CameraPivot:rotation")
 properties/2/spawn = true
-properties/2/replication_mode = 2
-properties/3/path = NodePath(".:IsSprintPressed")
+properties/2/replication_mode = 1
+properties/3/path = NodePath(".:IsCrouchPressed")
 properties/3/spawn = true
 properties/3/replication_mode = 2
-properties/4/path = NodePath(".:IsLocked")
+properties/4/path = NodePath(".:IsSprintPressed")
 properties/4/spawn = true
 properties/4/replication_mode = 2
-properties/5/path = NodePath("MeleeCombat:IsWindingUp")
-properties/5/spawn = true
-properties/5/replication_mode = 2
-properties/6/path = NodePath("MeleeCombat:IsParrying")
-properties/6/spawn = true
-properties/6/replication_mode = 2
-properties/7/path = NodePath("MeleeCombat:IsStunned")
-properties/7/spawn = true
-properties/7/replication_mode = 2
 
-[node name="PlayerCharacter" type="CharacterBody3D"]
+[node name="PlayerCharacter" type="CharacterBody3D" node_paths=PackedStringArray("HoldPoint")]
 script = ExtResource("1_player")
+HoldPoint = NodePath("CameraPivot/HoldPoint")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 shape = SubResource("CapsuleShape3D_Player")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-mesh = SubResource("CapsuleMesh_Player")
+[node name="VisualRoot" type="Node3D" parent="."]
+script = ExtResource("5_humctrl")
+
+[node name="HumanoidModel" parent="VisualRoot" instance=ExtResource("6_hummodel")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="OverheadLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 0)
+visible = false
+billboard = 1
+font_size = 36
+text = "[KID] 80/80"
 
 [node name="CameraPivot" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
@@ -52,8 +53,19 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 [node name="Camera3D" type="Camera3D" parent="CameraPivot"]
 physics_interpolation_mode = 2
 
+[node name="GuardFlashlight" type="SpotLight3D" parent="CameraPivot"]
+visible = false
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 8.0
+spot_range = 18.0
+spot_angle = 36.0
+shadow_enabled = true
+
 [node name="ThrowOrigin" type="Marker3D" parent="CameraPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.6)
+
+[node name="HoldPoint" type="Marker3D" parent="CameraPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, -0.32, -0.75)
 
 [node name="MeleeHitbox" type="ShapeCast3D" parent="CameraPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1)
@@ -67,30 +79,41 @@ script = ExtResource("2_health")
 script = ExtResource("3_melee")
 Hitbox = NodePath("../CameraPivot/MeleeHitbox")
 
-
-
 [node name="ThrowingSystem" type="Node3D" parent="." node_paths=PackedStringArray("ThrowOrigin")]
 script = ExtResource("4_throwing")
 ThrowOrigin = NodePath("../CameraPivot/ThrowOrigin")
+
 [node name="HUD" type="CanvasLayer" parent="."]
 
 [node name="Margin" type="MarginContainer" parent="HUD"]
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_top = -120.0
-offset_right = 320.0
+offset_top = -205.0
+offset_right = 490.0
 grow_vertical = 0
 theme_override_constants/margin_left = 20
 theme_override_constants/margin_bottom = 20
 
 [node name="VBox" type="VBoxContainer" parent="HUD/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
+
+[node name="TeamLabel" type="Label" parent="HUD/Margin/VBox"]
+layout_mode = 2
+text = "TEAM: KID"
+
+[node name="CerealStatusLabel" type="Label" parent="HUD/Margin/VBox"]
+layout_mode = 2
+text = "Cereal: None (Walk into box to pick up)"
+
+[node name="CombatStatusLabel" type="Label" parent="HUD/Margin/VBox"]
+layout_mode = 2
+text = "Combat: Ready (Tap LMB=Light | Hold LMB=Heavy | F=Parry)"
 
 [node name="HealthLabel" type="Label" parent="HUD/Margin/VBox"]
 layout_mode = 2
-text = "Health: 100/100"
+text = "Health: 80/80"
 
 [node name="HealthBar" type="ProgressBar" parent="HUD/Margin/VBox"]
 custom_minimum_size = Vector2(0, 16)
@@ -100,12 +123,13 @@ show_percentage = false
 
 [node name="StaminaLabel" type="Label" parent="HUD/Margin/VBox"]
 layout_mode = 2
-text = "Stamina: 100/100"
+text = "Stamina: 140/140"
 
 [node name="StaminaBar" type="ProgressBar" parent="HUD/Margin/VBox"]
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 value = 100.0
 show_percentage = false
+
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_Player")

@@ -1,49 +1,75 @@
 using Godot;
-using System;
 using Gameplay.Combat;
-using Gameplay.Abilities.Functional;
+using Gameplay.Items;
+using Gameplay.Match;
+using Gameplay.Multiplayer;
+using Gameplay.Teams;
+using Gameplay.UI;
 
 namespace Gameplay.Characters
 {
-    public partial class PlayerCharacter : CharacterBody3D
+    public partial class PlayerCharacter : CharacterBody3D, ITeamMember
     {
+        [Export] public TeamRole Team { get; private set; } = TeamRole.Kid;
         [Export] public bool IsLocked = false;
-        
         [Export] public bool IsCrouchPressed = false;
         [Export] public bool IsSprintPressed = false;
+        [Export] public Node3D HoldPoint;
+        [Export] public float HideFadeDuration = 0.65f;
 
-        public float MaxStamina = 100f;
-        public float CurrentStamina = 100f;
-        public float StaminaRegenRate = 15f;
-        public float SprintStaminaDrain = 20f;
-        
+        public float MaxStamina = 140f;
+        public float CurrentStamina = 140f;
+        public float StaminaRegenRate = 18f;
+        public float SprintStaminaDrain = 16f;
+
         public Vector2 MoveInput = Vector2.Zero;
-        
         public float MouseSensitivity = 0.002f;
+
+        public Artifact CarriedArtifact { get; private set; }
+        public bool HasArtifact => CarriedArtifact != null && IsInstanceValid(CarriedArtifact);
+        public bool IsHidden { get; private set; }
+        public bool IsDead { get; private set; }
+        public bool IsStunned => _melee != null && _melee.IsStunned;
+
+        private float _walkSpeed = 3.6f;
+        private float _sprintSpeed = 7.0f;
+        private float _crouchSpeed = 1.9f;
+        private float _jumpVelocity = 5.2f;
+        private float _standHeight = 1.45f;
+        private float _crouchHeight = 0.85f;
+        private Color _baseTeamColor = new(0.96f, 0.50f, 0.14f);
+
         private Node3D _cameraPivot;
         private Camera3D _camera;
+        private SpotLight3D _guardFlashlight;
         private CollisionShape3D _collisionShape;
         private CapsuleShape3D _capsuleShape;
         private MeshInstance3D _mesh;
+        private CapsuleMesh _capsuleMesh;
         private StandardMaterial3D _mat;
-        
+        private HumanoidVisualController _humanoidVisual;
+        private Vector3 _lastVisualPos;
+        private Label3D _overheadLabel;
+
         private float _baseFov = 75f;
         private float _sprintFov = 90f;
-        
+        private float _visibilityProgress = 1f;
+
         private MeleeCombat _melee;
         private ThrowingSystem _throwing;
         private HealthSystem _healthSystem;
 
+        private Label _teamLabel;
         private ProgressBar _healthBar;
         private Label _healthLabel;
         private ProgressBar _staminaBar;
         private Label _staminaLabel;
+        private Label _combatStatusLabel;
+        private Label _cerealStatusLabel;
         private CanvasLayer _hudLayer;
-        
+
         public override void _EnterTree()
         {
-            // Give authority based on the node name when spawned with a numeric peer ID;
-            // default to peer 1 (local authority) in single-player test arenas.
             if (int.TryParse(Name, out int peerId))
             {
                 SetMultiplayerAuthority(peerId);
@@ -52,42 +78,57 @@ namespace Gameplay.Characters
 
         public override void _Ready()
         {
+            AddToGroup("Players");
+
             _cameraPivot = GetNode<Node3D>("CameraPivot");
             _camera = GetNode<Camera3D>("CameraPivot/Camera3D");
+            _guardFlashlight = GetNodeOrNull<SpotLight3D>("CameraPivot/GuardFlashlight");
+            HoldPoint ??= GetNodeOrNull<Node3D>("CameraPivot/HoldPoint");
             _hudLayer = GetNodeOrNull<CanvasLayer>("HUD");
-            
-            // Only the owner processes inputs, shows HUD, and uses the camera
+            _overheadLabel = GetNodeOrNull<Label3D>("OverheadLabel");
+
+            _humanoidVisual = GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+            _lastVisualPos = GlobalPosition;
+
             if (IsMultiplayerAuthority())
             {
                 if (_camera != null)
                 {
                     _camera.Fov = _baseFov;
+                    _camera.SetCullMaskValue(2, false);
                     _camera.Current = true;
                 }
+                _humanoidVisual?.ConfigureLocalFirstPerson(true);
                 if (_hudLayer != null) _hudLayer.Visible = true;
+                if (_overheadLabel != null) _overheadLabel.Visible = false;
                 Input.MouseMode = Input.MouseModeEnum.Captured;
             }
             else
             {
                 if (_camera != null) _camera.Current = false;
+                _humanoidVisual?.ConfigureLocalFirstPerson(false);
                 if (_hudLayer != null) _hudLayer.Visible = false;
+                if (_overheadLabel != null) _overheadLabel.Visible = true;
             }
-            
+
             _melee = GetNodeOrNull<MeleeCombat>("MeleeCombat");
             _throwing = GetNodeOrNull<ThrowingSystem>("ThrowingSystem");
             _healthSystem = GetNodeOrNull<HealthSystem>("HealthSystem");
 
+            _teamLabel = GetNodeOrNull<Label>("HUD/Margin/VBox/TeamLabel");
             _healthBar = GetNodeOrNull<ProgressBar>("HUD/Margin/VBox/HealthBar");
             _healthLabel = GetNodeOrNull<Label>("HUD/Margin/VBox/HealthLabel");
             _staminaBar = GetNodeOrNull<ProgressBar>("HUD/Margin/VBox/StaminaBar");
             _staminaLabel = GetNodeOrNull<Label>("HUD/Margin/VBox/StaminaLabel");
+            _combatStatusLabel = GetNodeOrNull<Label>("HUD/Margin/VBox/CombatStatusLabel");
+            _cerealStatusLabel = GetNodeOrNull<Label>("HUD/Margin/VBox/CerealStatusLabel");
 
             if (_healthSystem != null)
             {
                 _healthSystem.HealthChanged += OnHealthChanged;
-                OnHealthChanged(_healthSystem.CurrentHealth, _healthSystem.MaxHealth);
+                _healthSystem.Died += OnDied;
             }
-            
+
             _collisionShape = GetNode<CollisionShape3D>("CollisionShape3D");
             if (_collisionShape != null && _collisionShape.Shape is CapsuleShape3D shape)
             {
@@ -98,6 +139,12 @@ namespace Gameplay.Characters
             _mesh = GetNodeOrNull<MeshInstance3D>("MeshInstance3D");
             if (_mesh != null)
             {
+                if (_mesh.Mesh is CapsuleMesh capMesh)
+                {
+                    _capsuleMesh = (CapsuleMesh)capMesh.Duplicate();
+                    _mesh.Mesh = _capsuleMesh;
+                }
+
                 var originalMat = _mesh.MaterialOverride as StandardMaterial3D ?? new StandardMaterial3D();
                 _mat = (StandardMaterial3D)originalMat.Duplicate();
                 _mesh.MaterialOverride = _mat;
@@ -105,37 +152,449 @@ namespace Gameplay.Characters
 
             if (_healthBar != null)
             {
-                var style = new StyleBoxFlat();
-                style.BgColor = new Color(0.85f, 0.2f, 0.2f);
+                var style = new StyleBoxFlat { BgColor = new Color(0.85f, 0.2f, 0.2f) };
                 _healthBar.AddThemeStyleboxOverride("fill", style);
             }
 
             if (_staminaBar != null)
             {
-                var style = new StyleBoxFlat();
-                style.BgColor = new Color(0.2f, 0.85f, 0.3f);
+                var style = new StyleBoxFlat { BgColor = new Color(0.2f, 0.85f, 0.3f) };
                 _staminaBar.AddThemeStyleboxOverride("fill", style);
+            }
+
+            bool prevSuppress = _melee != null && _melee.SuppressSpawnBroadcast;
+            if (_melee != null) _melee.SuppressSpawnBroadcast = true;
+            ApplyTeam(IsMultiplayerAuthority() ? GameSessionConfig.StartingTeam : Team, teleportToSpawn: false);
+            if (_melee != null) _melee.SuppressSpawnBroadcast = prevSuppress;
+            UpdateCerealStatusLabel();
+            UpdateOverheadLabel();
+
+            if (IsOnlinePeer && !Multiplayer.IsServer() && int.TryParse(Name, out int myPid))
+            {
+                NetworkManager.Instance?.CallDeferred(nameof(NetworkManager.RequestPlayerSnapshot), myPid);
+            }
+        }
+
+        public override void _Notification(int what)
+        {
+            // Release mouse smoothly when alt-tabbing between local test instances
+            if (what == NotificationApplicationFocusOut && IsMultiplayerAuthority())
+            {
+                if (Input.MouseMode == Input.MouseModeEnum.Captured)
+                {
+                    Input.MouseMode = Input.MouseModeEnum.Visible;
+                }
+            }
+        }
+
+        private bool IsOnlinePeer => NetworkManager.Instance != null && NetworkManager.Instance.IsOnline;
+
+        private bool IsServerSender()
+        {
+            int sender = Multiplayer.GetRemoteSenderId();
+            return sender == 0 || sender == 1;
+        }
+
+        public void RequestTeamSwitch(TeamRole role)
+        {
+            if (IsOnlinePeer)
+            {
+                RpcId(1, nameof(RpcRequestTeamSwitch), (int)role);
+            }
+            else
+            {
+                ApplyTeam(role, teleportToSpawn: false);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcRequestTeamSwitch(int roleInt)
+        {
+            if (!Multiplayer.IsServer()) return;
+            TeamRole validated = roleInt == (int)TeamRole.Guard ? TeamRole.Guard : TeamRole.Kid;
+            if (IsOnlinePeer)
+            {
+                Rpc(nameof(RpcApplyTeam), (int)validated);
+            }
+            else
+            {
+                ApplyTeam(validated, teleportToSpawn: false);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcApplyTeam(int roleInt)
+        {
+            if (!IsServerSender()) return;
+            ApplyTeam(roleInt == (int)TeamRole.Guard ? TeamRole.Guard : TeamRole.Kid, teleportToSpawn: false);
+        }
+
+        public void BroadcastHealth(float current, float max)
+        {
+            if (_melee != null && _melee.SuppressSpawnBroadcast) return;
+            if (IsOnlinePeer && Multiplayer.IsServer())
+            {
+                Rpc(nameof(RpcSyncHealth), current, max);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcSyncHealth(float current, float max)
+        {
+            if (!IsServerSender()) return;
+            UpdateHealthUi(current, max);
+        }
+
+        public void BroadcastHidden(bool hidden)
+        {
+            if (IsOnlinePeer && Multiplayer.IsServer())
+            {
+                Rpc(nameof(RpcSyncHidden), hidden);
+            }
+            else
+            {
+                SetHidden(hidden);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcSyncHidden(bool hidden)
+        {
+            if (!IsServerSender()) return;
+            SetHidden(hidden);
+        }
+
+        public void BroadcastRespawn(Vector3 pos)
+        {
+            if (IsOnlinePeer && Multiplayer.IsServer())
+            {
+                Rpc(nameof(RpcRespawnAt), pos);
+            }
+            else
+            {
+                RespawnAt(pos);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcRespawnAt(Vector3 pos)
+        {
+            if (!IsServerSender()) return;
+            RespawnAt(pos);
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcSyncDeath()
+        {
+            if (!IsServerSender()) return;
+            ApplyDeathVisuals();
+        }
+
+        public void SendFullStateToPeer(long peerId)
+        {
+            if (!Multiplayer.IsServer()) return;
+            RpcId(peerId, nameof(RpcApplyTeam), (int)Team);
+            if (_healthSystem != null)
+            {
+                RpcId(peerId, nameof(RpcSyncHealth), _healthSystem.CurrentHealth, _healthSystem.MaxHealth);
+            }
+            RpcId(peerId, nameof(RpcSyncHidden), IsHidden);
+            if (IsDead)
+            {
+                RpcId(peerId, nameof(RpcSyncDeath));
+            }
+        }
+
+        public void ApplyTeam(TeamRole newTeam, bool teleportToSpawn = false)
+        {
+            if (Multiplayer.IsServer() && HasArtifact && newTeam != TeamRole.Kid)
+            {
+                CarriedArtifact.Drop(GlobalPosition + Vector3.Up * 0.8f, this);
+            }
+
+            if (newTeam != TeamRole.Kid)
+            {
+                IsHidden = false;
+            }
+
+            Team = newTeam;
+            if (IsMultiplayerAuthority())
+            {
+                GameSessionConfig.StartingTeam = newTeam;
+            }
+
+            TeamPreset cfg = TeamConfig.Get(newTeam);
+            _baseTeamColor = cfg.BaseColor;
+            _standHeight = cfg.StandHeight;
+            _crouchHeight = cfg.CrouchHeight;
+            _walkSpeed = cfg.WalkSpeed;
+            _sprintSpeed = cfg.SprintSpeed;
+            _crouchSpeed = cfg.CrouchSpeed;
+            _jumpVelocity = cfg.JumpVelocity;
+            MaxStamina = cfg.MaxStamina;
+            CurrentStamina = MaxStamina;
+            StaminaRegenRate = cfg.StaminaRegenRate;
+            SprintStaminaDrain = cfg.SprintStaminaDrain;
+
+            if (_capsuleShape != null)
+            {
+                _capsuleShape.Radius = cfg.Radius;
+                _capsuleShape.Height = _standHeight;
+                if (_collisionShape != null)
+                {
+                    Vector3 pos = _collisionShape.Position;
+                    pos.Y = _standHeight / 2.0f;
+                    _collisionShape.Position = pos;
+                }
+            }
+
+            if (_capsuleMesh != null && _mesh != null)
+            {
+                _capsuleMesh.Radius = cfg.Radius;
+                _capsuleMesh.Height = _standHeight;
+                Vector3 meshPos = _mesh.Position;
+                meshPos.Y = _standHeight / 2.0f;
+                _mesh.Position = meshPos;
+            }
+
+            _humanoidVisual?.ApplyTeamScale(_standHeight);
+
+            if (_cameraPivot != null)
+            {
+                Vector3 camPos = _cameraPivot.Position;
+                camPos.Y = _standHeight * 0.8f;
+                _cameraPivot.Position = camPos;
+            }
+
+            if (_overheadLabel != null)
+            {
+                Vector3 lp = _overheadLabel.Position;
+                lp.Y = _standHeight + 0.45f;
+                _overheadLabel.Position = lp;
+            }
+
+            _healthSystem?.ConfigureMaxHealth(cfg.MaxHealth, resetToFull: true);
+
+            if (_melee != null)
+            {
+                _melee.LightDamage = cfg.LightDamage;
+                _melee.HeavyDamage = cfg.HeavyDamage;
+                _melee.ResetState();
+            }
+
+            if (_teamLabel != null && IsMultiplayerAuthority())
+            {
+                _teamLabel.Text = $"TEAM: {cfg.DisplayName}";
+                _teamLabel.Modulate = cfg.BaseColor;
+            }
+
+            if (teleportToSpawn && MatchManager.Instance != null)
+            {
+                GlobalPosition = MatchManager.Instance.GetSpawnPosition(newTeam);
+                Velocity = Vector3.Zero;
+            }
+
+            UpdateFlashlightVisibility();
+            UpdateCerealStatusLabel();
+            UpdateOverheadLabel();
+
+            if (IsMultiplayerAuthority())
+            {
+                MatchManager.Instance?.OnLocalPlayerTeamChanged(newTeam);
+            }
+        }
+
+        public void SetFlashlightActive(bool active)
+        {
+            if (_guardFlashlight != null)
+            {
+                _guardFlashlight.Visible = active && Team == TeamRole.Guard && !IsDead;
+            }
+        }
+
+        private void UpdateFlashlightVisibility()
+        {
+            SetFlashlightActive(MatchManager.IsDarkPhase && Team == TeamRole.Guard && !IsDead);
+        }
+
+        public void RespawnAt(Vector3 pos)
+        {
+            IsDead = false;
+            IsLocked = false;
+            IsHidden = false;
+            _visibilityProgress = 1f;
+            Velocity = Vector3.Zero;
+            GlobalPosition = pos;
+
+            _healthSystem?.ResetHealth();
+            CurrentStamina = MaxStamina;
+            _melee?.ResetState();
+            _throwing?.CancelCharging();
+
+            _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, false);
+            if (_mesh != null)
+            {
+                _mesh.Visible = true;
+                _mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+            }
+            _humanoidVisual?.ResetToAlive();
+            _humanoidVisual?.SetAppearance(_baseTeamColor, 1f, true);
+            _lastVisualPos = pos;
+
+            UpdateFlashlightVisibility();
+            UpdateCerealStatusLabel();
+            UpdateOverheadLabel();
+        }
+
+        public void SetHudVisible(bool visible)
+        {
+            if (_hudLayer != null && IsMultiplayerAuthority())
+            {
+                _hudLayer.Visible = visible;
+            }
+        }
+
+        public void SetHidden(bool hidden)
+        {
+            IsHidden = hidden;
+        }
+
+        public void SetCarriedArtifact(Artifact artifact)
+        {
+            CarriedArtifact = artifact;
+            UpdateCerealStatusLabel();
+        }
+
+        private void UpdateOverheadLabel(float alpha = 1f)
+        {
+            if (_overheadLabel == null || IsMultiplayerAuthority()) return;
+            TeamPreset cfg = TeamConfig.Get(Team);
+            float cur = _healthSystem != null ? _healthSystem.CurrentHealth : cfg.MaxHealth;
+            float max = _healthSystem != null ? _healthSystem.MaxHealth : cfg.MaxHealth;
+            _overheadLabel.Text = $"[{cfg.DisplayName}] {Mathf.RoundToInt(cur)}/{Mathf.RoundToInt(max)}";
+            _overheadLabel.Modulate = new Color(cfg.BaseColor.R, cfg.BaseColor.G, cfg.BaseColor.B, alpha);
+            _overheadLabel.OutlineModulate = new Color(0f, 0f, 0f, alpha);
+            _overheadLabel.Visible = !IsDead && alpha > 0.01f;
+        }
+
+        private void UpdateCerealStatusLabel()
+        {
+            if (_cerealStatusLabel == null || !IsMultiplayerAuthority()) return;
+
+            if (Team == TeamRole.Guard)
+            {
+                _cerealStatusLabel.Text = "Cereal: GUARD (Catch thrown box mid-air or eliminate carrier!)";
+                _cerealStatusLabel.Modulate = new Color(0.45f, 0.78f, 1f);
+            }
+            else if (HasArtifact)
+            {
+                _cerealStatusLabel.Text = "Cereal: CARRYING [Hold RMB to Throw / Bring to EXIT]";
+                _cerealStatusLabel.Modulate = new Color(1f, 0.6f, 0.15f);
+            }
+            else
+            {
+                _cerealStatusLabel.Text = "Cereal: None (Walk into box to pick up)";
+                _cerealStatusLabel.Modulate = new Color(0.75f, 0.75f, 0.8f);
+            }
+        }
+
+        private void UpdateCombatStatusLabel()
+        {
+            if (_combatStatusLabel == null || _melee == null || !IsMultiplayerAuthority()) return;
+
+            if (_melee.IsStunned)
+            {
+                _combatStatusLabel.Text = $"Combat: STUNNED ({_melee.StunRemaining:F1}s)";
+                _combatStatusLabel.Modulate = new Color(1f, 1f, 0.2f);
+            }
+            else if (_melee.IsParrying)
+            {
+                _combatStatusLabel.Text = "Combat: PARRYING!";
+                _combatStatusLabel.Modulate = new Color(0.2f, 0.85f, 1f);
+            }
+            else if (_melee.IsWindingUp)
+            {
+                _combatStatusLabel.Text = "Combat: HEAVY WIND-UP!";
+                _combatStatusLabel.Modulate = new Color(1f, 0.25f, 0.25f);
+            }
+            else if (_melee.IsLightAttacking)
+            {
+                _combatStatusLabel.Text = "Combat: LIGHT ATTACK";
+                _combatStatusLabel.Modulate = new Color(1f, 0.6f, 0.15f);
+            }
+            else if (_melee.ParryCooldownRemaining > 0.05f)
+            {
+                _combatStatusLabel.Text = $"Combat: Parry Cooldown ({_melee.ParryCooldownRemaining:F1}s)";
+                _combatStatusLabel.Modulate = new Color(1f, 0.75f, 0.2f);
+            }
+            else
+            {
+                _combatStatusLabel.Text = "Combat: Ready (Tap LMB=Light | Hold LMB=Heavy | F=Parry)";
+                _combatStatusLabel.Modulate = new Color(0.85f, 0.85f, 0.9f);
             }
         }
 
         private void OnHealthChanged(float current, float max)
         {
-            if (!IsMultiplayerAuthority()) return;
-
-            if (_healthBar != null)
-            {
-                _healthBar.MaxValue = max;
-                _healthBar.Value = current;
-            }
-            if (_healthLabel != null)
-            {
-                _healthLabel.Text = $"Health: {Mathf.RoundToInt(current)}/{Mathf.RoundToInt(max)}";
-            }
+            UpdateHealthUi(current, max);
         }
-        
+
+        private void UpdateHealthUi(float current, float max)
+        {
+            if (IsMultiplayerAuthority())
+            {
+                if (_healthBar != null)
+                {
+                    _healthBar.MaxValue = max;
+                    _healthBar.Value = current;
+                }
+                if (_healthLabel != null)
+                {
+                    _healthLabel.Text = $"Health: {Mathf.RoundToInt(current)}/{Mathf.RoundToInt(max)}";
+                }
+            }
+            UpdateOverheadLabel();
+        }
+
+        private void OnDied()
+        {
+            if (!Multiplayer.IsServer()) return;
+
+            bool wasCarrying = HasArtifact;
+            if (wasCarrying)
+            {
+                CarriedArtifact.Drop(GlobalPosition + Vector3.Up * 0.9f, this);
+            }
+
+            if (IsOnlinePeer)
+            {
+                Rpc(nameof(RpcSyncDeath));
+            }
+            else
+            {
+                ApplyDeathVisuals();
+            }
+
+            MatchManager.Instance?.OnCharacterDied(this, wasCarrying);
+        }
+
+        private void ApplyDeathVisuals()
+        {
+            IsDead = true;
+            IsLocked = true;
+            IsHidden = false;
+            _throwing?.CancelCharging();
+            _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
+            if (_mesh != null) _mesh.Visible = false;
+            _humanoidVisual?.UpdateAnimation(0f, true, false, false, _melee, isDead: true);
+            _humanoidVisual?.SetAppearance(_baseTeamColor.Darkened(0.25f), 1f, true);
+            if (_overheadLabel != null) _overheadLabel.Visible = false;
+            if (_guardFlashlight != null) _guardFlashlight.Visible = false;
+        }
+
         public override void _Input(InputEvent @event)
         {
-            if (!IsMultiplayerAuthority() || IsLocked) return;
+            if (!IsMultiplayerAuthority() || IsLocked || IsDead || PauseMenu.IsOpen || MatchManager.IsRoundOver) return;
 
             if (@event is InputEventMouseMotion mouseMotion && Input.MouseMode == Input.MouseModeEnum.Captured)
             {
@@ -143,17 +602,13 @@ namespace Gameplay.Characters
                 if (_cameraPivot != null)
                 {
                     _cameraPivot.RotateX(-mouseMotion.Relative.Y * MouseSensitivity);
-                    
+
                     Vector3 cameraRotation = _cameraPivot.Rotation;
                     cameraRotation.X = Mathf.Clamp(cameraRotation.X, Mathf.DegToRad(-80), Mathf.DegToRad(80));
                     _cameraPivot.Rotation = cameraRotation;
                 }
             }
-            if (@event is InputEventKey keyEvent && keyEvent.Pressed && keyEvent.Keycode == Key.Escape)
-            {
-                Input.MouseMode = Input.MouseModeEnum.Visible;
-            }
-            
+
             if (@event is InputEventMouseButton mouseBtn)
             {
                 if (Input.MouseMode == Input.MouseModeEnum.Visible && mouseBtn.Pressed && mouseBtn.ButtonIndex == MouseButton.Left)
@@ -162,18 +617,32 @@ namespace Gameplay.Characters
                 }
             }
         }
-        
+
         public override void _PhysicsProcess(double delta)
         {
-            // Allow crouch visuals for everyone
-            float targetHeight = IsCrouchPressed ? 1.0f : 2.0f;
+            float dt = (float)delta;
+
+            // Crouch visuals for everyone
+            float targetHeight = IsCrouchPressed ? _crouchHeight : _standHeight;
             if (_capsuleShape != null)
             {
-                _capsuleShape.Height = Mathf.MoveToward(_capsuleShape.Height, targetHeight, 8f * (float)delta);
-                Vector3 pos = _collisionShape.Position;
-                pos.Y = _capsuleShape.Height / 2.0f;
-                _collisionShape.Position = pos;
-                
+                _capsuleShape.Height = Mathf.MoveToward(_capsuleShape.Height, targetHeight, 8f * dt);
+
+                if (_collisionShape != null)
+                {
+                    Vector3 pos = _collisionShape.Position;
+                    pos.Y = _capsuleShape.Height / 2.0f;
+                    _collisionShape.Position = pos;
+                }
+
+                if (_capsuleMesh != null && _mesh != null)
+                {
+                    _capsuleMesh.Height = _capsuleShape.Height;
+                    Vector3 meshPos = _mesh.Position;
+                    meshPos.Y = _capsuleShape.Height / 2.0f;
+                    _mesh.Position = meshPos;
+                }
+
                 if (_cameraPivot != null)
                 {
                     Vector3 camPos = _cameraPivot.Position;
@@ -182,83 +651,127 @@ namespace Gameplay.Characters
                 }
             }
 
-            // Handle visual combat indicators for everyone based on synced variables
+            // Visual combat indicators and smooth hide-spot fade based on synced state
             bool isStunned = _melee != null && _melee.IsStunned;
-            if (_melee != null && _mat != null)
+            float targetVis = (!IsMultiplayerAuthority() && IsHidden) ? 0f : 1f;
+            float fadeRate = 1f / Mathf.Max(HideFadeDuration, 0.05f);
+            _visibilityProgress = Mathf.MoveToward(_visibilityProgress, targetVis, dt * fadeRate);
+            float visAlpha = _visibilityProgress * _visibilityProgress * (3f - 2f * _visibilityProgress);
+
+            if (!IsDead && _melee != null)
             {
-                if (_melee.IsStunned) _mat.AlbedoColor = new Color(1f, 1f, 0f);
-                else if (_melee.IsParrying) _mat.AlbedoColor = new Color(0f, 0f, 1f);
-                else if (_melee.IsWindingUp) _mat.AlbedoColor = new Color(1f, 0f, 0f);
-                else _mat.AlbedoColor = new Color(1f, 1f, 1f);
+                Color combatColor = _baseTeamColor;
+                if (_melee.IsStunned) combatColor = new Color(1f, 1f, 0f);
+                else if (_melee.IsParrying) combatColor = new Color(0f, 0.3f, 1f);
+                else if (_melee.IsWindingUp) combatColor = new Color(1f, 0f, 0f);
+                else if (_melee.IsLightAttacking) combatColor = new Color(1f, 0.65f, 0.1f);
+
+                if (_mat != null)
+                {
+                    _mat.Transparency = visAlpha < 0.995f
+                        ? BaseMaterial3D.TransparencyEnum.Alpha
+                        : BaseMaterial3D.TransparencyEnum.Disabled;
+                    _mat.AlbedoColor = new Color(combatColor.R, combatColor.G, combatColor.B, visAlpha);
+                }
+
+                float horizSpeed = IsMultiplayerAuthority()
+                    ? new Vector2(Velocity.X, Velocity.Z).Length()
+                    : new Vector2(GlobalPosition.X - _lastVisualPos.X, GlobalPosition.Z - _lastVisualPos.Z).Length() / Mathf.Max(dt, 0.001f);
+                _lastVisualPos = GlobalPosition;
+
+                _humanoidVisual?.SetAppearance(combatColor, IsMultiplayerAuthority() ? 1f : visAlpha, visible: true);
+                _humanoidVisual?.UpdateAnimation(
+                    horizSpeed,
+                    IsMultiplayerAuthority() ? IsOnFloor() : true,
+                    IsCrouchPressed,
+                    IsSprintPressed,
+                    _melee,
+                    isDead: false);
             }
 
-            // Physics calculation should only happen on the authority
+            if (!IsDead && !IsMultiplayerAuthority())
+            {
+                if (_mesh != null)
+                {
+                    _mesh.Visible = visAlpha > 0.01f;
+                    _mesh.CastShadow = visAlpha > 0.35f
+                        ? GeometryInstance3D.ShadowCastingSetting.On
+                        : GeometryInstance3D.ShadowCastingSetting.Off;
+                }
+                UpdateOverheadLabel(visAlpha);
+            }
+
             if (!IsMultiplayerAuthority()) return;
 
-            if (IsLocked)
+            UpdateCombatStatusLabel();
+            UpdateCerealStatusLabel();
+
+            if (IsDead) return;
+
+            if (IsLocked || PauseMenu.IsOpen || MatchManager.IsRoundOver)
             {
-                if (!IsOnFloor()) Velocity += GetGravity() * (float)delta;
+                if (!IsOnFloor()) Velocity += GetGravity() * dt;
                 else Velocity = new Vector3(0, Velocity.Y, 0);
                 MoveAndSlide();
                 return;
             }
 
             if (Input.MouseMode != Input.MouseModeEnum.Captured) return;
-            
+
             bool isOnFloor = IsOnFloor();
-            
+
             MoveInput = Input.GetVector("move_left", "move_right", "move_forward", "move_backward");
             IsSprintPressed = Input.IsActionPressed("sprint");
             IsCrouchPressed = Input.IsActionPressed("crouch");
-            
+
             Vector3 direction = (Transform.Basis * new Vector3(MoveInput.X, 0, MoveInput.Y)).Normalized();
-            
-            float speed = 4.0f;
+
+            float speed = _walkSpeed;
             if (isStunned) speed = 0f;
-            else if (IsCrouchPressed) speed = 2.0f;
-            else if (IsSprintPressed && CurrentStamina > 0 && isOnFloor) speed = 8.0f;
-            
+            else if (IsCrouchPressed) speed = _crouchSpeed;
+            else if (IsSprintPressed && CurrentStamina > 0f && isOnFloor) speed = _sprintSpeed;
+
             Vector3 newVelocity = Velocity;
-            
+
             if (direction != Vector3.Zero && !isStunned)
             {
                 newVelocity.X = direction.X * speed;
                 newVelocity.Z = direction.Z * speed;
-                
+
                 if (IsSprintPressed && !IsCrouchPressed && isOnFloor)
                 {
-                    CurrentStamina -= SprintStaminaDrain * (float)delta;
+                    CurrentStamina -= SprintStaminaDrain * dt;
                 }
             }
             else
             {
                 float friction = isOnFloor ? speed : speed * 0.1f;
-                newVelocity.X = Mathf.MoveToward(Velocity.X, 0, friction);
-                newVelocity.Z = Mathf.MoveToward(Velocity.Z, 0, friction);
+                newVelocity.X = Mathf.MoveToward(Velocity.X, 0f, friction);
+                newVelocity.Z = Mathf.MoveToward(Velocity.Z, 0f, friction);
             }
-            
+
             if (!IsSprintPressed || direction == Vector3.Zero || !isOnFloor)
             {
-                CurrentStamina += StaminaRegenRate * (float)delta;
+                CurrentStamina += StaminaRegenRate * dt;
             }
-            
+
             if (!isOnFloor)
             {
-                newVelocity.Y -= 9.8f * (float)delta;
+                newVelocity.Y += GetGravity().Y * dt;
             }
             else if (Input.IsActionJustPressed("jump") && !IsCrouchPressed && !isStunned && CurrentStamina >= 10f)
             {
-                newVelocity.Y = 5.0f;
+                newVelocity.Y = _jumpVelocity;
                 CurrentStamina -= 10f;
             }
-            
+
             Velocity = newVelocity;
-            CurrentStamina = Mathf.Clamp(CurrentStamina, 0, MaxStamina);
-            
+            CurrentStamina = Mathf.Clamp(CurrentStamina, 0f, MaxStamina);
+
             if (_camera != null)
             {
-                float targetFov = (speed == 8.0f && direction != Vector3.Zero) ? _sprintFov : _baseFov;
-                _camera.Fov = Mathf.Lerp(_camera.Fov, targetFov, 10f * (float)delta);
+                float targetFov = (speed == _sprintSpeed && direction != Vector3.Zero) ? _sprintFov : _baseFov;
+                _camera.Fov = Mathf.Lerp(_camera.Fov, targetFov, 10f * dt);
             }
 
             if (_staminaBar != null)
@@ -272,31 +785,45 @@ namespace Gameplay.Characters
             }
 
             MoveAndSlide();
-            
-            bool isOnline = Multiplayer.HasMultiplayerPeer() && !(Multiplayer.MultiplayerPeer is OfflineMultiplayerPeer);
 
-            // Send combat RPCs (or invoke directly in offline single-player test arena)
-            if (_melee != null && !isStunned)
+            bool isOnline = IsOnlinePeer;
+
+            if (_melee != null)
             {
-                if (Input.IsActionJustPressed("attack"))
+                if (!isStunned)
                 {
-                    if (isOnline) _melee.RpcId(1, nameof(_melee.RpcStartAttack));
-                    else _melee.RpcStartAttack();
+                    if (Input.IsActionJustPressed("attack"))
+                    {
+                        if (isOnline) _melee.RpcId(1, nameof(_melee.RpcBeginAttackInput));
+                        else _melee.RpcBeginAttackInput();
+                    }
+                    if (Input.IsActionJustPressed("parry"))
+                    {
+                        if (isOnline) _melee.RpcId(1, nameof(_melee.RpcParry));
+                        else _melee.RpcParry();
+                    }
                 }
-                if (Input.IsActionJustPressed("parry"))
+
+                if (Input.IsActionJustReleased("attack"))
                 {
-                    if (isOnline) _melee.RpcId(1, nameof(_melee.RpcParry));
-                    else _melee.RpcParry();
+                    if (isOnline) _melee.RpcId(1, nameof(_melee.RpcReleaseAttackInput));
+                    else _melee.RpcReleaseAttackInput();
                 }
             }
-            
+
             if (_throwing != null)
             {
-                if (isStunned) _throwing.CancelCharging();
+                if (isStunned || !HasArtifact)
+                {
+                    _throwing.CancelCharging();
+                }
                 else
                 {
-                    if (Input.IsActionJustPressed("throw")) _throwing.StartCharging();
-                    if (Input.IsActionJustReleased("throw")) 
+                    if (Input.IsActionJustPressed("throw"))
+                    {
+                        _throwing.StartCharging();
+                    }
+                    if (Input.IsActionJustReleased("throw") && _throwing.IsCharging && HasArtifact)
                     {
                         float charge = _throwing.GetCurrentChargeRatio();
                         if (isOnline)
@@ -307,7 +834,7 @@ namespace Gameplay.Characters
                         {
                             _throwing.RpcExecuteThrow(charge, _cameraPivot.GlobalTransform.Basis.Z, _cameraPivot.GlobalTransform.Basis.X, _throwing.ThrowOrigin.GlobalPosition);
                         }
-                        _throwing.CancelCharging(); // Reset local
+                        _throwing.CancelCharging();
                     }
                 }
             }

@@ -1,0 +1,114 @@
+using Godot;
+
+namespace Gameplay.Teams
+{
+    public enum TeamRole
+    {
+        Kid = 0,
+        Guard = 1
+    }
+
+    public interface ITeamMember
+    {
+        TeamRole Team { get; }
+    }
+
+    public readonly struct TeamPreset
+    {
+        public readonly string DisplayName;
+        public readonly Color BaseColor;
+        public readonly float StandHeight;
+        public readonly float CrouchHeight;
+        public readonly float Radius;
+        public readonly float MaxHealth;
+        public readonly float WalkSpeed;
+        public readonly float SprintSpeed;
+        public readonly float CrouchSpeed;
+        public readonly float JumpVelocity;
+        public readonly float MaxStamina;
+        public readonly float StaminaRegenRate;
+        public readonly float SprintStaminaDrain;
+        public readonly float LightDamage;
+        public readonly float HeavyDamage;
+
+        public TeamPreset(
+            string displayName,
+            Color baseColor,
+            float standHeight,
+            float crouchHeight,
+            float radius,
+            float maxHealth,
+            float walkSpeed,
+            float sprintSpeed,
+            float crouchSpeed,
+            float jumpVelocity,
+            float maxStamina,
+            float staminaRegenRate,
+            float sprintStaminaDrain,
+            float lightDamage,
+            float heavyDamage)
+        {
+            DisplayName = displayName;
+            BaseColor = baseColor;
+            StandHeight = standHeight;
+            CrouchHeight = crouchHeight;
+            Radius = radius;
+            MaxHealth = maxHealth;
+            WalkSpeed = walkSpeed;
+            SprintSpeed = sprintSpeed;
+            CrouchSpeed = crouchSpeed;
+            JumpVelocity = jumpVelocity;
+            MaxStamina = maxStamina;
+            StaminaRegenRate = staminaRegenRate;
+            SprintStaminaDrain = sprintStaminaDrain;
+            LightDamage = lightDamage;
+            HeavyDamage = heavyDamage;
+        }
+    }
+
+    public static class TeamConfig
+    {
+        public static readonly TeamPreset Kid = new(
+            displayName: "KID",
+            baseColor: new Color(0.96f, 0.50f, 0.14f),
+            standHeight: 1.45f,
+            crouchHeight: 0.85f,
+            radius: 0.38f,
+            maxHealth: 80f,
+            walkSpeed: 3.6f,
+            sprintSpeed: 7.0f,
+            crouchSpeed: 1.9f,
+            jumpVelocity: 5.2f,
+            maxStamina: 140f,
+            staminaRegenRate: 18f,
+            sprintStaminaDrain: 16f,
+            lightDamage: 8f,
+            heavyDamage: 25f
+        );
+
+        public static readonly TeamPreset Guard = new(
+            displayName: "GUARD",
+            baseColor: new Color(0.22f, 0.52f, 0.92f),
+            standHeight: 2.05f,
+            crouchHeight: 1.15f,
+            radius: 0.52f,
+            maxHealth: 140f,
+            walkSpeed: 4.6f,
+            sprintSpeed: 8.8f,
+            crouchSpeed: 2.3f,
+            jumpVelocity: 5.0f,
+            maxStamina: 90f,
+            staminaRegenRate: 14f,
+            sprintStaminaDrain: 24f,
+            lightDamage: 15f,
+            heavyDamage: 45f
+        );
+
+        public static TeamPreset Get(TeamRole role) => role == TeamRole.Guard ? Guard : Kid;
+    }
+
+    public static class GameSessionConfig
+    {
+        public static TeamRole StartingTeam { get; set; } = TeamRole.Kid;
+    }
+}

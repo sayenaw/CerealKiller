@@ -1,0 +1,47 @@
+# CerealKiller — Curated CC0 Asset Credits
+
+All 3D models, character animations, and PBR textures in `Assets/Models/`, `Assets/Textures/`, and `Assets/Materials/` are **CC0 1.0 Universal (Public Domain)** — free for commercial and non-commercial use with no attribution required (credited below for transparency and good hygiene).
+
+**Zero audio assets** are included in this project.
+
+---
+
+## 1. Rigged Humanoid Character Dummy & 46 Animations (Blender-Editable, Ragdoll-Ready)
+
+| File | Source | License | Details |
+|------|--------|---------|---------|
+| `res://Assets/Models/Characters/Humanoid/AnimationLibrary_Godot_Standard.gltf` (+ `.bin`, `LICENSE_CC0.txt`) | [Quaternius Universal Animation Library](https://quaternius.itch.io/universal-animation-library) via [J-Ponzo/gltf-universal-animation-library](https://github.com/J-Ponzo/gltf-universal-animation-library) | **CC0 1.0** | Anatomically proportioned faceless mannequin mesh (`Mannequin`) with **53-bone humanoid skeleton** (head, neck, shoulders, arms, hands, all 5 fingers, spine, hips, legs, feet, toes) and **46 built-in animations**. |
+
+- **Guard scale:** `~1.12` (≈2.05 m)  |  **Kid scale:** `~0.79` (≈1.45 m)
+- **Godot 4.7 ragdoll:** Select `Skeleton3D` → **Create Physical Skeleton** to add a `PhysicalBoneSimulator3D`.
+
+---
+
+## 2. Colorful Stylized Factory & Prop Packs (Active In-Game Theme — CC0 1.0)
+
+### Kenney Conveyor Kit (`res://Assets/Models/Stylized/Conveyor/`)
+- Source: [Kenney Conveyor Kit](https://kenney.nl/assets/conveyor-kit) (GLB mirror: [BloggingWithJan/3D-Task-Factory](https://github.com/BloggingWithJan/3D-Task-Factory)) — **CC0 1.0**
+- 17 modular factory production line GLBs: `conveyor-long-stripe-sides`, `conveyor-bars-stripe-side`, `cover-stripe-hopper`, `cover-stripe-window`, `robot-arm-a`, `robot-arm-b`, `scanner-high`, `scanner-low`, `door-wide-closed`, `structure-doorway-wide`, `structure-yellow-tall`, `structure-yellow-high`, `structure-window-wide`, `box-large`, `box-wide`, `box-small`, `arrow`.
+
+### KayKit Stylized CC0 Packs (`res://Assets/Models/Stylized/`)
+- **Restaurant Bits** ([GitHub](https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0)) — `kitchentable_A_large_decorated`, `kitchencounter_straight_A_decorated`, `fridge_A_decorated`, `oven`, `extractorhood`, `pot_large`, `bowl`, `bowl_small`, `jar_A/B/C_large`, `crate`, `crate_lid`, `shelf_papertowel_decorated`, `table_round_A_decorated`, `chair_stool`
+- **Furniture Bits** ([GitHub](https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0)) — `table_medium_long`, `cabinet_medium_decorated`, `shelf_B_large_decorated`, `chair_A`, `chair_C`, `couch_pillows`, `rug_rectangle_stripes_A`, `rug_oval_A`, `lamp_standing`, `lamp_table`, `cactus_medium_A`, `cactus_small_A`, `pictureframe_large_A/B`, `book_set`
+- **Prototype Bits** ([GitHub](https://github.com/KayKit-Game-Assets/KayKit-Prototype-Bits-1.0)) — `Barrel_A/B`, `Box_A/B`, `Pallet_Small_Decorated_A/B`, `target_stand_A_Decorated`, `target_wall_large_A`, `Coin_A`
+- **Space Base Bits** ([GitHub](https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0)) — `cargo_A/B_stacked`, `containers_A/B`, `lights`
+
+### ambientCG Vibrant PBR Materials (`res://Assets/Textures/Colorful/` & `res://Assets/Materials/Colorful/`)
+- Source: [ambientCG](https://ambientcg.com/) — **CC0 1.0** (1K JPG maps)
+- `Terrazzo013` → `ColorfulFloor_CerealTerrazzo.tres`
+- `Tiles139` → `ColorfulFloor_CheckeredGuard.tres`
+- `Tiles132A` → `ColorfulWall_SkyTiles.tres`
+- `PaintedPlaster017` → `ColorfulWall_ButterCream.tres`, `ColorfulWall_MintPop.tres`, `ColorfulWall_CoralStripe.tres`, `ColorfulCeiling_SkyCream.tres`
+- `Sign031A` → `ColorfulTrim_HazardYellow.tres`
+- `Plastic015A` → `ColorfulPlastic_Blue.tres`
+- `Plastic017A` → `ColorfulPlastic_Mint.tres`
+- `Plastic013A` → `ColorfulPlastic_Yellow.tres`, `ColorfulPlastic_Berry.tres`
+
+---
+
+## 3. Earlier Realistic Factory Library (Retained — Poly Haven CC0 1.0)
+All 39 Poly Haven 1K glTF props remain in `res://Assets/Models/Factory/` (several such as `security_camera_01`, `television_02`, `classic_laptop`, `WetFloorSign_01`, `korean_fire_extinguisher_01`, `fire_alarm`, `rubber_duck_toy`, `gamepad`, `football`, `baseball_01`, `baseball_bat` are actively used in-game!) and the 8 industrial PBR sets remain in `res://Assets/Textures/Factory/` & `res://Assets/Materials/Factory/`.
+Open `res://Scenes/AssetShowcase.tscn` to browse the Poly Haven library.

@@ -1,5 +1,7 @@
 using Godot;
-using System;
+using Gameplay.Characters;
+using Gameplay.Items;
+using Gameplay.Multiplayer;
 
 namespace Gameplay.Environment
 {
@@ -9,20 +11,22 @@ namespace Gameplay.Environment
         [Export] public float TransportDelay = 1.0f;
         [Export] public Node3D ReceivePoint;
         [Export] public string StationName = "Transporter";
-        
+
         private Area3D _triggerArea;
         private Label3D _statusLabel;
-        private bool _isPlayerInside = false;
-        private Node3D _playerNode;
-        private PackedScene _cerealPrefab;
+        private PlayerCharacter _playerInside;
         private MeshInstance3D _mesh;
         private StandardMaterial3D _mat;
+        private float _feedbackTimer = 0f;
 
         public override void _Ready()
         {
-            _triggerArea = GetNode<Area3D>("Area3D");
-            _triggerArea.BodyEntered += OnBodyEntered;
-            _triggerArea.BodyExited += OnBodyExited;
+            _triggerArea = GetNodeOrNull<Area3D>("Area3D");
+            if (_triggerArea != null)
+            {
+                _triggerArea.BodyEntered += OnBodyEntered;
+                _triggerArea.BodyExited += OnBodyExited;
+            }
 
             _statusLabel = GetNodeOrNull<Label3D>("Label3D");
             _mesh = GetNodeOrNull<MeshInstance3D>("MeshInstance3D");
@@ -32,119 +36,149 @@ namespace Gameplay.Environment
                 _mesh.MaterialOverride = _mat;
             }
 
-            _cerealPrefab = ResourceLoader.Load<PackedScene>("res://Scenes/CerealArtifact.tscn");
             UpdateStatusLabel();
         }
 
         private void UpdateStatusLabel()
         {
-            if (_statusLabel != null)
+            if (_statusLabel == null) return;
+
+            if (_playerInside != null && IsInstanceValid(_playerInside))
+            {
+                if (_playerInside.HasArtifact)
+                {
+                    _statusLabel.Text = $"[{StationName}]\n>> PRESS [E] TO SEND CEREAL <<";
+                    _statusLabel.Modulate = new Color(1, 1, 0);
+                }
+                else
+                {
+                    _statusLabel.Text = $"[{StationName}]\nBring Cereal Box here";
+                    _statusLabel.Modulate = new Color(0.75f, 0.85f, 1f);
+                }
+            }
+            else
             {
                 _statusLabel.Text = $"[{StationName}]\nThrow Cereal in\nor Press [E] to Send";
+                _statusLabel.Modulate = new Color(0.2f, 0.8f, 1f);
             }
         }
 
         private void OnBodyEntered(Node3D body)
         {
-            if (body.Name.ToString().Contains("Player"))
+            if (body is PlayerCharacter player && player.IsMultiplayerAuthority())
             {
-                _isPlayerInside = true;
-                _playerNode = body;
-                if (_statusLabel != null)
-                {
-                    _statusLabel.Text = $"[{StationName}]\n>> PRESS [E] TO TRANSPORT <<";
-                    _statusLabel.Modulate = new Color(1, 1, 0); // Yellow prompt
-                }
+                _playerInside = player;
+                UpdateStatusLabel();
                 return;
             }
 
-            // Any thrown physical item (Cereal, RigidBody)
-            if (body is RigidBody3D rb && TargetTransporter != null)
+            if (Multiplayer.IsServer() && body is Artifact artifact && !artifact.IsCarried && !artifact.IsInTransit && TargetTransporter != null)
             {
-                GD.Print($"[Transporter] Body entered: {body.Name} (Type: {body.GetType().Name}). Starting transport!");
-                TransportObject(rb);
+                GD.Print($"[Transporter] Cereal box entered {StationName}. Starting transport!");
+                TransportArtifact(artifact);
             }
         }
 
         private void OnBodyExited(Node3D body)
         {
-            if (body.Name.ToString().Contains("Player"))
+            if (body is PlayerCharacter player && player == _playerInside)
             {
-                _isPlayerInside = false;
-                _playerNode = null;
+                _playerInside = null;
                 UpdateStatusLabel();
-                if (_statusLabel != null)
-                {
-                    _statusLabel.Modulate = new Color(0.2f, 0.8f, 1f); // Reset cyan
-                }
             }
         }
 
         public override void _Process(double delta)
         {
-            if (_isPlayerInside && Input.IsActionJustPressed("interact"))
+            if (_feedbackTimer > 0f)
             {
-                GD.Print($"[{StationName}] Player pressed [E] to interact!");
-                InteractTransport();
-            }
-        }
-
-        private void InteractTransport()
-        {
-            if (TargetTransporter == null) return;
-
-            // Find any nearby Cereal box or spawn one to send
-            RigidBody3D targetBox = null;
-            var bodies = _triggerArea.GetOverlappingBodies();
-            foreach (var b in bodies)
-            {
-                if (b is RigidBody3D rb && b != _playerNode)
+                _feedbackTimer -= (float)delta;
+                if (_feedbackTimer <= 0f)
                 {
-                    targetBox = rb;
-                    break;
+                    UpdateStatusLabel();
                 }
             }
 
-            if (targetBox != null)
+            if (_playerInside != null && IsInstanceValid(_playerInside) && _playerInside.IsMultiplayerAuthority())
             {
-                TransportObject(targetBox);
-            }
-            else if (_cerealPrefab != null)
-            {
-                // Instantiate a fresh box and send it across
-                var freshBox = _cerealPrefab.Instantiate<RigidBody3D>();
-                GetTree().Root.AddChild(freshBox);
-                freshBox.GlobalPosition = GlobalPosition + Vector3.Up * 1.0f;
-                GD.Print($"[{StationName}] Sending new Cereal Artifact to destination!");
-                TransportObject(freshBox);
+                if (Input.IsActionJustPressed("interact"))
+                {
+                    if (NetworkManager.Instance != null && NetworkManager.Instance.IsOnline && !Multiplayer.IsServer())
+                    {
+                        int pid = int.TryParse(_playerInside.Name, out int parsed) ? parsed : 0;
+                        RpcId(1, nameof(RpcRequestInteractTransport), pid);
+                    }
+                    else
+                    {
+                        InteractTransport(_playerInside);
+                    }
+                }
+                else if (_feedbackTimer <= 0f)
+                {
+                    UpdateStatusLabel();
+                }
             }
         }
 
-        public async void TransportObject(RigidBody3D body)
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false)]
+        public void RpcRequestInteractTransport(int senderPeerId)
         {
-            if (!IsInstanceValid(body) || TargetTransporter == null) return;
+            if (!Multiplayer.IsServer()) return;
+            var playersNode = GetTree().Root.GetNodeOrNull<Node3D>("TestArena/Players");
+            var player = playersNode?.GetNodeOrNull<PlayerCharacter>(senderPeerId.ToString());
+            InteractTransport(player);
+        }
 
-            // Flash mesh green
+        private void InteractTransport(PlayerCharacter actor)
+        {
+            if (TargetTransporter == null) return;
+
+            if (actor != null && actor.HasArtifact)
+            {
+                TransportArtifact(actor.CarriedArtifact);
+                return;
+            }
+
+            if (_triggerArea != null)
+            {
+                var bodies = _triggerArea.GetOverlappingBodies();
+                for (int i = 0; i < bodies.Count; i++)
+                {
+                    if (bodies[i] is Artifact artifact && !artifact.IsCarried && !artifact.IsInTransit)
+                    {
+                        TransportArtifact(artifact);
+                        return;
+                    }
+                }
+            }
+
+            if (_statusLabel != null)
+            {
+                _statusLabel.Text = $"[{StationName}]\nNo Cereal Box to send!";
+                _statusLabel.Modulate = new Color(1f, 0.45f, 0.2f);
+                _feedbackTimer = 1.6f;
+            }
+        }
+
+        public async void TransportArtifact(Artifact artifact)
+        {
+            if (!Multiplayer.IsServer() || !IsInstanceValid(artifact) || artifact.IsInTransit || TargetTransporter == null) return;
+
             if (_mat != null) _mat.AlbedoColor = new Color(0.2f, 1f, 0.4f, 0.8f);
 
-            body.Freeze = true;
-            body.Visible = false;
-            body.GlobalPosition = GlobalPosition + Vector3.Up * 50f; // Move away during transit
+            artifact.EnterTransit(GlobalPosition + Vector3.Up * 50f);
 
-            await ToSignal(GetTree().CreateTimer(TransportDelay), "timeout");
+            await ToSignal(GetTree().CreateTimer(TransportDelay), SceneTreeTimer.SignalName.Timeout);
 
-            if (_mat != null) _mat.AlbedoColor = new Color(0.2f, 0.2f, 0.8f, 0.5f); // Restore blue
+            if (!IsInstanceValid(this)) return;
 
-            if (IsInstanceValid(body) && TargetTransporter != null && TargetTransporter.ReceivePoint != null)
+            if (_mat != null) _mat.AlbedoColor = new Color(0.2f, 0.2f, 0.8f, 0.5f);
+
+            if (IsInstanceValid(artifact) && IsInstanceValid(TargetTransporter) && TargetTransporter.ReceivePoint != null)
             {
-                body.GlobalPosition = TargetTransporter.ReceivePoint.GlobalPosition;
-                body.Freeze = false;
-                body.Visible = true;
-                
-                // Shoot out of the target transporter
                 Vector3 launchDir = TargetTransporter.ReceivePoint.GlobalTransform.Basis.Z.Normalized();
-                body.LinearVelocity = launchDir * 6f + Vector3.Up * 2f;
-                GD.Print($"[Transporter] Object {body.Name} arrived at {TargetTransporter.StationName}!");
+                artifact.ExitTransit(TargetTransporter.ReceivePoint.GlobalPosition, launchDir * 6f + Vector3.Up * 2f);
+                GD.Print($"[Transporter] Cereal box arrived at {TargetTransporter.StationName}!");
             }
         }
     }

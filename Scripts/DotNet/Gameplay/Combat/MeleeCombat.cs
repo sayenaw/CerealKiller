@@ -1,139 +1,375 @@
 using Godot;
-using System;
+using System.Collections.Generic;
+using Gameplay.Environment;
+using Gameplay.Multiplayer;
+using Gameplay.Teams;
+using Gameplay.Testing;
 
 namespace Gameplay.Combat
 {
     public partial class MeleeCombat : Node
     {
-        [Export] public float WindupTime = 0.6f;
-        [Export] public float Damage = 30f;
-        [Export] public float ParryCooldown = 2.0f;
-        [Export] public float ParryWindow = 1.0f;
+        [Export] public float HeavyHoldThreshold = 0.28f;
+        [Export] public float HeavyWindupTime = 0.65f;
+        [Export] public float LightDamage = 10f;
+        [Export] public float HeavyDamage = 35f;
+        [Export] public float LightRecoveryTime = 0.35f;
+        [Export] public float HeavyRecoveryTime = 0.55f;
+        [Export] public float ParryWindow = 0.9f;
+        [Export] public float ParrySuccessCooldown = 1.0f;
+        [Export] public float ParryWhiffCooldown = 4.5f;
+        [Export] public float LightParryStunDuration = 1.8f;
+        [Export] public float HeavyParryStunDuration = 2.5f;
+        [Export] public float MeleeConeHalfAngleDeg = 55f;
+        [Export] public float MeleeRange = 2.8f;
         [Export] public ShapeCast3D Hitbox;
-        
-        // These need to be synchronized visually
-        [Export] public bool IsParrying { get; private set; } = false;
+
+        [Export] public bool IsChargingAttack { get; private set; } = false;
         [Export] public bool IsWindingUp { get; private set; } = false;
+        [Export] public bool IsLightAttacking { get; private set; } = false;
+        [Export] public bool IsParrying { get; private set; } = false;
         [Export] public bool IsStunned { get; private set; } = false;
-        
-        private float _parryTimer = 0f;
-        private float _windupTimer = 0f;
+
+        public float ParryCooldownRemaining => Mathf.Max(_parryCooldownTimer, 0f);
+        public float StunRemaining => Mathf.Max(_stunTimer, 0f);
+        public float AttackHoldRatio => HeavyWindupTime > 0f ? Mathf.Clamp(_attackHoldTimer / HeavyWindupTime, 0f, 1f) : 0f;
+
+        [Signal] public delegate void AttackExecutedEventHandler(bool isHeavy);
+        [Signal] public delegate void ParrySucceededEventHandler();
+        [Signal] public delegate void ParryWhiffedEventHandler();
+        [Signal] public delegate void StunnedEventHandler(float duration);
+
+        private float _attackHoldTimer = 0f;
+        private float _attackRecoveryTimer = 0f;
+        private float _lightFlashTimer = 0f;
+        private float _parryActiveTimer = 0f;
+        private float _parryCooldownTimer = 0f;
+        private bool _parrySucceededThisWindow = false;
         private float _stunTimer = 0f;
         private Node3D _owner;
-        
+
+        private bool _prevWindingUp, _prevLight, _prevParrying, _prevStunned;
+
         public override void _Ready()
         {
             _owner = GetParent<Node3D>();
+            if (Hitbox != null) Hitbox.CollideWithAreas = true;
         }
-        
+
+        public bool SuppressSpawnBroadcast { get; set; } = false;
+
+        private bool IsOnlineServer =>
+            !SuppressSpawnBroadcast && IsInsideTree() && NetworkManager.Instance != null && NetworkManager.Instance.IsOnline && Multiplayer.IsServer();
+
+        private void BroadcastVisualsIfChanged(bool force = false)
+        {
+            if (!IsOnlineServer) return;
+
+            if (force || _prevWindingUp != IsWindingUp || _prevLight != IsLightAttacking || _prevParrying != IsParrying || _prevStunned != IsStunned)
+            {
+                _prevWindingUp = IsWindingUp;
+                _prevLight = IsLightAttacking;
+                _prevParrying = IsParrying;
+                _prevStunned = IsStunned;
+                Rpc(nameof(RpcSyncCombatVisuals), IsWindingUp, IsLightAttacking, IsParrying, IsStunned, ParryCooldownRemaining, StunRemaining);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false)]
+        public void RpcSyncCombatVisuals(bool windingUp, bool lightAttacking, bool parrying, bool stunned, float parryCd, float stunRem)
+        {
+            int sender = Multiplayer.GetRemoteSenderId();
+            if (sender != 0 && sender != 1) return;
+
+            IsWindingUp = windingUp;
+            IsLightAttacking = lightAttacking;
+            IsParrying = parrying;
+            IsStunned = stunned;
+            _parryCooldownTimer = parryCd;
+            _stunTimer = stunRem;
+        }
+
         public override void _Process(double delta)
         {
-            // Only server processes the actual timing logic
-            if (Multiplayer.IsServer())
+            float dt = (float)delta;
+
+            if (!Multiplayer.IsServer())
             {
-                if (IsStunned)
+                if (_parryCooldownTimer > 0f && !IsParrying) _parryCooldownTimer = Mathf.Max(0f, _parryCooldownTimer - dt);
+                if (_stunTimer > 0f && IsStunned) _stunTimer = Mathf.Max(0f, _stunTimer - dt);
+                return;
+            }
+
+            if (_lightFlashTimer > 0f)
+            {
+                _lightFlashTimer -= dt;
+                if (_lightFlashTimer <= 0f)
                 {
-                    _stunTimer -= (float)delta;
-                    if (_stunTimer <= 0)
-                    {
-                        IsStunned = false;
-                    }
-                    return;
+                    IsLightAttacking = false;
                 }
-                
-                if (_parryTimer > 0)
-                    _parryTimer -= (float)delta;
-                    
-                if (IsWindingUp)
+            }
+
+            if (_attackRecoveryTimer > 0f)
+            {
+                _attackRecoveryTimer -= dt;
+            }
+
+            if (!IsParrying && _parryCooldownTimer > 0f)
+            {
+                _parryCooldownTimer -= dt;
+            }
+
+            if (IsStunned)
+            {
+                _stunTimer -= dt;
+                if (_stunTimer <= 0f)
                 {
-                    _windupTimer += (float)delta;
-                    if (_windupTimer >= WindupTime)
+                    IsStunned = false;
+                }
+                BroadcastVisualsIfChanged();
+                return;
+            }
+
+            if (IsParrying)
+            {
+                _parryActiveTimer -= dt;
+                if (_parryActiveTimer <= 0f)
+                {
+                    IsParrying = false;
+                    if (!_parrySucceededThisWindow)
                     {
-                        ExecuteAttack();
+                        _parryCooldownTimer = ParryWhiffCooldown;
+                        EmitSignal(SignalName.ParryWhiffed);
                     }
                 }
             }
+
+            if (IsChargingAttack || IsWindingUp)
+            {
+                _attackHoldTimer += dt;
+
+                if (IsChargingAttack && _attackHoldTimer >= HeavyHoldThreshold)
+                {
+                    IsChargingAttack = false;
+                    IsWindingUp = true;
+                }
+
+                if (IsWindingUp && _attackHoldTimer >= HeavyWindupTime)
+                {
+                    ExecuteStrike(HeavyDamage, isHeavy: true);
+                }
+            }
+
+            BroadcastVisualsIfChanged();
         }
-        
+
         [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
-        public void RpcStartAttack()
+        public void RpcBeginAttackInput()
         {
             if (!Multiplayer.IsServer()) return;
-            
-            if (IsWindingUp || IsParrying || IsStunned) return;
-            IsWindingUp = true;
-            _windupTimer = 0f;
+            if (IsChargingAttack || IsWindingUp || IsParrying || IsStunned || _attackRecoveryTimer > 0f) return;
+
+            IsChargingAttack = true;
+            _attackHoldTimer = 0f;
+            BroadcastVisualsIfChanged();
         }
-        
-        public void ApplyStun(float duration)
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcReleaseAttackInput()
         {
             if (!Multiplayer.IsServer()) return;
-            
-            IsStunned = true;
-            _stunTimer = duration;
-            IsWindingUp = false;
-            IsParrying = false;
-            _windupTimer = 0f;
-        }
-        
-        private void ExecuteAttack()
-        {
-            IsWindingUp = false;
-            _windupTimer = 0f;
-            
-            if (Hitbox != null)
+
+            if (IsChargingAttack)
             {
-                Hitbox.ForceShapecastUpdate();
-                for (int i = 0; i < Hitbox.GetCollisionCount(); i++)
-                {
-                    var collider = Hitbox.GetCollider(i);
-                    if (collider is Node3D target && target != _owner)
-                    {
-                        var targetCombat = target.GetNodeOrNull<MeleeCombat>("MeleeCombat");
-                        var targetHealth = target.GetNodeOrNull<HealthSystem>("HealthSystem");
-                        
-                        if (targetCombat != null && targetCombat.IsParrying)
-                        {
-                            Vector3 dirToTarget = (target.GlobalPosition - _owner.GlobalPosition).Normalized();
-                            Vector3 targetForward = -target.GlobalTransform.Basis.Z.Normalized();
-                            
-                            if (targetForward.Dot(dirToTarget) < -0.1f)
-                            {
-                                ApplyStun(2.0f); 
-                                break;
-                            }
-                        }
-                        
-                        if (targetHealth != null)
-                        {
-                            // We deal damage server side
-                            targetHealth.TakeDamage(Damage);
-                        }
-                    }
-                }
+                IsChargingAttack = false;
+                _attackHoldTimer = 0f;
+                ExecuteStrike(LightDamage, isHeavy: false);
             }
+            BroadcastVisualsIfChanged();
         }
-        
+
         [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
         public void RpcParry()
         {
             if (!Multiplayer.IsServer()) return;
-            
-            if (_parryTimer <= 0 && !IsWindingUp && !IsStunned)
+            if (_parryCooldownTimer > 0f || IsParrying || IsChargingAttack || IsWindingUp || IsStunned) return;
+
+            IsParrying = true;
+            _parryActiveTimer = ParryWindow;
+            _parrySucceededThisWindow = false;
+            BroadcastVisualsIfChanged();
+        }
+
+        public void NotifyParrySucceeded()
+        {
+            _parrySucceededThisWindow = true;
+            IsParrying = false;
+            _parryActiveTimer = 0f;
+            _parryCooldownTimer = ParrySuccessCooldown;
+            EmitSignal(SignalName.ParrySucceeded);
+            BroadcastVisualsIfChanged(force: true);
+        }
+
+        public void ResetState()
+        {
+            IsChargingAttack = false;
+            IsWindingUp = false;
+            IsLightAttacking = false;
+            IsParrying = false;
+            IsStunned = false;
+            _attackHoldTimer = 0f;
+            _attackRecoveryTimer = 0f;
+            _lightFlashTimer = 0f;
+            _parryActiveTimer = 0f;
+            _parryCooldownTimer = 0f;
+            _parrySucceededThisWindow = false;
+            _stunTimer = 0f;
+            BroadcastVisualsIfChanged(force: true);
+        }
+
+        public void ApplyStun(float duration)
+        {
+            if (!Multiplayer.IsServer()) return;
+
+            IsStunned = true;
+            _stunTimer = duration;
+            IsChargingAttack = false;
+            IsWindingUp = false;
+            IsLightAttacking = false;
+            IsParrying = false;
+            _attackHoldTimer = 0f;
+            _lightFlashTimer = 0f;
+            _parryActiveTimer = 0f;
+
+            EmitSignal(SignalName.Stunned, duration);
+            BroadcastVisualsIfChanged(force: true);
+        }
+
+        private void ExecuteStrike(float damage, bool isHeavy)
+        {
+            IsChargingAttack = false;
+            IsWindingUp = false;
+            _attackHoldTimer = 0f;
+            _attackRecoveryTimer = isHeavy ? HeavyRecoveryTime : LightRecoveryTime;
+
+            if (!isHeavy)
             {
-                IsParrying = true;
-                _parryTimer = ParryCooldown;
-                
-                var timer = GetTree().CreateTimer(ParryWindow);
-                timer.Timeout += () => 
+                IsLightAttacking = true;
+                _lightFlashTimer = 0.18f;
+            }
+
+            EmitSignal(SignalName.AttackExecuted, isHeavy);
+            BroadcastVisualsIfChanged(force: true);
+
+            if (Hitbox == null || _owner == null) return;
+
+            Hitbox.ForceShapecastUpdate();
+            HashSet<Node3D> processed = new();
+
+            Node3D aimSource = Hitbox.GetParent<Node3D>() ?? _owner;
+            Vector3 origin = aimSource.GlobalPosition;
+            Vector3 aimForward = -aimSource.GlobalTransform.Basis.Z.Normalized();
+            Vector3 flatAimForward = new Vector3(aimForward.X, 0f, aimForward.Z);
+            if (flatAimForward.LengthSquared() > 0.0001f) flatAimForward = flatAimForward.Normalized();
+            else flatAimForward = aimForward;
+
+            for (int i = 0; i < Hitbox.GetCollisionCount(); i++)
+            {
+                var collider = Hitbox.GetCollider(i);
+
+                HideSpot hideSpot = collider as HideSpot ?? (collider as Node)?.GetParent() as HideSpot;
+                if (hideSpot != null)
                 {
-                    IsParrying = false;
-                };
+                    hideSpot.HitHiddenPlayers(_owner, damage, processed);
+                    continue;
+                }
+
+                if (collider is not Node3D target || target == _owner || !processed.Add(target))
+                {
+                    continue;
+                }
+
+                if (_owner is ITeamMember atkMember && target is ITeamMember tgtMember && atkMember.Team == tgtMember.Team)
+                {
+                    continue;
+                }
+
+                var targetHealth = target.GetNodeOrNull<HealthSystem>("HealthSystem");
+                if (targetHealth != null && targetHealth.IsDead)
+                {
+                    continue;
+                }
+
+                Vector3 targetCenter = target.GlobalPosition + Vector3.Up * 1.0f;
+                Vector3 toTarget = targetCenter - origin;
+                float distance = toTarget.Length();
+                if (distance > MeleeRange + 1.0f) continue;
+
+                Vector3 flatToTarget = new Vector3(toTarget.X, 0f, toTarget.Z);
+                if (flatToTarget.LengthSquared() > 0.0001f)
+                {
+                    flatToTarget = flatToTarget.Normalized();
+                    float dot = Mathf.Clamp(flatAimForward.Dot(flatToTarget), -1f, 1f);
+                    float angleDeg = Mathf.RadToDeg(Mathf.Acos(dot));
+                    if (angleDeg > MeleeConeHalfAngleDeg)
+                    {
+                        continue;
+                    }
+                }
+
+                var targetCombat = target.GetNodeOrNull<MeleeCombat>("MeleeCombat");
+                if (targetCombat != null && targetCombat.IsParrying)
+                {
+                    Vector3 dirTargetToAttacker = _owner.GlobalPosition - target.GlobalPosition;
+                    dirTargetToAttacker.Y = 0f;
+                    Vector3 targetForward = -target.GlobalTransform.Basis.Z;
+                    targetForward.Y = 0f;
+
+                    if (dirTargetToAttacker.LengthSquared() > 0.0001f && targetForward.LengthSquared() > 0.0001f)
+                    {
+                        dirTargetToAttacker = dirTargetToAttacker.Normalized();
+                        targetForward = targetForward.Normalized();
+
+                        if (targetForward.Dot(dirTargetToAttacker) > 0.1f)
+                        {
+                            targetCombat.NotifyParrySucceeded();
+                            ApplyStun(isHeavy ? HeavyParryStunDuration : LightParryStunDuration);
+                            return;
+                        }
+                    }
+                }
+
+                targetHealth?.TakeDamage(damage);
+
+                if (target is DummyPlayer dummy && dummy.IsHidden)
+                {
+                    dummy.RevealBriefly(1.2f);
+                }
             }
         }
 
-        // Local shortcuts for Dummy AI logic in test arenas
-        public void StartAttack() { if (Multiplayer.IsServer()) RpcStartAttack(); }
-        public void Parry() { if (Multiplayer.IsServer()) RpcParry(); }
+        public void StartHeavyAttack()
+        {
+            if (!Multiplayer.IsServer()) return;
+            if (IsChargingAttack || IsWindingUp || IsParrying || IsStunned || _attackRecoveryTimer > 0f) return;
+
+            IsChargingAttack = false;
+            IsWindingUp = true;
+            _attackHoldTimer = HeavyHoldThreshold;
+            BroadcastVisualsIfChanged();
+        }
+
+        public void StartLightAttack()
+        {
+            if (!Multiplayer.IsServer()) return;
+            if (IsChargingAttack || IsWindingUp || IsParrying || IsStunned || _attackRecoveryTimer > 0f) return;
+
+            ExecuteStrike(LightDamage, isHeavy: false);
+        }
+
+        public void Parry()
+        {
+            if (Multiplayer.IsServer()) RpcParry();
+        }
     }
 }

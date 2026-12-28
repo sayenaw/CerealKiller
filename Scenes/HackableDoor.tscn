@@ -1,15 +1,42 @@
-[gd_scene load_steps=5 format=3 uid="uid://hackabledoor"]
+[gd_scene load_steps=11 format=3 uid="uid://hackabledoor"]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/HackableDoor.cs" id="1_script"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulTrim_HazardYellow.tres" id="2_hazard"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Blue.tres" id="3_blue"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Yellow.tres" id="4_yellow"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Mint.tres" id="5_mint"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Door"]
 size = Vector3(4, 3, 0.5)
 
-[sub_resource type="BoxMesh" id="BoxMesh_Door"]
-size = Vector3(4, 3, 0.5)
+[sub_resource type="BoxMesh" id="BoxMesh_ShutterPanel"]
+material = ExtResource("4_yellow")
+size = Vector3(4, 2.55, 0.36)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Door"]
-albedo_color = Color(0.3, 0.3, 0.3, 1)
+[sub_resource type="BoxMesh" id="BoxMesh_HazardBottom"]
+material = ExtResource("2_hazard")
+size = Vector3(4, 0.45, 0.39)
+
+[sub_resource type="BoxMesh" id="BoxMesh_MintRib"]
+material = ExtResource("5_mint")
+size = Vector3(4.02, 0.14, 0.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Pillar"]
+material = ExtResource("2_hazard")
+size = Vector3(0.36, 3.25, 0.65)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Housing"]
+material = ExtResource("3_blue")
+size = Vector3(4.68, 0.58, 0.76)
+
+[sub_resource type="BoxMesh" id="BoxMesh_StatusLight"]
+size = Vector3(1.4, 0.24, 0.24)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_StatusLight"]
+albedo_color = Color(0.15, 0.95, 0.3, 1)
+emission_enabled = true
+emission = Color(0.15, 0.95, 0.3, 1)
+emission_energy_multiplier = 2.5
 
 [node name="HackableDoor" type="Node3D"]
 script = ExtResource("1_script")
@@ -17,16 +44,53 @@ script = ExtResource("1_script")
 [node name="DoorMesh" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="DoorMesh"]
-mesh = SubResource("BoxMesh_Door")
-material_override = SubResource("StandardMaterial3D_Door")
+[node name="ShutterPanel" type="MeshInstance3D" parent="DoorMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.225, 0)
+mesh = SubResource("BoxMesh_ShutterPanel")
+
+[node name="HazardBottom" type="MeshInstance3D" parent="DoorMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.275, 0)
+mesh = SubResource("BoxMesh_HazardBottom")
+
+[node name="MintRibLow" type="MeshInstance3D" parent="DoorMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, 0)
+mesh = SubResource("BoxMesh_MintRib")
+
+[node name="MintRibHigh" type="MeshInstance3D" parent="DoorMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+mesh = SubResource("BoxMesh_MintRib")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="DoorMesh"]
 shape = SubResource("BoxShape3D_Door")
 
+[node name="DoorFrame" type="Node3D" parent="."]
+
+[node name="LeftPillar" type="MeshInstance3D" parent="DoorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.15, 1.625, 0)
+mesh = SubResource("BoxMesh_Pillar")
+
+[node name="RightPillar" type="MeshInstance3D" parent="DoorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.15, 1.625, 0)
+mesh = SubResource("BoxMesh_Pillar")
+
+[node name="TopHousing" type="MeshInstance3D" parent="DoorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, 0)
+mesh = SubResource("BoxMesh_Housing")
+
+[node name="StatusLightMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.68, 0)
+mesh = SubResource("BoxMesh_StatusLight")
+material_override = SubResource("StandardMaterial3D_StatusLight")
+
+[node name="StatusOmniLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.68, 0.4)
+light_color = Color(0.15, 0.95, 0.3, 1)
+light_energy = 2.5
+omni_range = 6.5
+
 [node name="Label3D" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3, 0)
 billboard = 1
 font_size = 48
-modulate = Color(0, 1, 0, 1)
-text = "[ OPEN ]"
+modulate = Color(0.15, 0.95, 0.3, 1)
+text = "[ OPEN - READY ]"

@@ -1,37 +1,35 @@
 [gd_scene load_steps=5 format=3 uid="uid://securitycam"]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/SecurityCamera.cs" id="1_script"]
+[ext_resource type="Material" path="res://Assets/Materials/Factory/FactoryMachinery_Steel.tres" id="2_steel"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Factory/SecurityCamera/security_camera_01/security_camera_01_1k.gltf" id="3_cammodel"]
 
-[sub_resource type="BoxMesh" id="BoxMesh_Base"]
-size = Vector3(0.3, 0.3, 0.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_Head"]
-size = Vector3(0.2, 0.2, 0.6)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Cam"]
-albedo_color = Color(0.1, 0.1, 0.1, 1)
+[sub_resource type="BoxMesh" id="BoxMesh_Mount"]
+material = ExtResource("2_steel")
+size = Vector3(0.26, 0.28, 0.18)
 
 [node name="SecurityCamera" type="Node3D"]
 script = ExtResource("1_script")
 
-[node name="BaseMesh" type="MeshInstance3D" parent="."]
-mesh = SubResource("BoxMesh_Base")
-material_override = SubResource("StandardMaterial3D_Cam")
+[node name="BaseMount" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0.16)
+mesh = SubResource("BoxMesh_Mount")
 
 [node name="Head" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, -0.3, 0)
+transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, -0.18, 0)
 
-[node name="HeadMesh" type="MeshInstance3D" parent="Head"]
-mesh = SubResource("BoxMesh_Head")
-material_override = SubResource("StandardMaterial3D_Cam")
+[node name="CameraModel" parent="Head" instance=ExtResource("3_cammodel")]
+transform = Transform3D(-1.5, 0, 0, 0, 1.5, 0, 0, 0, -1.5, 0, -0.05, 0.05)
 
 [node name="Camera3D" type="Camera3D" parent="Head"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, -0.46)
+fov = 105.0
 
 [node name="VisionCone" type="SpotLight3D" parent="Head"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.3)
-light_color = Color(0.8, 0.9, 1, 1)
-light_energy = 2.0
-spot_range = 20.0
-spot_angle = 35.0
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, -0.44)
+light_color = Color(0.88, 0.96, 1, 1)
+light_energy = 16.0
+spot_range = 24.0
+spot_attenuation = 0.45
+spot_angle = 42.0
 shadow_enabled = true

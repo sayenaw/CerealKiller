@@ -1,33 +1,63 @@
-[gd_scene format=3 uid="uid://dwtwpm0yyetfj"]
+[gd_scene load_steps=11 format=3 uid="uid://dwtwpm0yyetfj"]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/SecurityTerminal.cs" id="1_script"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Furniture/table_medium_long.gltf" id="2_desk"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Furniture/chair_A.gltf" id="3_chair"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Furniture/lamp_table.gltf" id="4_lamp"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Furniture/cactus_small_A.gltf" id="5_cactus"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Factory/Terminal/television_02/television_02_1k.gltf" id="6_tv"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Factory/Terminal/classic_laptop/classic_laptop_1k.gltf" id="7_laptop"]
 
-[sub_resource type="BoxMesh" id="BoxMesh_Console"]
-size = Vector3(1.2, 1.2, 0.8)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Console"]
-albedo_color = Color(0.15, 0.2, 0.3, 1)
+[sub_resource type="BoxShape3D" id="BoxShape3D_Desk"]
+size = Vector3(2.34, 0.78, 1.56)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Trigger"]
-size = Vector3(2, 2, 2)
+size = Vector3(3.6, 2.2, 3.2)
 
 [node name="SecurityTerminal" type="Node3D"]
 script = ExtResource("1_script")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("BoxMesh_Console")
-material_override = SubResource("StandardMaterial3D_Console")
+[node name="DeskBody" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="DeskBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.39, 0)
+shape = SubResource("BoxShape3D_Desk")
+
+[node name="Visuals" type="Node3D" parent="."]
+
+[node name="CuteDesk" parent="Visuals" instance=ExtResource("2_desk")]
+transform = Transform3D(0.78, 0, 0, 0, 0.78, 0, 0, 0, 0.78, 0, 0, 0)
+
+[node name="DeskChair" parent="Visuals" instance=ExtResource("3_chair")]
+transform = Transform3D(-0.95, 0, 0, 0, 0.95, 0, 0, 0, -0.95, 0, 0, 1.15)
+
+[node name="CRTMonitor" parent="Visuals" instance=ExtResource("6_tv")]
+transform = Transform3D(0.966, 0, 0.259, 0, 1, 0, -0.259, 0, 0.966, -0.68, 0.78, -0.15)
+
+[node name="TerminalLaptop" parent="Visuals" instance=ExtResource("7_laptop")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.78, 0.12)
+
+[node name="DeskLamp" parent="Visuals" instance=ExtResource("4_lamp")]
+transform = Transform3D(0.58, 0, 0, 0, 0.58, 0, 0, 0, 0.58, 0.76, 0.78, -0.22)
+
+[node name="DeskCactus" parent="Visuals" instance=ExtResource("5_cactus")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0.8, 0.78, 0.32)
+
+[node name="ScreenGlow" type="OmniLight3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0.25)
+light_color = Color(0.32, 0.96, 0.72, 1)
+light_energy = 1.6
+omni_range = 5.0
 
 [node name="Area3D" type="Area3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0.65)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D"]
 shape = SubResource("BoxShape3D_Trigger")
 
 [node name="Label3D" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.15, 0)
 billboard = 1
 font_size = 36
-modulate = Color(0.2, 0.8, 1, 1)
+modulate = Color(0.25, 0.92, 1, 1)
 text = "[ Security Terminal ]"

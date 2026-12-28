@@ -1,24 +1,85 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/Transporter.cs" id="1_script"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Mint.tres" id="2_mint"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Yellow.tres" id="3_yellow"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Berry.tres" id="4_berry"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Transporter"]
 size = Vector3(2.5, 2.5, 2.5)
 
-[sub_resource type="BoxMesh" id="BoxMesh_Transporter"]
-size = Vector3(2, 2, 2)
+[sub_resource type="CylinderMesh" id="CylinderMesh_Base"]
+material = ExtResource("2_mint")
+top_radius = 1.08
+bottom_radius = 1.24
+height = 0.36
+radial_segments = 24
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Transporter"]
-albedo_color = Color(0.2, 0.2, 0.8, 0.5)
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_Glow"]
+albedo_color = Color(0.2, 0.88, 1, 0.65)
 transparency = 1
+emission_enabled = true
+emission = Color(0.2, 0.85, 1, 1)
+emission_energy_multiplier = 2.2
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_Tube"]
+material = SubResource("StandardMaterial3D_Glow")
+top_radius = 0.84
+bottom_radius = 0.84
+height = 1.75
+radial_segments = 24
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_Cap"]
+material = ExtResource("2_mint")
+top_radius = 1.1
+bottom_radius = 1.1
+height = 0.28
+radial_segments = 24
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_PipeMain"]
+material = ExtResource("3_yellow")
+top_radius = 0.38
+bottom_radius = 0.38
+height = 3.2
+radial_segments = 20
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_PipeSide"]
+material = ExtResource("4_berry")
+top_radius = 0.2
+bottom_radius = 0.2
+height = 2.8
+radial_segments = 16
 
 [node name="Transporter" type="Node3D"]
 script = ExtResource("1_script")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-mesh = SubResource("BoxMesh_Transporter")
-material_override = SubResource("StandardMaterial3D_Transporter")
+[node name="Visuals" type="Node3D" parent="."]
+
+[node name="MintBase" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)
+mesh = SubResource("CylinderMesh_Base")
+
+[node name="IntakeChamber" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+mesh = SubResource("CylinderMesh_Tube")
+
+[node name="TopCap" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+mesh = SubResource("CylinderMesh_Cap")
+
+[node name="YellowChutePipe" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 0)
+mesh = SubResource("CylinderMesh_PipeMain")
+
+[node name="BerrySidePipe" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.85, 3.4, -0.35)
+mesh = SubResource("CylinderMesh_PipeSide")
+
+[node name="PortalLight" type="OmniLight3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+light_color = Color(0.25, 0.9, 1, 1)
+light_energy = 2.4
+omni_range = 6.0
 
 [node name="Area3D" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
@@ -30,8 +91,8 @@ shape = SubResource("BoxShape3D_Transporter")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 2)
 
 [node name="Label3D" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.85, 0)
 billboard = 1
 font_size = 36
-modulate = Color(0.2, 0.8, 1, 1)
+modulate = Color(0.3, 0.92, 1, 1)
 text = "[Transporter]"

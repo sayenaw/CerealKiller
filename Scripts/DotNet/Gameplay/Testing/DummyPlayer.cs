@@ -1,133 +1,446 @@
 using Godot;
-using System;
-using Gameplay.Combat;
 using Gameplay.Characters;
+using Gameplay.Combat;
+using Gameplay.Match;
+using Gameplay.Teams;
 
 namespace Gameplay.Testing
 {
-    public partial class DummyPlayer : CharacterBody3D
+    public partial class DummyPlayer : CharacterBody3D, ITeamMember
     {
-        public enum DummyMode { Passive, Aggressive, Defensive }
-        
+        public enum DummyMode { Passive, Aggressive, Defensive, HideSpotPatrol }
+
+        [Export] public TeamRole Team { get; set; } = TeamRole.Guard;
         [Export] public DummyMode Mode = DummyMode.Passive;
-        
+
+        [Export] public Vector3 PatrolPointA = new Vector3(-9.0f, 0.5f, 3.0f);
+        [Export] public Vector3 PatrolPointB = new Vector3(-9.0f, 0.5f, -5.0f);
+        [Export] public Vector3 HideSpotCenter = new Vector3(-9.0f, 0.5f, -1.0f);
+        [Export] public float PatrolSpeed = 2.6f;
+        [Export] public float PauseAtEnds = 1.4f;
+        [Export] public float PauseInsideHideSpot = 2.5f;
+        [Export] public float HideFadeDuration = 0.65f;
+
+        public bool IsHidden { get; private set; } = false;
+        public bool IsDead { get; private set; } = false;
+
         private HealthSystem _health;
         private MeleeCombat _combat;
+        private CollisionShape3D _collisionShape;
+        private CapsuleShape3D _capsuleShape;
         private Label3D _healthLabel;
         private Label3D _modeLabel;
-        private Node3D _player;
-        
+
         private MeshInstance3D _mesh;
+        private CapsuleMesh _capsuleMesh;
         private StandardMaterial3D _mat;
-        
+        private HumanoidVisualController _humanoidVisual;
+
+        private Color _baseTeamColor = new(0.22f, 0.52f, 0.92f);
+        private Vector3 _initialSpawnPosition;
+        private Vector3 _initialRotation;
+
+        private float _attackTimer = 0f;
+        private bool _nextAttackIsHeavy = true;
+        private float _revealTimer = 0f;
+        private float _visibilityProgress = 1f;
+        private Color _modeBaseColor = new(1f, 0.8f, 0.2f);
+        private Color _healthBaseColor = new(0.2f, 1f, 0.3f);
+
+        private int _patrolStep = 0;
+        private float _patrolPauseTimer = 0f;
+
         public override void _Ready()
         {
+            AddToGroup("Dummies");
+
+            _initialSpawnPosition = GlobalPosition;
+            _initialRotation = Rotation;
+
             _health = GetNodeOrNull<HealthSystem>("HealthSystem");
             _combat = GetNodeOrNull<MeleeCombat>("MeleeCombat");
+            _collisionShape = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
             _healthLabel = GetNodeOrNull<Label3D>("HealthLabel");
             _modeLabel = GetNodeOrNull<Label3D>("ModeLabel");
-            
-            _player = GetTree().Root.GetNodeOrNull<Node3D>("TestArena/Player");
-            
-            _mesh = GetNode<MeshInstance3D>("MeshInstance3D");
-            var originalMat = _mesh.MaterialOverride as StandardMaterial3D ?? new StandardMaterial3D();
-            _mat = (StandardMaterial3D)originalMat.Duplicate();
-            _mesh.MaterialOverride = _mat;
-            
+
+            if (_collisionShape != null && _collisionShape.Shape is CapsuleShape3D colShape)
+            {
+                _capsuleShape = (CapsuleShape3D)colShape.Duplicate();
+                _collisionShape.Shape = _capsuleShape;
+            }
+
+            _mesh = GetNodeOrNull<MeshInstance3D>("MeshInstance3D");
+            if (_mesh != null)
+            {
+                if (_mesh.Mesh is CapsuleMesh capMesh)
+                {
+                    _capsuleMesh = (CapsuleMesh)capMesh.Duplicate();
+                    _mesh.Mesh = _capsuleMesh;
+                }
+
+                var originalMat = _mesh.MaterialOverride as StandardMaterial3D ?? new StandardMaterial3D();
+                _mat = (StandardMaterial3D)originalMat.Duplicate();
+                _mesh.MaterialOverride = _mat;
+            }
+
+            _humanoidVisual = GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+            _humanoidVisual?.ConfigureLocalFirstPerson(false);
+
             if (_health != null)
             {
                 _health.HealthChanged += OnHealthChanged;
                 _health.Died += OnDied;
-                UpdateHealthLabel(_health.MaxHealth, _health.MaxHealth);
             }
-            
+
+            ApplyTeamVisualsAndStats();
             UpdateModeLabel();
+            ApplyVisibility(1f, _baseTeamColor);
+        }
+
+        private void ApplyTeamVisualsAndStats()
+        {
+            TeamPreset cfg = TeamConfig.Get(Team);
+            _baseTeamColor = cfg.BaseColor;
+
+            if (_capsuleShape != null && _collisionShape != null)
+            {
+                _capsuleShape.Radius = cfg.Radius;
+                _capsuleShape.Height = cfg.StandHeight;
+                Vector3 cPos = _collisionShape.Position;
+                cPos.Y = cfg.StandHeight / 2f;
+                _collisionShape.Position = cPos;
+            }
+
+            if (_capsuleMesh != null && _mesh != null)
+            {
+                _capsuleMesh.Radius = cfg.Radius;
+                _capsuleMesh.Height = cfg.StandHeight;
+                Vector3 mPos = _mesh.Position;
+                mPos.Y = cfg.StandHeight / 2f;
+                _mesh.Position = mPos;
+            }
+
+            _humanoidVisual?.ApplyTeamScale(cfg.StandHeight);
+
+            if (_healthLabel != null)
+            {
+                Vector3 hPos = _healthLabel.Position;
+                hPos.Y = cfg.StandHeight + 0.35f;
+                _healthLabel.Position = hPos;
+            }
+
+            if (_modeLabel != null)
+            {
+                Vector3 lPos = _modeLabel.Position;
+                lPos.Y = cfg.StandHeight + 0.85f;
+                _modeLabel.Position = lPos;
+            }
+
+            _health?.ConfigureMaxHealth(cfg.MaxHealth, resetToFull: true);
+
+            if (_combat != null)
+            {
+                _combat.LightDamage = cfg.LightDamage;
+                _combat.HeavyDamage = cfg.HeavyDamage;
+            }
+        }
+
+        public void SetHidden(bool hidden)
+        {
+            IsHidden = hidden;
+        }
+
+        public void RevealBriefly(float duration)
+        {
+            _revealTimer = Mathf.Max(_revealTimer, duration);
+        }
+
+        public void RespawnAt(Vector3 pos)
+        {
+            IsDead = false;
+            IsHidden = false;
+            _revealTimer = 0f;
+            _visibilityProgress = 1f;
+            _attackTimer = 0f;
+            _patrolStep = 0;
+            _patrolPauseTimer = 0f;
+            Velocity = Vector3.Zero;
+            GlobalPosition = pos;
+            Rotation = _initialRotation;
+
+            _health?.ResetHealth();
+            _combat?.ResetState();
+            _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, false);
+            _humanoidVisual?.ResetToAlive();
+
+            UpdateModeLabel();
+            ApplyVisibility(1f, _baseTeamColor);
+        }
+
+        public void ResetForNewRound()
+        {
+            RespawnAt(_initialSpawnPosition);
+        }
+
+        private void ApplyVisibility(float alpha, Color combatColor)
+        {
+            bool shouldShow = !IsDead && alpha > 0.01f;
+
+            if (_mat != null)
+            {
+                _mat.Transparency = alpha < 0.995f
+                    ? BaseMaterial3D.TransparencyEnum.Alpha
+                    : BaseMaterial3D.TransparencyEnum.Disabled;
+                _mat.AlbedoColor = new Color(combatColor.R, combatColor.G, combatColor.B, alpha);
+            }
+
+            if (_mesh != null)
+            {
+                _mesh.Visible = shouldShow;
+                _mesh.CastShadow = (shouldShow && alpha > 0.35f)
+                    ? GeometryInstance3D.ShadowCastingSetting.On
+                    : GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+
+            _humanoidVisual?.SetAppearance(combatColor, alpha, !IsDead);
+
+            ApplyLabelAlpha(_modeLabel, _modeBaseColor, alpha, shouldShow);
+            ApplyLabelAlpha(_healthLabel, _healthBaseColor, alpha, shouldShow);
+        }
+
+        private static void ApplyLabelAlpha(Label3D label, Color baseColor, float alpha, bool shouldShow)
+        {
+            if (label == null) return;
+            label.Visible = shouldShow;
+            label.Modulate = new Color(baseColor.R, baseColor.G, baseColor.B, alpha);
+            label.OutlineModulate = new Color(0f, 0f, 0f, alpha);
         }
 
         private void UpdateModeLabel()
         {
             if (_modeLabel == null) return;
+            string teamTag = Team == TeamRole.Kid ? "[KID]" : "[GUARD]";
+
             switch (Mode)
             {
                 case DummyMode.Passive:
-                    _modeLabel.Text = "[ Passive Dummy ]\nDoes nothing (punch/throw bag)";
-                    _modeLabel.Modulate = new Color(0.4f, 0.8f, 1f);
+                    _modeLabel.Text = $"{teamTag} Passive Dummy\nDoes nothing (punch/throw bag)";
+                    _modeBaseColor = _baseTeamColor.Lightened(0.25f);
                     break;
                 case DummyMode.Aggressive:
-                    _modeLabel.Text = "[ Aggressive Dummy ]\nAttacks every 4s - Practice Parry [F]";
-                    _modeLabel.Modulate = new Color(1f, 0.3f, 0.3f);
+                    _modeLabel.Text = $"{teamTag} Aggressive Dummy\nAttacks every 3.5s (Heavy & Light) - Parry [F]";
+                    _modeBaseColor = new Color(1f, 0.35f, 0.35f);
                     break;
                 case DummyMode.Defensive:
-                    _modeLabel.Text = "[ Defensive Dummy ]\nParries attacks - Turn away to Feint!";
-                    _modeLabel.Modulate = new Color(1f, 0.85f, 0.2f);
+                    if (_combat != null && _combat.ParryCooldownRemaining > 0.1f)
+                    {
+                        _modeLabel.Text = $"{teamTag} Defensive Dummy\n[PARRY CD: {_combat.ParryCooldownRemaining:F1}s]";
+                        _modeBaseColor = new Color(1f, 0.45f, 0.15f);
+                    }
+                    else
+                    {
+                        _modeLabel.Text = $"{teamTag} Defensive Dummy\nParries attacks - Turn away to Feint!";
+                        _modeBaseColor = new Color(1f, 0.85f, 0.2f);
+                    }
+                    break;
+                case DummyMode.HideSpotPatrol:
+                    _modeLabel.Text = $"{teamTag} Hide Spot Patrol\nWalks into smoke (fades out) & back out";
+                    _modeBaseColor = new Color(0.35f, 0.95f, 0.65f);
                     break;
             }
         }
-        
+
         private void OnHealthChanged(float current, float max)
         {
             UpdateHealthLabel(current, max);
         }
-        
+
         private void UpdateHealthLabel(float current, float max)
         {
             if (_healthLabel != null)
             {
-                _healthLabel.Text = $"HP: {current}/{max}";
-                float pct = current / max;
-                if (pct > 0.5f) _healthLabel.Modulate = new Color(0.2f, 1f, 0.3f);
-                else if (pct > 0.25f) _healthLabel.Modulate = new Color(1f, 0.8f, 0.1f);
-                else _healthLabel.Modulate = new Color(1f, 0.2f, 0.2f);
+                _healthLabel.Text = $"HP: {Mathf.RoundToInt(current)}/{Mathf.RoundToInt(max)}";
+                float pct = max > 0f ? current / max : 0f;
+                if (pct > 0.5f) _healthBaseColor = new Color(0.2f, 1f, 0.3f);
+                else if (pct > 0.25f) _healthBaseColor = new Color(1f, 0.8f, 0.1f);
+                else _healthBaseColor = new Color(1f, 0.2f, 0.2f);
             }
         }
-        
+
         private void OnDied()
         {
-            QueueFree();
+            if (IsDead) return;
+            IsDead = true;
+            IsHidden = false;
+            _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
+            ApplyVisibility(0f, _baseTeamColor);
+            _humanoidVisual?.UpdateAnimation(0f, true, false, false, _combat, isDead: true);
+            _humanoidVisual?.SetAppearance(_baseTeamColor.Darkened(0.25f), 1f, true);
+            MatchManager.Instance?.OnCharacterDied(this, wasCarryingArtifact: false);
         }
-        
-        private float _attackTimer = 0f;
-        
-        public override void _Process(double delta)
+
+        private PlayerCharacter FindNearestEnemyPlayer()
         {
-            if (_combat == null) return;
-            
-            // Handle capsule color indicator
-            if (_combat.IsStunned) _mat.AlbedoColor = new Color(1f, 1f, 0f); // Yellow
-            else if (_combat.IsParrying) _mat.AlbedoColor = new Color(0f, 0f, 1f); // Blue
-            else if (_combat.IsWindingUp) _mat.AlbedoColor = new Color(1f, 0f, 0f); // Red
-            else
+            var players = GetTree().GetNodesInGroup("Players");
+            PlayerCharacter nearest = null;
+            float bestDistSq = float.MaxValue;
+
+            for (int i = 0; i < players.Count; i++)
             {
-                _mat.AlbedoColor = new Color(1f, 1f, 1f); // Default White color when idle
-            }
-            
-            if (Mode == DummyMode.Aggressive)
-            {
-                _attackTimer += (float)delta;
-                
-                if (_attackTimer >= 4.0f)
+                if (players[i] is not PlayerCharacter p || !IsInstanceValid(p)) continue;
+                if (p.IsDead || p.Team == Team) continue;
+
+                float dSq = GlobalPosition.DistanceSquaredTo(p.GlobalPosition);
+                if (dSq < bestDistSq)
                 {
-                    _attackTimer = 0f;
-                    _combat.StartAttack();
+                    bestDistSq = dSq;
+                    nearest = p;
                 }
             }
-            else if (Mode == DummyMode.Defensive && _player != null)
+
+            return nearest;
+        }
+
+        public override void _Process(double delta)
+        {
+            if (IsDead) return;
+
+            float dt = (float)delta;
+
+            if (_revealTimer > 0f)
             {
-                var playerMelee = _player.GetNodeOrNull<MeleeCombat>("MeleeCombat");
-                if (playerMelee != null && playerMelee.IsWindingUp)
+                _revealTimer -= dt;
+                if (_revealTimer <= 0f) _revealTimer = 0f;
+            }
+
+            float targetProgress = (!IsHidden || _revealTimer > 0f) ? 1f : 0f;
+            float fadeRate = 1f / Mathf.Max(HideFadeDuration, 0.05f);
+            _visibilityProgress = Mathf.MoveToward(_visibilityProgress, targetProgress, dt * fadeRate);
+            float alpha = _visibilityProgress * _visibilityProgress * (3f - 2f * _visibilityProgress);
+
+            Color combatColor = _baseTeamColor;
+            if (_combat != null)
+            {
+                if (_combat.IsStunned) combatColor = new Color(1f, 1f, 0f);
+                else if (_combat.IsParrying) combatColor = new Color(0f, 0.3f, 1f);
+                else if (_combat.IsWindingUp) combatColor = new Color(1f, 0f, 0f);
+                else if (_combat.IsLightAttacking) combatColor = new Color(1f, 0.65f, 0.1f);
+            }
+
+            ApplyVisibility(alpha, combatColor);
+
+            float horizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
+            _humanoidVisual?.UpdateAnimation(horizSpeed, IsOnFloor(), false, false, _combat, isDead: false);
+
+            if (_combat == null || MatchManager.IsRoundOver) return;
+
+            if (Mode == DummyMode.Aggressive)
+            {
+                _attackTimer += dt;
+
+                if (_attackTimer >= 3.5f)
                 {
-                    if (GlobalPosition.DistanceTo(_player.GlobalPosition) < 3.5f)
+                    _attackTimer = 0f;
+                    if (_nextAttackIsHeavy) _combat.StartHeavyAttack();
+                    else _combat.StartLightAttack();
+                    _nextAttackIsHeavy = !_nextAttackIsHeavy;
+                }
+            }
+            else if (Mode == DummyMode.Defensive)
+            {
+                UpdateModeLabel();
+
+                PlayerCharacter player = FindNearestEnemyPlayer();
+                if (player != null)
+                {
+                    var playerMelee = player.GetNodeOrNull<MeleeCombat>("MeleeCombat");
+                    if (playerMelee != null && playerMelee.IsWindingUp)
                     {
-                        Vector3 dirToDummy = (GlobalPosition - _player.GlobalPosition).Normalized();
-                        Vector3 playerForward = -_player.GlobalTransform.Basis.Z.Normalized();
-                        
-                        if (playerForward.Dot(dirToDummy) > 0.5f)
+                        if (GlobalPosition.DistanceTo(player.GlobalPosition) < 3.5f)
                         {
-                            _combat.Parry();
+                            Vector3 dirToDummy = (GlobalPosition - player.GlobalPosition).Normalized();
+                            Vector3 playerForward = -player.GlobalTransform.Basis.Z.Normalized();
+
+                            if (playerForward.Dot(dirToDummy) > 0.5f)
+                            {
+                                _combat.Parry();
+                            }
                         }
                     }
                 }
             }
+        }
+
+        public override void _PhysicsProcess(double delta)
+        {
+            if (IsDead || Mode != DummyMode.HideSpotPatrol || MatchManager.IsRoundOver) return;
+
+            float dt = (float)delta;
+            Vector3 vel = Velocity;
+
+            if (!IsOnFloor())
+            {
+                vel.Y += GetGravity().Y * dt;
+            }
+            else if (vel.Y < 0f)
+            {
+                vel.Y = 0f;
+            }
+
+            if (_combat != null && _combat.IsStunned)
+            {
+                vel.X = 0f;
+                vel.Z = 0f;
+                Velocity = vel;
+                MoveAndSlide();
+                return;
+            }
+
+            if (_patrolPauseTimer > 0f)
+            {
+                _patrolPauseTimer -= dt;
+                vel.X = 0f;
+                vel.Z = 0f;
+                Velocity = vel;
+                MoveAndSlide();
+                return;
+            }
+
+            Vector3 target = _patrolStep switch
+            {
+                0 => HideSpotCenter,
+                1 => PatrolPointB,
+                2 => HideSpotCenter,
+                _ => PatrolPointA
+            };
+
+            Vector3 toTarget = target - GlobalPosition;
+            toTarget.Y = 0f;
+            float dist = toTarget.Length();
+
+            if (dist < 0.2f)
+            {
+                bool isHideStep = (_patrolStep == 0 || _patrolStep == 2);
+                _patrolPauseTimer = isHideStep ? PauseInsideHideSpot : PauseAtEnds;
+                _patrolStep = (_patrolStep + 1) % 4;
+
+                vel.X = 0f;
+                vel.Z = 0f;
+            }
+            else
+            {
+                Vector3 dir = toTarget / dist;
+                vel.X = dir.X * PatrolSpeed;
+                vel.Z = dir.Z * PatrolSpeed;
+
+                float targetYaw = Mathf.Atan2(-dir.X, -dir.Z);
+                Vector3 rot = Rotation;
+                rot.Y = Mathf.LerpAngle(rot.Y, targetYaw, 8f * dt);
+                Rotation = rot;
+            }
+
+            Velocity = vel;
+            MoveAndSlide();
         }
     }
 }
