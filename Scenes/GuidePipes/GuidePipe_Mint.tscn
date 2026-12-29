@@ -32,3 +32,23 @@ mesh = SubResource("CylinderMesh_Flange")
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 3.9)
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_Flange")
+
+[node name="PipeGlowA" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.38, -2.0)
+light_color = Color(0.18, 0.95, 0.7, 1)
+light_energy = 0.55
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+omni_range = 4.6
+omni_attenuation = 1.6
+
+[node name="PipeGlowB" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.38, 2.0)
+light_color = Color(0.18, 0.95, 0.7, 1)
+light_energy = 0.55
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+omni_range = 4.6
+omni_attenuation = 1.6

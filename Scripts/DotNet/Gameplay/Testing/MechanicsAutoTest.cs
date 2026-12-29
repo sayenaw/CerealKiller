@@ -357,7 +357,7 @@ namespace Gameplay.Testing
             player.UpdateStamina(isOnFloor: true, jumpedThisFrame: false, isSprintingOnGround: false, dt: 0.5f);
             AssertTrue(player.CurrentStamina > 45f, $"Stamina refills normally once grounded & not sprinting (stamina={player.CurrentStamina:F2})");
 
-            // 19. All Kids use Girl.glb skin; all Guards use mannequin skin; team switch swaps model cleanly
+            // 19. All 4 new character GLBs wired (Girl & Boy for Kids; Sibil & Abroo for Guards) + authored Guard Idle
             var girlDummy = arena.GetNodeOrNull<DummyPlayer>("DummyKidHidePatrol");
             var girlVisual = girlDummy?.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
             var kidPassive = arena.GetNodeOrNull<DummyPlayer>("DummyKidPassive");
@@ -367,24 +367,32 @@ namespace Gameplay.Testing
             var guardDefVis = guardDef?.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
 
             bool hasAllGirlAnims = girlVisual != null
+                && girlVisual.HasAnimation("Idle")
                 && girlVisual.HasAnimation("Jog")
                 && girlVisual.HasAnimation("Sneak")
                 && girlVisual.HasAnimation("Sneak2")
-                && girlVisual.HasAnimation("Sprint");
-            AssertTrue(hasAllGirlAnims, "Girl.glb dummy has Jog, Sneak, Sneak2, and Sprint animations");
+                && girlVisual.HasAnimation("SneakIdle")
+                && girlVisual.HasAnimation("Sprint")
+                && girlVisual.HasAnimation("Punch")
+                && girlVisual.HasAnimation("Kick")
+                && girlVisual.HasAnimation("Parry")
+                && girlVisual.HasAnimation("Cereal grab");
+            AssertTrue(hasAllGirlAnims, "Girl.glb dummy has all 11 gameplay animations (Idle, Jog, Sneak, Sneak2, SneakIdle, Sprint, Punch, Kick, Parry, Cereal grab)");
             AssertTrue(girlVisual != null && !string.IsNullOrEmpty(girlVisual.CurrentAnimation) && girlVisual.CurrentAnimation != "T",
                 $"Girl.glb dummy actively plays non-T animation ('{girlVisual?.CurrentAnimation}')");
-            AssertTrue(kidPassiveVis != null && kidPassiveVis.HasAnimation("Sneak") && kidPassiveVis.HasAnimation("Sprint"),
-                "DummyKidPassive also uses Girl.glb skin");
-            AssertTrue(playerVis != null && playerVis.HasAnimation("Sneak") && playerVis.HasAnimation("Sprint"),
-                "Local Kid Player uses Girl.glb skin");
-            AssertTrue(guardAggVis != null && guardAggVis.HasAnimation("Idle") && guardDefVis != null && guardDefVis.HasAnimation("Idle"),
-                "Guard dummies keep Guard mannequin skin");
+            AssertTrue(kidPassiveVis != null && kidPassiveVis.ActiveModelPath.EndsWith("Boy.glb") && kidPassiveVis.HasAnimation("Kick") && kidPassiveVis.HasAnimation("SneakIdle"),
+                $"DummyKidPassive uses Boy.glb skin ({kidPassiveVis?.ActiveModelPath})");
+            AssertTrue(playerVis != null && playerVis.ActiveModelPath.EndsWith("Girl.glb"),
+                "Local Kid Player defaults to Girl.glb skin");
+            AssertTrue(guardAggVis != null && guardAggVis.ActiveModelPath.EndsWith("Sibil.glb") && guardAggVis.HasAnimation("Idle") && guardAggVis.HasAnimation("Damaged") && guardAggVis.HasAnimation("Parry"),
+                "DummyGuardAggressive uses Sibil.glb with authored Idle + Damaged + Parry");
+            AssertTrue(guardDefVis != null && guardDefVis.ActiveModelPath.EndsWith("Abroo.glb") && guardDefVis.HasAnimation("Idle") && guardDefVis.HasAnimation("Damaged") && guardDefVis.HasAnimation("Parry"),
+                "DummyGuardDefensive uses Abroo.glb with authored Idle + Damaged + Parry");
 
             player.ApplyTeam(TeamRole.Guard);
-            AssertTrue(playerVis != null && playerVis.HasAnimation("Idle"), "Switching Player to Guard swaps to Guard mannequin skin");
+            AssertTrue(playerVis != null && playerVis.ActiveModelPath.EndsWith("Sibil.glb") && playerVis.HasAnimation("Idle"), "Switching Player to Guard swaps to Sibil.glb");
             player.ApplyTeam(TeamRole.Kid);
-            AssertTrue(playerVis != null && playerVis.HasAnimation("Sneak") && playerVis.HasAnimation("Sprint"), "Switching Player back to Kid restores Girl.glb skin");
+            AssertTrue(playerVis != null && playerVis.ActiveModelPath.EndsWith("Girl.glb") && playerVis.HasAnimation("SneakIdle"), "Switching Player back to Kid restores Girl.glb");
 
             // 20. Held cereal box visual lockstep (zero jitter): hides world BoxVisual & shows HoldPoint/HeldCerealVisual while carried
             var worldBoxVis = artifact.GetNodeOrNull<Node3D>("BoxVisual");
@@ -398,7 +406,7 @@ namespace Gameplay.Testing
             AssertTrue(worldBoxVis != null && worldBoxVis.Visible && heldBoxVis != null && !heldBoxVis.Visible,
                 "Dropping cereal restores world BoxVisual and hides HeldCerealVisual");
 
-            // 21. Phase 1 duration, Transporter solid collider, auto prop collisions, slower cameras, Kid FP body, Settings
+            // 21. Phase 1 duration, Transporter solid collider, auto prop collisions, slower cameras, same-body FP, Settings
             AssertTrue(Mathf.IsEqualApprox(match.Phase1Duration, 120f), "Phase 1 lights-on delay is 120s (2 minutes)");
             AssertTrue(transporterA.GetNodeOrNull<StaticBody3D>("SolidCollider") != null, "Transporter has solid StaticBody3D collider");
             AssertTrue(PropCollisionGenerator.LastGeneratedCount > 0, $"PropCollisionGenerator created colliders ({PropCollisionGenerator.LastGeneratedCount})");
@@ -414,7 +422,16 @@ namespace Gameplay.Testing
             var vr = player.GetNodeOrNull<Node3D>("VisualRoot");
             AssertTrue(vr != null && vr.Position.Z > 0.05f, $"Kid true first-person body offset active (Z={vr?.Position.Z:F2})");
             player.ApplyTeam(TeamRole.Guard);
-            AssertTrue(vr != null && Mathf.IsZeroApprox(vr.Position.Z), "Switching to Guard restores standard FP offset");
+            AssertTrue(vr != null && vr.Position.Z > 0.05f, $"Guard true first-person body offset active (Z={vr?.Position.Z:F2})");
+            player.ApplyTeam(TeamRole.Kid);
+
+            // 21b. Guard cannot crouch + steep Stair ground slope handling configured
+            AssertTrue(Mathf.RadToDeg(player.FloorMaxAngle) >= 58f && player.FloorStopOnSlope && player.FloorConstantSpeed,
+                $"Player slope config handles Stair ground ramps ({Mathf.RadToDeg(player.FloorMaxAngle):F0}°)");
+            player.ApplyTeam(TeamRole.Guard);
+            player.IsCrouchPressed = true;
+            await WaitPhysicsFrames(3);
+            AssertTrue(!player.IsCrouchPressed, "Guard cannot crouch (IsCrouchPressed forced false)");
             player.ApplyTeam(TeamRole.Kid);
 
             GameSettings.EnsureLoaded();
@@ -431,17 +448,20 @@ namespace Gameplay.Testing
             var exitLight = arena.GetNodeOrNull<OmniLight3D>("Environment/ExitZone/ExitLight");
             var ventGlow = arena.GetNodeOrNull<OmniLight3D>("Environment/HideSpot/VentGlow");
             var doorLight = arena.GetNodeOrNull<OmniLight3D>("Environment/HackableDoor/StatusOmniLight");
+            var smokeNodes = arena.GetNodeOrNull<CpuParticles3D>("Environment/HideSpot/GroundSmoke");
             AssertTrue(exitLight != null && exitLight.ShadowEnabled && exitLight.LightEnergy <= 2.0f,
                 $"ExitZone ExitLight shadowed & dimmed ({exitLight?.LightEnergy:F2})");
             AssertTrue(ventGlow != null && ventGlow.ShadowEnabled, "HideSpot VentGlow shadowed");
             AssertTrue(doorLight != null && doorLight.ShadowEnabled, "HackableDoor StatusOmniLight shadowed");
+            AssertTrue(smokeNodes != null && smokeNodes.Lifetime >= 3.0f, $"HideSpot smoke height tripled (lifetime={smokeNodes?.Lifetime:F2}s)");
 
-            // 23. Kid FirstPersonHands enabled, index finger hidden at rest & shown while pointing, crouch offset further back
+            // 23. Same-body rigged FirstPersonHands enabled for BOTH Kid & Guard, index finger hidden at rest & shown while pointing
             player.ApplyTeam(TeamRole.Kid);
             player.IsLocked = true;
             await WaitFrames(3);
             var kidHands = player.GetNodeOrNull<FirstPersonCombatAnimator>("CameraPivot/FirstPersonHands");
-            AssertTrue(kidHands != null && kidHands.Visible, "Kid FirstPersonHands active & visible");
+            AssertTrue(kidHands != null && kidHands.Visible && kidHands.HasRiggedArms && kidHands.ActiveModelPath.EndsWith("Girl.glb"),
+                "Kid FirstPersonHands uses rigged Girl.glb arms-only mesh");
             player.IsPointing = false;
             await WaitFrames(15);
             AssertTrue(kidHands != null && !kidHands.IsIndexFingerVisible, "Kid FP index finger hidden when not pointing");
@@ -460,7 +480,13 @@ namespace Gameplay.Testing
             player.IsLocked = false;
             player.GetNode<HumanoidVisualController>("VisualRoot").UpdateAnimation(0f, true, isCrouching: false, false, pMelee, false);
 
-            // 24. Expanded 60x60 Test Arena & 9-dummy Kid Animation Showcase (excluded from match win checks)
+            player.ApplyTeam(TeamRole.Guard);
+            await WaitFrames(3);
+            AssertTrue(kidHands != null && kidHands.HasRiggedArms && kidHands.ActiveModelPath.EndsWith("Sibil.glb"),
+                "Guard FirstPersonHands swaps to rigged Sibil.glb arms-only mesh");
+            player.ApplyTeam(TeamRole.Kid);
+
+            // 24. Expanded 60x60 Test Arena & 11-dummy Showcase (9 Kids + 2 Guards, all IsShowcaseOnly)
             var showcaseNode = arena.GetNodeOrNull<Node3D>("KidAnimationShowcase");
             int showcaseCount = 0;
             if (showcaseNode != null)
@@ -470,16 +496,16 @@ namespace Gameplay.Testing
                     if (ch is DummyPlayer sd && sd.IsShowcaseOnly) showcaseCount++;
                 }
             }
-            AssertTrue(showcaseCount == 9, $"KidAnimationShowcase has 9 IsShowcaseOnly Kid dummies (got {showcaseCount})");
+            AssertTrue(showcaseCount == 11, $"Showcase has 11 IsShowcaseOnly dummies (9 Kids + 2 Guards, got {showcaseCount})");
             AssertTrue(arena.GetNodeOrNull<Node3D>("Environment/TestStaircase/StairsRampCollider") != null, "TestStaircase ramp collider present");
 
-            // 25. All 12 new SFX + 4 stair footsteps exist and load cleanly
+            // 25. All 14 SFX (non-sword parry!) + 4 stair footsteps + GuidePipe glowing lights exist
             string[] requiredSfx = {
                 "smoke_hiss_loop.wav", "cereal_hit_01.ogg", "cereal_hit_02.ogg",
                 "flashlight_toggle.ogg", "door_open.ogg", "door_close.ogg",
                 "terminal_enter.ogg", "terminal_exit.ogg",
                 "combat_light_hit.ogg", "combat_heavy_windup.ogg", "combat_heavy_swing.wav",
-                "combat_heavy_hit.ogg", "combat_parry_use.wav", "combat_parry_success.wav"
+                "combat_heavy_hit.ogg", "combat_parry_use.ogg", "combat_parry_success.wav"
             };
             bool allSfxExist = true;
             foreach (string fn in requiredSfx)
@@ -492,7 +518,39 @@ namespace Gameplay.Testing
             }
             var fsCtrl = player.GetNodeOrNull<FootstepAudioController>("FootstepAudio");
             AssertTrue(allSfxExist && fsCtrl != null && fsCtrl.StairClipCount == 4,
-                $"All 14 SFX files & 4 stair footsteps loaded (stairs={fsCtrl?.StairClipCount})");
+                $"All 14 SFX files (non-sword parry) & 4 stair footsteps loaded (stairs={fsCtrl?.StairClipCount})");
+
+            // Verify GuidePipe_Berry emits colored OmniLight3D
+            var gpScene = ResourceLoader.Load<PackedScene>("res://Scenes/GuidePipes/GuidePipe_Berry.tscn");
+            var gpInst = gpScene?.Instantiate();
+            bool hasPipeLight = gpInst?.GetNodeOrNull<OmniLight3D>("PipeGlowA") != null;
+            gpInst?.Free();
+            AssertTrue(hasPipeLight, "GuidePipe scenes contain matching colored OmniLight3D emitters");
+
+            // Verify invisible Stair ground ramp colliders auto-generated on MainFactoryLevel.tscn
+            var mflScene = ResourceLoader.Load<PackedScene>("res://Scenes/MainFactoryLevel.tscn");
+            var mflInst = mflScene?.Instantiate();
+            int rampCols = PropCollisionGenerator.EnsureInvisibleStairGroundColliders(mflInst);
+            mflInst?.Free();
+            AssertTrue(rampCols >= 16, $"PropCollisionGenerator built {rampCols} invisible Stair ground ramp colliders on MainFactoryLevel");
+
+            // Verify MainFactoryLevel_Enhanced.tscn loads with 6 cameras & 8 HideSpots
+            var enhScene = ResourceLoader.Load<PackedScene>("res://Scenes/MainFactoryLevel_Enhanced.tscn");
+            var enhInst = enhScene?.Instantiate();
+            int enhCams = 0, enhHides = 0;
+            var enhGp = enhInst?.GetNodeOrNull("Gameplay");
+            if (enhGp != null)
+            {
+                foreach (Node ch in enhGp.GetChildren())
+                {
+                    if (ch is SecurityCamera) enhCams++;
+                    if (ch is HideSpot) enhHides++;
+                }
+            }
+            int enhPipes = enhInst?.GetNodeOrNull("GuidePipes")?.GetChildCount() ?? 0;
+            enhInst?.Free();
+            AssertTrue(enhCams == 6 && enhHides == 8 && enhPipes >= 30,
+                $"MainFactoryLevel_Enhanced valid (cams={enhCams}, hideSpots={enhHides}, pipes={enhPipes})");
         }
 
         private async Task RunNetHostTests()

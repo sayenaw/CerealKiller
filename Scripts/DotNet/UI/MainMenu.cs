@@ -23,8 +23,11 @@ namespace Gameplay.UI
 
         private Button _kidStartBtn;
         private Button _guardStartBtn;
+        private Button _skinABtn;
+        private Button _skinBBtn;
         private Button _testArenaBtn;
         private Button _mainFactoryBtn;
+        private Button _backupFactoryBtn;
         private PanelContainer _howToPanel;
         private PanelContainer _multiplayerPanel;
         private SettingsPanel _settingsPanel;
@@ -57,6 +60,7 @@ namespace Gameplay.UI
 
             BuildUi();
             RefreshTeamButtons();
+            RefreshSkinButtons();
             RefreshMapButtons();
 
             if (NetworkManager.Instance != null)
@@ -96,14 +100,14 @@ namespace Gameplay.UI
 
             var margin = new MarginContainer();
             margin.SetAnchorsPreset(LayoutPreset.FullRect);
-            margin.AddThemeConstantOverride("margin_left", 72);
-            margin.AddThemeConstantOverride("margin_right", 72);
-            margin.AddThemeConstantOverride("margin_top", 56);
-            margin.AddThemeConstantOverride("margin_bottom", 56);
+            margin.AddThemeConstantOverride("margin_left", 60);
+            margin.AddThemeConstantOverride("margin_right", 52);
+            margin.AddThemeConstantOverride("margin_top", 28);
+            margin.AddThemeConstantOverride("margin_bottom", 28);
             AddChild(margin);
 
             var columns = new HBoxContainer();
-            columns.AddThemeConstantOverride("separation", 54);
+            columns.AddThemeConstantOverride("separation", 40);
             margin.AddChild(columns);
 
             // Left column
@@ -112,7 +116,7 @@ namespace Gameplay.UI
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 Alignment = BoxContainer.AlignmentMode.Center
             };
-            leftCol.AddThemeConstantOverride("separation", 16);
+            leftCol.AddThemeConstantOverride("separation", 9);
             columns.AddChild(leftCol);
 
             var tag = new Label
@@ -130,12 +134,12 @@ namespace Gameplay.UI
 
             var titleA = new Label { Text = "Cereal", Modulate = TextCocoa };
             if (_goofyFont != null) titleA.AddThemeFontOverride("font", _goofyFont);
-            titleA.AddThemeFontSizeOverride("font_size", 82);
+            titleA.AddThemeFontSizeOverride("font_size", 68);
             titleRow.AddChild(titleA);
 
             var titleB = new Label { Text = "Killer!", Modulate = AccentHoney };
             if (_goofyFont != null) titleB.AddThemeFontOverride("font", _goofyFont);
-            titleB.AddThemeFontSizeOverride("font_size", 82);
+            titleB.AddThemeFontSizeOverride("font_size", 68);
             titleRow.AddChild(titleB);
 
             var subtitle = new Label
@@ -178,6 +182,37 @@ namespace Gameplay.UI
             };
             teamRow.AddChild(_guardStartBtn);
 
+            var skinCaption = new Label
+            {
+                Text = "Pick your character",
+                Modulate = TextCocoa
+            };
+            if (_bodyFont != null) skinCaption.AddThemeFontOverride("font", _bodyFont);
+            skinCaption.AddThemeFontSizeOverride("font_size", 14);
+            leftCol.AddChild(skinCaption);
+
+            var skinRow = new HBoxContainer();
+            skinRow.AddThemeConstantOverride("separation", 12);
+            leftCol.AddChild(skinRow);
+
+            _skinABtn = CreateButton("Girl", SoftOat, TextCocoa, new Vector2(180f, 38f), 18);
+            _skinABtn.Pressed += () =>
+            {
+                if (GameSessionConfig.StartingTeam == TeamRole.Kid) GameSessionConfig.PreferredKidVariant = 0;
+                else GameSessionConfig.PreferredGuardVariant = 0;
+                RefreshSkinButtons();
+            };
+            skinRow.AddChild(_skinABtn);
+
+            _skinBBtn = CreateButton("Boy", SoftOat, TextCocoa, new Vector2(180f, 38f), 18);
+            _skinBBtn.Pressed += () =>
+            {
+                if (GameSessionConfig.StartingTeam == TeamRole.Kid) GameSessionConfig.PreferredKidVariant = 1;
+                else GameSessionConfig.PreferredGuardVariant = 1;
+                RefreshSkinButtons();
+            };
+            skinRow.AddChild(_skinBBtn);
+
             var mapCaption = new Label
             {
                 Text = "Pick your map",
@@ -188,10 +223,10 @@ namespace Gameplay.UI
             leftCol.AddChild(mapCaption);
 
             var mapRow = new HBoxContainer();
-            mapRow.AddThemeConstantOverride("separation", 12);
+            mapRow.AddThemeConstantOverride("separation", 8);
             leftCol.AddChild(mapRow);
 
-            _testArenaBtn = CreateButton("Test Arena", SoftOat, TextCocoa, new Vector2(180f, 40f), 19);
+            _testArenaBtn = CreateButton("Test Arena", SoftOat, TextCocoa, new Vector2(120f, 40f), 17);
             _testArenaBtn.Pressed += () =>
             {
                 GameSessionConfig.SelectedLevelPath = "res://Scenes/MechanicsTestArena.tscn";
@@ -199,13 +234,21 @@ namespace Gameplay.UI
             };
             mapRow.AddChild(_testArenaBtn);
 
-            _mainFactoryBtn = CreateButton("Main Factory", SoftOat, TextCocoa, new Vector2(180f, 40f), 19);
+            _mainFactoryBtn = CreateButton("Main Factory", SoftOat, TextCocoa, new Vector2(128f, 40f), 17);
             _mainFactoryBtn.Pressed += () =>
             {
                 GameSessionConfig.SelectedLevelPath = "res://Scenes/MainFactoryLevel.tscn";
                 RefreshMapButtons();
             };
             mapRow.AddChild(_mainFactoryBtn);
+
+            _backupFactoryBtn = CreateButton("Factory (Backup)", SoftOat, TextCocoa, new Vector2(138f, 40f), 15);
+            _backupFactoryBtn.Pressed += () =>
+            {
+                GameSessionConfig.SelectedLevelPath = "res://Scenes/MainFactoryLevel_Enhanced.tscn";
+                RefreshMapButtons();
+            };
+            mapRow.AddChild(_backupFactoryBtn);
 
             var btnStack = new VBoxContainer
             {
@@ -215,7 +258,7 @@ namespace Gameplay.UI
             btnStack.AddThemeConstantOverride("separation", 10);
             leftCol.AddChild(btnStack);
 
-            var playBtn = CreateButton("Play Solo", AccentHoney, Colors.White, new Vector2(0f, 52f), 24);
+            var playBtn = CreateButton("Play Solo", AccentHoney, Colors.White, new Vector2(0f, 44f), 22);
             playBtn.Pressed += () =>
             {
                 if (NetworkManager.Instance != null) NetworkManager.Instance.StartSolo();
@@ -223,7 +266,7 @@ namespace Gameplay.UI
             };
             btnStack.AddChild(playBtn);
 
-            var mpBtn = CreateButton("Co-op / Online Play", AccentSky, Colors.White, new Vector2(0f, 48f), 22);
+            var mpBtn = CreateButton("Co-op / Online Play", AccentSky, Colors.White, new Vector2(0f, 42f), 20);
             mpBtn.Pressed += () =>
             {
                 bool show = !_multiplayerPanel.Visible;
@@ -242,7 +285,7 @@ namespace Gameplay.UI
             };
             btnStack.AddChild(mpBtn);
 
-            var howBtn = CreateButton("How To Play", SoftOat, TextCocoa, new Vector2(0f, 44f), 20);
+            var howBtn = CreateButton("How To Play", SoftOat, TextCocoa, new Vector2(0f, 38f), 18);
             howBtn.Pressed += () =>
             {
                 bool show = !_howToPanel.Visible;
@@ -255,7 +298,7 @@ namespace Gameplay.UI
             };
             btnStack.AddChild(howBtn);
 
-            var settingsBtn = CreateButton("Settings", SoftOat, TextCocoa, new Vector2(0f, 42f), 19);
+            var settingsBtn = CreateButton("Settings", SoftOat, TextCocoa, new Vector2(0f, 36f), 18);
             settingsBtn.Pressed += () =>
             {
                 bool show = !_settingsPanel.Visible;
@@ -272,14 +315,14 @@ namespace Gameplay.UI
             };
             btnStack.AddChild(settingsBtn);
 
-            var quitBtn = CreateButton("Quit", SoftOat, TextMocha, new Vector2(0f, 40f), 18);
+            var quitBtn = CreateButton("Quit", SoftOat, TextMocha, new Vector2(0f, 36f), 17);
             quitBtn.Pressed += () => GetTree().Quit();
             btnStack.AddChild(quitBtn);
 
-            // Right column
+            // Right column (wider for crisp 4-part How To Play side-by-side layout)
             var rightCol = new VBoxContainer
             {
-                CustomMinimumSize = new Vector2(440f, 0f),
+                CustomMinimumSize = new Vector2(560f, 0f),
                 Alignment = BoxContainer.AlignmentMode.Center
             };
             columns.AddChild(rightCol);
@@ -301,30 +344,114 @@ namespace Gameplay.UI
             var panel = new PanelContainer();
             panel.AddThemeStyleboxOverride("panel", CreateCardStyle());
 
-            var vbox = new VBoxContainer();
-            vbox.AddThemeConstantOverride("separation", 12);
-            panel.AddChild(vbox);
+            var scroll = new ScrollContainer
+            {
+                CustomMinimumSize = new Vector2(500f, 520f),
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+            };
+            panel.AddChild(scroll);
+
+            var vbox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            vbox.AddThemeConstantOverride("separation", 10);
+            scroll.AddChild(vbox);
 
             var heading = new Label { Text = "How To Play", Modulate = AccentHoney };
             if (_goofyFont != null) heading.AddThemeFontOverride("font", _goofyFont);
             heading.AddThemeFontSizeOverride("font_size", 30);
             vbox.AddChild(heading);
 
-            var body = new Label
+            // PART 1: Story & Main Goal
+            vbox.AddChild(CreateHelpSectionCard(
+                "1. Story & Main Goal",
+                AccentHoney,
+                "In a world obsessed with one ridiculously delicious cereal, only the last boxes remain inside the factory. " +
+                "Two sneaky Kids break in to steal the CerealKiller box and carry it to the green EXIT. " +
+                "Two Factory Guards must stop them — eliminate all Kids, catch a thrown box mid-air, or hold a dropped box for 10 seconds to win!"));
+
+            // PART 2: Shared Mechanics (Both Sides)
+            vbox.AddChild(CreateHelpSectionCard(
+                "2. Shared Mechanics (Both Teams)",
+                TextCocoa,
+                "• Move: WASD  |  Sprint: Shift (uses stamina, louder footsteps)  |  Jump: Space (keeps sprint momentum; stamina pauses mid-air).\n" +
+                "• Melee: Tap LMB = Light Attack (quick, lower DPS)  |  Hold LMB = Heavy wind-up (aim & turn away to fake!).\n" +
+                "• Parry: Press F for 360° block — stuns attackers! Short cooldown on success, long penalty on whiff.\n" +
+                "• Cereal & Gestures: Hold RMB with box to throw/pass  |  Hold RMB empty-handed to point with your finger.\n" +
+                "• Voice & Lights: Proximity voice chat fades with distance & walls. Lights stay dark for 2:00, then turn on!"));
+
+            // PART 3: Unique Mechanics — Two Columns Side by Side!
+            var part3Title = new Label { Text = "3. Unique Team Mechanics", Modulate = AccentSky };
+            if (_goofyFont != null) part3Title.AddThemeFontOverride("font", _goofyFont);
+            part3Title.AddThemeFontSizeOverride("font_size", 18);
+            vbox.AddChild(part3Title);
+
+            var split = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            split.AddThemeConstantOverride("separation", 10);
+            vbox.AddChild(split);
+
+            var guardCard = CreateHelpSectionCard(
+                "GUARDS (Sibil & Abroo)",
+                AccentSky,
+                "• 140 HP, 145 Stamina, 15/45 dmg\n" +
+                "• Unlimited respawns (cooldown grows longer as match progresses)\n" +
+                "• Cannot crouch\n" +
+                "• [T] Dual-cone flashlight\n" +
+                "• [E] Security Terminal & Cameras ([Tab]/[1–6] switch, [A]/[D] pan)\n" +
+                "• [Q] / [LMB] Close/Open doors (non-resetting timer)\n" +
+                "• Mid-air catch = instant win; dropped box hold = 10s win");
+            guardCard.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            split.AddChild(guardCard);
+
+            var kidCard = CreateHelpSectionCard(
+                "KIDS (Girl & Boy)",
+                AccentHoney,
+                "• 80 HP, 85 Stamina, 8/25 dmg\n" +
+                "• Faster & smaller — 1 life (no respawn!)\n" +
+                "• Can crouch (Ctrl/C) through low vents with near-silent steps\n" +
+                "• Stronger dark-phase night vision\n" +
+                "• Hide Spots (fade unseen in smoke or shadow alcoves)\n" +
+                "• Cereal Transporters warp the box between rooms\n" +
+                "• Boost on top of teammate & pass over Guards");
+            kidCard.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            split.AddChild(kidCard);
+
+            // PART 4: Tips & Strategy
+            vbox.AddChild(CreateHelpSectionCard(
+                "4. Tips & Strategy",
+                new Color(0.22f, 0.56f, 0.34f),
+                "• Fake a Heavy wind-up and turn away to bait the enemy into wasting their Parry!\n" +
+                "• Follow the colored glowing ceiling pipes from Kid Spawn to find different routes to the EXIT.\n" +
+                "• Guards: melee inside smoke vents and dark hiding alcoves to flush sneaky Kids out.\n" +
+                "• Watch door lights: Red = locked, Yellow = opening soon, Blue = cooldown.\n" +
+                "• Save stamina before chases and use pointing or proximity voice chat to call passes."));
+
+            return panel;
+        }
+
+        private PanelContainer CreateHelpSectionCard(string title, Color titleColor, string text)
+        {
+            var card = new PanelContainer();
+            card.AddThemeStyleboxOverride("panel", CreateInsetStyle());
+
+            var v = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            v.AddThemeConstantOverride("separation", 4);
+            card.AddChild(v);
+
+            var t = new Label { Text = title, Modulate = titleColor };
+            if (_goofyFont != null) t.AddThemeFontOverride("font", _goofyFont);
+            t.AddThemeFontSizeOverride("font_size", 17);
+            v.AddChild(t);
+
+            var b = new Label
             {
-                Text =
-                    "Kids: Touch the cereal box to grab it, hold Right Click to throw it to a teammate, hide inside smoke spots, and escape through the green EXIT.\n\n" +
-                    "Guards: Stronger and faster! Use the terminal (E) to check cameras and toggle doors (Q or Left Click). Catch a thrown box mid-air or defeat the carrier to win.\n\n" +
-                    "Combat: Tap Left Click for a light hit, hold for a heavy wind-up (turn away to fake!). Press F to parry.\n\n" +
-                    "Pause: Press Esc anytime to switch teams, restart the round, or toggle lights.",
+                Text = text,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 Modulate = TextCocoa
             };
-            if (_bodyFont != null) body.AddThemeFontOverride("font", _bodyFont);
-            body.AddThemeFontSizeOverride("font_size", 15);
-            vbox.AddChild(body);
+            if (_bodyFont != null) b.AddThemeFontOverride("font", _bodyFont);
+            b.AddThemeFontSizeOverride("font_size", 13);
+            v.AddChild(b);
 
-            return panel;
+            return card;
         }
 
         private PanelContainer CreateMultiplayerPanel()
@@ -748,13 +875,31 @@ namespace Gameplay.UI
         {
             ApplyButtonStyle(_kidStartBtn, AccentHoney, GameSessionConfig.StartingTeam == TeamRole.Kid);
             ApplyButtonStyle(_guardStartBtn, AccentSky, GameSessionConfig.StartingTeam == TeamRole.Guard);
+            RefreshSkinButtons();
+        }
+
+        private void RefreshSkinButtons()
+        {
+            if (_skinABtn == null || _skinBBtn == null) return;
+            bool isKid = GameSessionConfig.StartingTeam == TeamRole.Kid;
+            _skinABtn.Text = isKid ? "Girl" : "Sibil";
+            _skinBBtn.Text = isKid ? "Boy" : "Abroo";
+            int v = isKid ? GameSessionConfig.PreferredKidVariant : GameSessionConfig.PreferredGuardVariant;
+            Color accent = isKid ? AccentHoney : AccentSky;
+            ApplyButtonStyle(_skinABtn, v == 0 ? accent : SoftOat, v == 0);
+            ApplyButtonStyle(_skinBBtn, v == 1 ? accent : SoftOat, v == 1);
+            _skinABtn.AddThemeColorOverride("font_color", v == 0 ? Colors.White : TextCocoa);
+            _skinBBtn.AddThemeColorOverride("font_color", v == 1 ? Colors.White : TextCocoa);
         }
 
         private void RefreshMapButtons()
         {
-            bool isMain = GameSessionConfig.SelectedLevelPath.Contains("MainFactoryLevel");
-            ApplyButtonStyle(_testArenaBtn, SoftOat, !isMain);
+            string p = GameSessionConfig.SelectedLevelPath ?? "";
+            bool isBackup = p.Contains("MainFactoryLevel_Enhanced");
+            bool isMain = !isBackup && p.Contains("MainFactoryLevel");
+            ApplyButtonStyle(_testArenaBtn, SoftOat, !isMain && !isBackup);
             ApplyButtonStyle(_mainFactoryBtn, SoftOat, isMain);
+            if (_backupFactoryBtn != null) ApplyButtonStyle(_backupFactoryBtn, SoftOat, isBackup);
         }
     }
 }

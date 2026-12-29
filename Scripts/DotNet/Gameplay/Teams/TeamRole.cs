@@ -107,9 +107,18 @@ namespace Gameplay.Teams
         public static TeamPreset Get(TeamRole role) => role == TeamRole.Guard ? Guard : Kid;
     }
 
+    public enum CharacterVariant
+    {
+        Default = 0,
+        VariantA = 1,
+        VariantB = 2
+    }
+
     public static class GameSessionConfig
     {
         public static TeamRole StartingTeam { get; set; } = TeamRole.Kid;
+        public static int PreferredKidVariant { get; set; } = 0;   // 0 = Girl, 1 = Boy
+        public static int PreferredGuardVariant { get; set; } = 0; // 0 = Sibil, 1 = Abroo
         public static string SelectedLevelPath { get; set; } = "res://Scenes/MechanicsTestArena.tscn";
     }
 }

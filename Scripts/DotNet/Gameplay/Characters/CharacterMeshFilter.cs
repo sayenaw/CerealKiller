@@ -1,0 +1,333 @@
+using Godot;
+using System.Collections.Generic;
+
+namespace Gameplay.Characters
+{
+    public readonly struct ArtistMaterialSlot
+    {
+        public readonly int SurfaceIndex;
+        public readonly StandardMaterial3D Material;
+        public readonly Color OriginalAlbedo;
+
+        public ArtistMaterialSlot(int surfaceIndex, StandardMaterial3D material, Color originalAlbedo)
+        {
+            SurfaceIndex = surfaceIndex;
+            Material = material;
+            OriginalAlbedo = originalAlbedo;
+        }
+    }
+
+    public static class CharacterMeshFilter
+    {
+        private static readonly Dictionary<string, ArrayMesh> _meshCache = new();
+
+        public static List<ArtistMaterialSlot> ConvertArtistMaterials(MeshInstance3D meshInst, ArrayMesh sourceMesh)
+        {
+            var result = new List<ArtistMaterialSlot>();
+            if (meshInst == null || sourceMesh == null) return result;
+
+            int surfCount = sourceMesh.GetSurfaceCount();
+            for (int s = 0; s < surfCount; s++)
+            {
+                Material rawMat = sourceMesh.SurfaceGetMaterial(s);
+                string matName = (rawMat?.ResourceName ?? "").ToLowerInvariant();
+
+                StandardMaterial3D std = rawMat is StandardMaterial3D origStd
+                    ? (StandardMaterial3D)origStd.Duplicate()
+                    : new StandardMaterial3D();
+
+                // Artist GLBs store their real painted colors in emissiveFactor while baseColorFactor is [0,0,0,1]
+                bool isBlackMat = matName == "black" || matName.Contains("outline");
+                Color baseCol = std.AlbedoColor;
+                bool albedoNearBlack = baseCol.R < 0.03f && baseCol.G < 0.03f && baseCol.B < 0.03f;
+
+                if (albedoNearBlack && std.EmissionEnabled && !isBlackMat)
+                {
+                    Color em = std.Emission;
+                    if (em.R > 0.01f || em.G > 0.01f || em.B > 0.01f)
+                    {
+                        baseCol = new Color(em.R, em.G, em.B, 1.0f);
+                    }
+                }
+                else if (isBlackMat && albedoNearBlack)
+                {
+                    baseCol = new Color(0.05f, 0.05f, 0.06f, 1.0f);
+                }
+
+                std.AlbedoColor = baseCol;
+                std.Roughness = isBlackMat ? 0.85f : 0.56f;
+                std.Metallic = 0.02f;
+                std.EmissionEnabled = !isBlackMat;
+                std.Emission = baseCol;
+                std.EmissionEnergyMultiplier = isBlackMat ? 0.0f : 0.06f;
+                std.CullMode = BaseMaterial3D.CullModeEnum.Back;
+                std.Transparency = BaseMaterial3D.TransparencyEnum.Disabled;
+
+                meshInst.SetSurfaceOverrideMaterial(s, std);
+                result.Add(new ArtistMaterialSlot(s, std, baseCol));
+            }
+
+            return result;
+        }
+
+        public static ArrayMesh GetFilteredMesh(string modelPath, ArrayMesh src, Skeleton3D sk, bool armsOnly)
+        {
+            if (src == null || sk == null) return src;
+            string key = $"{modelPath}|{(armsOnly ? "ARMS" : "LOWER")}";
+            if (_meshCache.TryGetValue(key, out ArrayMesh cached) && GodotObject.IsInstanceValid(cached))
+            {
+                return cached;
+            }
+
+            var armBones = new HashSet<int>();
+            var upperHideBones = new HashSet<int>();
+            int boneCount = sk.GetBoneCount();
+            for (int b = 0; b < boneCount; b++)
+            {
+                string bn = sk.GetBoneName(b).ToLowerInvariant();
+                bool isArm = bn.Contains("arm_stretch") || bn.Contains("arm_twist")
+                    || bn.Contains("forearm") || bn.Contains("hand.")
+                    || bn.Contains("middle") || bn.Contains("ring")
+                    || bn.Contains("pinky") || bn.Contains("thumb");
+                if (isArm)
+                {
+                    armBones.Add(b);
+                    upperHideBones.Add(b);
+                }
+                else if (bn == "head.x" || bn == "neck.x" || bn == "shoulder.l" || bn == "shoulder.r")
+                {
+                    upperHideBones.Add(b);
+                }
+            }
+
+            HashSet<int> targetSet = armsOnly ? armBones : upperHideBones;
+            var outMesh = new ArrayMesh();
+
+            int surfCount = src.GetSurfaceCount();
+            for (int s = 0; s < surfCount; s++)
+            {
+                if (src.SurfaceGetPrimitiveType(s) != Mesh.PrimitiveType.Triangles) continue;
+                Godot.Collections.Array arrays = src.SurfaceGetArrays(s);
+                if (arrays == null || arrays.Count <= (int)Mesh.ArrayType.Index) continue;
+
+                var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                var bones = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array();
+                var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+
+                if (verts.Length == 0 || indices.Length < 3 || bones.Length == 0 || weights.Length == 0)
+                {
+                    continue;
+                }
+
+                int bpv = bones.Length / verts.Length;
+                if (bpv <= 0) continue;
+
+                var keptIndices = new List<int>(indices.Length / 2);
+                for (int t = 0; t + 2 < indices.Length; t += 3)
+                {
+                    int i0 = indices[t];
+                    int i1 = indices[t + 1];
+                    int i2 = indices[t + 2];
+
+                    if (armsOnly)
+                    {
+                        int hits = 0;
+                        if (CalcBoneSetWeight(i0, bpv, bones, weights, targetSet) >= 0.42f) hits++;
+                        if (CalcBoneSetWeight(i1, bpv, bones, weights, targetSet) >= 0.42f) hits++;
+                        if (CalcBoneSetWeight(i2, bpv, bones, weights, targetSet) >= 0.42f) hits++;
+                        if (hits >= 2)
+                        {
+                            keptIndices.Add(i0);
+                            keptIndices.Add(i1);
+                            keptIndices.Add(i2);
+                        }
+                    }
+                    else
+                    {
+                        bool anyUpper = CalcBoneSetWeight(i0, bpv, bones, weights, targetSet) >= 0.15f
+                            || CalcBoneSetWeight(i1, bpv, bones, weights, targetSet) >= 0.15f
+                            || CalcBoneSetWeight(i2, bpv, bones, weights, targetSet) >= 0.15f;
+                        if (!anyUpper)
+                        {
+                            keptIndices.Add(i0);
+                            keptIndices.Add(i1);
+                            keptIndices.Add(i2);
+                        }
+                    }
+                }
+
+                if (keptIndices.Count < 3) continue;
+
+                var newArrays = arrays.Duplicate();
+                newArrays[(int)Mesh.ArrayType.Index] = keptIndices.ToArray();
+                int outIdx = outMesh.GetSurfaceCount();
+                outMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, newArrays);
+
+                Material mat = src.SurfaceGetMaterial(s);
+                if (mat != null)
+                {
+                    outMesh.SurfaceSetMaterial(outIdx, mat);
+                }
+                string sName = src.SurfaceGetName(s);
+                if (!string.IsNullOrEmpty(sName))
+                {
+                    outMesh.SurfaceSetName(outIdx, sName);
+                }
+            }
+
+            if (outMesh.GetSurfaceCount() == 0)
+            {
+                return src;
+            }
+
+            _meshCache[key] = outMesh;
+            return outMesh;
+        }
+
+        private static float CalcBoneSetWeight(int vertIdx, int bpv, int[] bones, float[] weights, HashSet<int> set)
+        {
+            float sum = 0f;
+            int baseIdx = vertIdx * bpv;
+            for (int k = 0; k < bpv; k++)
+            {
+                if (set.Contains(bones[baseIdx + k]))
+                {
+                    sum += weights[baseIdx + k];
+                }
+            }
+            return sum;
+        }
+
+        public static void EnsureGuardIdleAnimation(AnimationPlayer ap, Skeleton3D sk)
+        {
+            if (ap == null || sk == null || ap.HasAnimation("Idle")) return;
+
+            AnimationLibrary lib = ap.HasAnimationLibrary("") ? ap.GetAnimationLibrary("") : null;
+            if (lib == null)
+            {
+                lib = new AnimationLibrary();
+                ap.AddAnimationLibrary("", lib);
+            }
+
+            string skPath = ap.GetNode(ap.RootNode).GetPathTo(sk).ToString();
+            var anim = new Animation
+            {
+                Length = 2.0f,
+                LoopMode = Animation.LoopModeEnum.Linear
+            };
+
+            // Start from the Jog animation's relaxed spine/arm pose if available, otherwise use safe lowered arm offsets
+            bool hasRef = ap.HasAnimation("Jog");
+            Animation refAnim = hasRef ? ap.GetAnimation("Jog") : null;
+
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "root.x", Quaternion.Identity, 0.0f);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "thigh_stretch.l", Quaternion.Identity, 0.0f);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "thigh_stretch.r", Quaternion.Identity, 0.0f);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "leg_stretch.l", Quaternion.Identity, 0.0f);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "leg_stretch.r", Quaternion.Identity, 0.0f);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "foot.l", Quaternion.Identity, 0.0f);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "foot.r", Quaternion.Identity, 0.0f);
+
+            // Slight breathing sway on chest
+            AddBreathingTrack(anim, skPath, sk, "spine_02.x", new Vector3(0.025f, 0f, 0f));
+            AddBreathingTrack(anim, skPath, sk, "spine_03.x", new Vector3(0.02f, 0f, 0f));
+
+            // Bring arms naturally down from T-pose using rest-space forward axis
+            AddLoweredArmTrack(anim, skPath, sk, "arm_stretch.l", isLeft: true, angleDeg: 74f);
+            AddLoweredArmTrack(anim, skPath, sk, "arm_stretch.r", isLeft: false, angleDeg: 74f);
+            AddRelaxedElbowTrack(anim, skPath, sk, "forearm_stretch.l", isLeft: true);
+            AddRelaxedElbowTrack(anim, skPath, sk, "forearm_stretch.r", isLeft: false);
+
+            // Gentle finger curl so hands look natural at rest
+            string[] curlBones = { "middle1.l", "middle2.l", "ring1.l", "ring2.l", "pinky1.l", "pinky2.l",
+                                   "middle1.r", "middle2.r", "ring1.r", "ring2.r", "pinky1.r", "pinky2.r" };
+            for (int i = 0; i < curlBones.Length; i++)
+            {
+                AddFingerCurlTrack(anim, skPath, sk, curlBones[i], 0.35f);
+            }
+
+            lib.AddAnimation("Idle", anim);
+        }
+
+        private static void AddRelaxedBoneTrack(Animation anim, string skPath, Skeleton3D sk, Animation refAnim, string boneName, Quaternion fallbackOffset, float breath)
+        {
+            int idx = sk.FindBone(boneName);
+            if (idx < 0) return;
+            Quaternion restRot = sk.GetBoneRest(idx).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
+            Quaternion q = (restRot * fallbackOffset).Normalized();
+            int t = anim.AddTrack(Animation.TrackType.Rotation3D);
+            anim.TrackSetPath(t, $"{skPath}:{boneName}");
+            anim.RotationTrackInsertKey(t, 0.0, q);
+            anim.RotationTrackInsertKey(t, 1.0, q);
+            anim.RotationTrackInsertKey(t, 2.0, q);
+        }
+
+        private static void AddBreathingTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, Vector3 eulerDelta)
+        {
+            int idx = sk.FindBone(boneName);
+            if (idx < 0) return;
+            Quaternion restRot = sk.GetBoneRest(idx).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
+            Quaternion qMid = (restRot * Quaternion.FromEuler(eulerDelta)).Normalized();
+            int t = anim.AddTrack(Animation.TrackType.Rotation3D);
+            anim.TrackSetPath(t, $"{skPath}:{boneName}");
+            anim.RotationTrackInsertKey(t, 0.0, restRot);
+            anim.RotationTrackInsertKey(t, 1.0, qMid);
+            anim.RotationTrackInsertKey(t, 2.0, restRot);
+        }
+
+        private static void AddLoweredArmTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, bool isLeft, float angleDeg)
+        {
+            int idx = sk.FindBone(boneName);
+            if (idx < 0) return;
+            Transform3D globalRest = sk.GetBoneGlobalRest(idx);
+            Transform3D localRest = sk.GetBoneRest(idx);
+            Basis parentGlobal = globalRest.Basis.Orthonormalized() * localRest.Basis.Orthonormalized().Inverse();
+            // Rotate bone's global rest down toward -Y around skeleton Z (forward) axis
+            Vector3 boneDir = (globalRest.Basis.Orthonormalized() * Vector3.Up).Normalized();
+            Vector3 targetDir = (Vector3.Down * Mathf.Cos(Mathf.DegToRad(90f - angleDeg)) + (isLeft ? Vector3.Left : Vector3.Right) * Mathf.Sin(Mathf.DegToRad(90f - angleDeg))).Normalized();
+            // Actually compute shortest rotation from bone's current horizontal direction toward down+slightly outward
+            Quaternion deltaGlobal = new Quaternion(boneDir, (Vector3.Down + (isLeft ? Vector3.Right : Vector3.Left) * 0.16f).Normalized()).Normalized();
+            if (isLeft && boneDir.X < 0f)
+                deltaGlobal = new Quaternion(boneDir, (Vector3.Down + Vector3.Left * 0.16f).Normalized()).Normalized();
+            else if (!isLeft && boneDir.X > 0f)
+                deltaGlobal = new Quaternion(boneDir, (Vector3.Down + Vector3.Right * 0.16f).Normalized()).Normalized();
+
+            Basis desiredGlobal = new Basis(deltaGlobal) * globalRest.Basis.Orthonormalized();
+            Basis desiredLocal = (parentGlobal.Inverse() * desiredGlobal).Orthonormalized();
+            Quaternion q = desiredLocal.GetRotationQuaternion().Normalized();
+            Quaternion qBreath = (q * Quaternion.FromEuler(new Vector3(0.02f, 0f, isLeft ? -0.02f : 0.02f))).Normalized();
+
+            int t = anim.AddTrack(Animation.TrackType.Rotation3D);
+            anim.TrackSetPath(t, $"{skPath}:{boneName}");
+            anim.RotationTrackInsertKey(t, 0.0, q);
+            anim.RotationTrackInsertKey(t, 1.0, qBreath);
+            anim.RotationTrackInsertKey(t, 2.0, q);
+        }
+
+        private static void AddRelaxedElbowTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, bool isLeft)
+        {
+            int idx = sk.FindBone(boneName);
+            if (idx < 0) return;
+            Quaternion restRot = sk.GetBoneRest(idx).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
+            Quaternion q = (restRot * Quaternion.FromEuler(new Vector3(0.22f, 0f, 0f))).Normalized();
+            int t = anim.AddTrack(Animation.TrackType.Rotation3D);
+            anim.TrackSetPath(t, $"{skPath}:{boneName}");
+            anim.RotationTrackInsertKey(t, 0.0, q);
+            anim.RotationTrackInsertKey(t, 1.0, q);
+            anim.RotationTrackInsertKey(t, 2.0, q);
+        }
+
+        private static void AddFingerCurlTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, float curlRad)
+        {
+            int idx = sk.FindBone(boneName);
+            if (idx < 0) return;
+            Quaternion restRot = sk.GetBoneRest(idx).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
+            Quaternion q = (restRot * Quaternion.FromEuler(new Vector3(curlRad, 0f, 0f))).Normalized();
+            int t = anim.AddTrack(Animation.TrackType.Rotation3D);
+            anim.TrackSetPath(t, $"{skPath}:{boneName}");
+            anim.RotationTrackInsertKey(t, 0.0, q);
+            anim.RotationTrackInsertKey(t, 2.0, q);
+        }
+    }
+}

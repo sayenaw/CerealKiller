@@ -11,6 +11,8 @@ namespace Gameplay.Environment
 {
     public partial class HideSpot : Area3D
     {
+        [Export] public bool ShowSmoke = true;
+
         private Label3D _label;
         private AudioStreamPlayer3D _smokeAudio;
         private readonly HashSet<Node3D> _hiddenEntities = new();
@@ -24,8 +26,30 @@ namespace Gameplay.Environment
             BodyExited += OnBodyExited;
 
             _label = GetNodeOrNull<Label3D>("Label3D");
-            SetupSmokeAudio();
+            if (ShowSmoke)
+            {
+                SetupSmokeAudio();
+            }
+            else
+            {
+                ApplyNoSmokeVisuals();
+            }
             UpdateVisuals();
+        }
+
+        private void ApplyNoSmokeVisuals()
+        {
+            string[] hideNodes = { "GroundSmoke", "FloorVent", "RimNorth", "RimSouth", "RimWest", "RimEast", "VentGlow" };
+            for (int i = 0; i < hideNodes.Length; i++)
+            {
+                var n = GetNodeOrNull<Node3D>(hideNodes[i]);
+                if (n != null)
+                {
+                    if (n is CpuParticles3D p) p.Emitting = false;
+                    n.Visible = false;
+                }
+            }
+            if (_label != null) _label.Position = new Vector3(0f, 2.2f, 0f);
         }
 
         private void SetupSmokeAudio()
@@ -205,7 +229,9 @@ namespace Gameplay.Environment
             }
             else
             {
-                _label.Text = "[ Hide Spot ]\nKids hide in smoke\n(Guards: melee to check)";
+                _label.Text = ShowSmoke
+                    ? "[ Hide Spot ]\nKids hide in smoke\n(Guards: melee to check)"
+                    : "[ Shadow Hide Spot ]\nKids hide here (no smoke)\n(Guards: melee to check)";
                 _label.Modulate = new Color(0.8f, 0.85f, 0.9f);
             }
         }
