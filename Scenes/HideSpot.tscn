@@ -6,7 +6,7 @@
 [ext_resource type="Texture2D" path="res://Assets/Textures/VFX/smoke_puff.png" id="4_smoke_tex"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_HideSpot"]
-size = Vector3(2.5, 2.4, 2.5)
+size = Vector3(2.5, 3.4, 2.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_FloorVent"]
 material = ExtResource("2_blue")
@@ -48,14 +48,14 @@ _data = [Vector2(0, 0.55), 0.0, 0.0, 0, 0, Vector2(0.5, 1.0), 0.0, 0.0, 0, 0, Ve
 point_count = 3
 
 [sub_resource type="Gradient" id="Gradient_SmokeColor"]
-offsets = PackedFloat32Array(0, 0.24, 0.68, 1)
-colors = PackedColorArray(0.88, 0.92, 0.96, 0, 0.9, 0.94, 0.98, 0.42, 0.84, 0.88, 0.94, 0.24, 0.8, 0.85, 0.92, 0)
+offsets = PackedFloat32Array(0, 0.2, 0.68, 1)
+colors = PackedColorArray(0.88, 0.92, 0.96, 0, 0.9, 0.94, 0.98, 0.4, 0.84, 0.88, 0.94, 0.22, 0.8, 0.85, 0.92, 0)
 
 [node name="HideSpot" type="Area3D"]
 script = ExtResource("1_script")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
 shape = SubResource("BoxShape3D_HideSpot")
 
 [node name="FloorVent" type="MeshInstance3D" parent="."]
@@ -90,31 +90,31 @@ omni_range = 3.5
 [node name="GroundSmoke" type="CPUParticles3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 emitting = true
-amount = 140
-lifetime = 1.75
-preprocess = 2.0
-lifetime_randomness = 0.3
+amount = 185
+lifetime = 3.2
+preprocess = 3.2
+lifetime_randomness = 0.28
 mesh = SubResource("QuadMesh_Smoke")
 emission_shape = 3
 emission_box_extents = Vector3(1.05, 0.08, 1.05)
 direction = Vector3(0, 1, 0)
-spread = 32.0
-gravity = Vector3(0, 0.08, 0)
-initial_velocity_min = 0.35
-initial_velocity_max = 0.72
+spread = 24.0
+gravity = Vector3(0, 0.14, 0)
+initial_velocity_min = 0.85
+initial_velocity_max = 1.45
 angular_velocity_min = -35.0
 angular_velocity_max = 35.0
-damping_min = 0.25
-damping_max = 0.45
+damping_min = 0.12
+damping_max = 0.24
 angle_min = -180.0
 angle_max = 180.0
-scale_amount_min = 0.45
-scale_amount_max = 0.85
+scale_amount_min = 0.48
+scale_amount_max = 0.88
 scale_amount_curve = SubResource("Curve_SmokeScale")
 color_ramp = SubResource("Gradient_SmokeColor")
 
 [node name="Label3D" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.55, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.65, 0)
 billboard = 1
 font_size = 36
 modulate = Color(0.95, 0.98, 1, 1)

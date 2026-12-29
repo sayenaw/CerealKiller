@@ -35,6 +35,9 @@ properties/5/replication_mode = 2
 properties/6/path = NodePath(".:FlashlightOn")
 properties/6/spawn = true
 properties/6/replication_mode = 2
+properties/7/path = NodePath(".:CharacterVariant")
+properties/7/spawn = true
+properties/7/replication_mode = 2
 
 [node name="PlayerCharacter" type="CharacterBody3D" node_paths=PackedStringArray("HoldPoint")]
 script = ExtResource("1_player")

@@ -1,16 +1,18 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
 namespace Gameplay.Environment
 {
     public static class PropCollisionGenerator
     {
         public static int LastGeneratedCount { get; private set; } = 0;
+        public static int LastStairRampCount { get; private set; } = 0;
 
         private static readonly string[] SkipExactSubtrees =
         {
             "Players", "Dummies", "Spawns", "Lights", "AssetPalette_CopyFromHere",
-            "WonkaPipes", "WallBanners", "WallTrimBands", "CerealArtifact"
+            "WonkaPipes", "WallBanners", "WallTrimBands", "CerealArtifact", "GuidePipes"
         };
 
         private static readonly string[] SkipNamePrefixes =
@@ -26,7 +28,10 @@ namespace Gameplay.Environment
         public static int EnsurePropCollisions(Node levelRoot)
         {
             LastGeneratedCount = 0;
+            LastStairRampCount = 0;
             if (levelRoot == null) return 0;
+
+            LastStairRampCount = EnsureInvisibleStairGroundColliders(levelRoot);
 
             Node props = levelRoot.GetNodeOrNull("Props");
             if (props != null)
@@ -40,11 +45,81 @@ namespace Gameplay.Environment
                 LastGeneratedCount += ProcessContainer(decor);
             }
 
-            if (LastGeneratedCount > 0)
+            if (LastGeneratedCount > 0 || LastStairRampCount > 0)
             {
-                GD.Print($"[PropCollisionGenerator] Generated {LastGeneratedCount} trimesh collider(s) (staircases skipped).");
+                GD.Print($"[PropCollisionGenerator] Generated {LastGeneratedCount} trimesh collider(s) and {LastStairRampCount} invisible stair ramp collider(s).");
             }
             return LastGeneratedCount;
+        }
+
+        public static int EnsureInvisibleStairGroundColliders(Node levelRoot)
+        {
+            if (levelRoot == null) return 0;
+
+            var found = new List<CsgBox3D>();
+            FindStairGroundBoxes(levelRoot, found);
+
+            int created = 0;
+            for (int i = 0; i < found.Count; i++)
+            {
+                CsgBox3D box = found[i];
+                Node parent = box.GetParent();
+                if (parent == null) continue;
+
+                string colName = box.Name + "_RampCollider";
+                if (parent.GetNodeOrNull(colName) != null) continue;
+
+                // Keep solid walkable collision even while the visual CSGBox3D is hidden (Visible = false)
+                box.UseCollision = false;
+
+                var body = new StaticBody3D
+                {
+                    Name = colName,
+                    Transform = box.Transform
+                };
+                body.AddToGroup("Stairs");
+
+                Vector3 sz = box.Size;
+                // Thicken ultra-thin slabs (e.g. 0.014m) so fast sprinting never tunnels through
+                float thickZ = Mathf.Max(sz.Z, 0.16f);
+                var shape = new BoxShape3D
+                {
+                    Size = new Vector3(Mathf.Max(sz.X, 0.12f), Mathf.Max(sz.Y, 0.12f), thickZ)
+                };
+                var colShape = new CollisionShape3D
+                {
+                    Name = "CollisionShape3D",
+                    Shape = shape
+                };
+                body.AddChild(colShape);
+
+                // Defer safe insertion if called during scene _Ready()
+                parent.AddChild(body);
+                if (box.IsInsideTree())
+                {
+                    body.GlobalTransform = box.GlobalTransform;
+                }
+                created++;
+            }
+
+            return created;
+        }
+
+        private static void FindStairGroundBoxes(Node node, List<CsgBox3D> dest)
+        {
+            if (node is CsgBox3D csg)
+            {
+                string lower = csg.Name.ToString().ToLowerInvariant();
+                if (lower.Contains("stair ground"))
+                {
+                    dest.Add(csg);
+                }
+            }
+
+            foreach (Node child in node.GetChildren())
+            {
+                FindStairGroundBoxes(child, dest);
+            }
         }
 
         private static int ProcessContainer(Node container)

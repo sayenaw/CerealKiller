@@ -111,5 +111,15 @@ All gameplay SFX are **free CC0 / CC-BY** assets (no copyrighted Valve/Deadlock 
 | `Assets/Audio/SFX/combat_heavy_windup.ogg` | Heavy attack wind-up charge | [OpenGameArt: 50 CC0 Sci-Fi SFX](https://opengameart.org/content/50-cc0-sci-fi-sfx) (`misc_05`) | **CC0 1.0** |
 | `Assets/Audio/SFX/combat_heavy_swing.wav` | Heavy attack whoosh | [OpenGameArt: Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) (`swish-9`) | **CC0 1.0** |
 | `Assets/Audio/SFX/combat_heavy_hit.ogg` | Heavy melee hit | [OpenGameArt: 100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) (`slam_01`) | **CC0 1.0** |
-| `Assets/Audio/SFX/combat_parry_use.wav` | Parry stance activation `[F]` | [OpenGameArt: RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) (`sword-unsheathe`) | **CC0 1.0** |
-| `Assets/Audio/SFX/combat_parry_success.wav` | Successful parry metallic clang | [OpenGameArt: RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) (`metal-ringing`) | **CC0 1.0** |
+| `Assets/Audio/SFX/combat_parry_use.ogg` | Parry stance activation `[F]` (non-sword shield thump) | [OpenGameArt: 10 Impact/Shield Blocks](https://opengameart.org/content/10-impactshield-blocks) (`impact.2`) | **CC0 1.0** |
+| `Assets/Audio/SFX/combat_parry_success.wav` | Successful parry bell chime (non-sword) | [OpenGameArt: Bell Dings/Chimes](https://opengameart.org/content/bell-dingschimes) (`bell_ding1`) | **CC0 1.0** |
+
+---
+
+## 7. Team Character Models (Added 2026-12-30)
+
+Provided directly by the team artist in `res://Assets/Models/Characters/`:
+- `Girl.glb` (updated from `Girl (2).glb`) — 12 clips: `Idle`, `Jog`, `Sprint`, `Jump`, `Sneak`, `Sneak2`, `SneakIdle`, `Punch`, `Kick`, `Parry`, `Cereal grab`, `T`
+- `Boy.glb` — 12 clips: `Idle`, `Jog`, `Sprint`, `Jump`, `Sneak`, `Sneak2`, `SneakIdle`, `Punch`, `Kick`, `Parry`, `Cereal grab`, `T`
+- `Sibil.glb` — 7 clips: `Damaged`, `Jog`, `Jump`, `Parry`, `Punch`, `Sprint`, `T` (+ procedural relaxed Guard `Idle`)
+- `Abroo.glb` — 7 clips: `Damaged`, `Jog`, `Jump`, `Parry`, `Punch`, `Sprint`, `T` (+ procedural relaxed Guard `Idle`)

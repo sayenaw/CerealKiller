@@ -13,6 +13,7 @@ namespace Gameplay.Characters
     public partial class PlayerCharacter : CharacterBody3D, ITeamMember
     {
         [Export] public TeamRole Team { get; private set; } = TeamRole.Kid;
+        [Export] public int CharacterVariant { get; set; } = 0;
         [Export] public bool IsLocked = false;
         [Export] public bool IsCrouchPressed = false;
         [Export] public bool IsSprintPressed = false;
@@ -97,6 +98,13 @@ namespace Gameplay.Characters
         public override void _Ready()
         {
             AddToGroup("Players");
+
+            // Allow smooth walking up steep invisible Stair ground ramps (~51°) without sliding back down
+            FloorMaxAngle = Mathf.DegToRad(62f);
+            FloorStopOnSlope = true;
+            FloorConstantSpeed = true;
+            FloorBlockOnWall = true;
+            FloorSnapLength = 0.45f;
 
             _cameraPivot = GetNode<Node3D>("CameraPivot");
             _camera = GetNode<Camera3D>("CameraPivot/Camera3D");
@@ -399,12 +407,16 @@ namespace Gameplay.Characters
             if (newTeam != TeamRole.Kid)
             {
                 IsHidden = false;
+                IsCrouchPressed = false;
             }
 
             Team = newTeam;
             if (IsMultiplayerAuthority())
             {
                 GameSessionConfig.StartingTeam = newTeam;
+                CharacterVariant = newTeam == TeamRole.Kid
+                    ? GameSessionConfig.PreferredKidVariant
+                    : GameSessionConfig.PreferredGuardVariant;
             }
 
             TeamPreset cfg = TeamConfig.Get(newTeam);
@@ -441,17 +453,16 @@ namespace Gameplay.Characters
                 _mesh.Position = meshPos;
             }
 
-            _humanoidVisual?.ApplyTeamVisual(newTeam, _standHeight);
+            _humanoidVisual?.ApplyTeamVisual(newTeam, _standHeight, CharacterVariant);
             if (IsMultiplayerAuthority())
             {
-                bool kidFp = newTeam == TeamRole.Kid;
-                _humanoidVisual?.ConfigureKidFirstPersonBody(kidFp);
+                _humanoidVisual?.ConfigureLocalFirstPersonBody(true);
                 if (_fpAnimator != null)
                 {
                     _fpAnimator.Visible = _hudVisible && !IsDead;
                 }
             }
-            _fpAnimator?.ApplyTeamStyle(newTeam, cfg.BaseColor);
+            _fpAnimator?.ApplyCharacterModel(newTeam, CharacterVariant, _standHeight, cfg.BaseColor);
             _airSpeedCap = _walkSpeed;
 
             if (_cameraPivot != null)
@@ -764,8 +775,9 @@ namespace Gameplay.Characters
         {
             float dt = (float)delta;
 
-            // Crouch visuals for everyone
-            float targetHeight = IsCrouchPressed ? _crouchHeight : _standHeight;
+            // Crouch visuals for everyone (Kids ONLY — Guards cannot crouch)
+            if (Team != TeamRole.Kid) IsCrouchPressed = false;
+            float targetHeight = (Team == TeamRole.Kid && IsCrouchPressed) ? _crouchHeight : _standHeight;
             if (_capsuleShape != null)
             {
                 _capsuleShape.Height = Mathf.MoveToward(_capsuleShape.Height, targetHeight, 8f * dt);
@@ -867,7 +879,7 @@ namespace Gameplay.Characters
 
             MoveInput = Input.GetVector("move_left", "move_right", "move_forward", "move_backward");
             IsSprintPressed = Input.IsActionPressed("sprint");
-            IsCrouchPressed = Input.IsActionPressed("crouch");
+            IsCrouchPressed = Team == TeamRole.Kid && Input.IsActionPressed("crouch");
 
             Vector3 direction = (Transform.Basis * new Vector3(MoveInput.X, 0, MoveInput.Y)).Normalized();
 
@@ -895,6 +907,7 @@ namespace Gameplay.Characters
                 {
                     newVelocity.X = Mathf.MoveToward(Velocity.X, 0f, speed);
                     newVelocity.Z = Mathf.MoveToward(Velocity.Z, 0f, speed);
+                    if (!jumpedThisFrame) newVelocity.Y = 0f;
                 }
 
                 _airSpeedCap = Mathf.Max(_walkSpeed, new Vector2(newVelocity.X, newVelocity.Z).Length());

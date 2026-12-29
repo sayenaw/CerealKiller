@@ -25,6 +25,7 @@ namespace Gameplay.Testing
         }
 
         [Export] public TeamRole Team { get; set; } = TeamRole.Guard;
+        [Export] public int CharacterVariant { get; set; } = 0;
         [Export] public DummyMode Mode = DummyMode.Passive;
 
         [Export] public Vector3 PatrolPointA = new Vector3(-9.0f, 0.5f, 3.0f);
@@ -167,7 +168,7 @@ namespace Gameplay.Testing
             if (_humanoidVisual != null)
             {
                 _humanoidVisual.ShowcaseIdleFullSpeed = ShowcaseAnimatorClips;
-                _humanoidVisual.ApplyTeamVisual(Team, cfg.StandHeight);
+                _humanoidVisual.ApplyTeamVisual(Team, cfg.StandHeight, CharacterVariant);
             }
 
             if (_healthLabel != null)
