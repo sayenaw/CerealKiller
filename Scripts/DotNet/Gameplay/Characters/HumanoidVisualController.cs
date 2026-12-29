@@ -13,6 +13,9 @@ namespace Gameplay.Characters
         public const string GuardModelPath = "res://Assets/Models/Characters/Humanoid/AnimationLibrary_Godot_Standard.gltf";
         public const float GuardRawHeight = 1.83f;
 
+        private const float MaxTorsoTwistRad = 0.96f; // ~55 degrees before lower body follows
+        private const float CatchupStopRad = 0.105f;  // ~6 degrees stop threshold
+
         [Export] public float RawModelHeight = 1.83f;
         public bool ShowcaseIdleFullSpeed = false;
 
@@ -26,6 +29,11 @@ namespace Gameplay.Characters
         private MeshInstance3D _parryShieldArc;
         private StandardMaterial3D _parryShieldMat;
 
+        private int _boneSpine01 = -1;
+        private int _boneSpine02 = -1;
+        private int _boneSpine03 = -1;
+        private int _boneShoulderL = -1;
+        private int _boneShoulderR = -1;
         private int _boneUpperArmL = -1;
         private int _boneForearmL = -1;
         private int _boneUpperArmR = -1;
@@ -42,9 +50,18 @@ namespace Gameplay.Characters
         private int _bonePinky2R = -1;
         private int _boneThumb1R = -1;
 
+        private Vector3 _spine01LocalUp = Vector3.Up;
+        private Vector3 _spine02LocalUp = Vector3.Up;
+        private Vector3 _spine03LocalUp = Vector3.Up;
+        private Vector3 _neckLocalUp = Vector3.Up;
+        private Vector3 _headLocalUp = Vector3.Up;
+        private Vector3 _spine03LocalRight = Vector3.Right;
+        private Vector3 _headLocalRight = Vector3.Right;
+
         private TeamRole? _activeTeamModel = null;
         private bool _isLocalFirstPerson = false;
         private bool _isKidFirstPersonBody = false;
+        private bool _isCrouching = false;
         private bool _isPointing = false;
         private bool _hasArtifact = false;
         private float _cameraPitchRad = 0f;
@@ -53,6 +70,11 @@ namespace Gameplay.Characters
         private Color _lastColor = new(0.96f, 0.50f, 0.14f);
         private float _lastAlpha = 1f;
         private bool _lastVisible = true;
+
+        private float _lowerBodyYawRad = 0f;
+        private bool _lowerBodyInit = false;
+        private bool _turningLowerBody = false;
+        private float _torsoYawRad = 0f;
 
         private string _currentAnim = "";
         private bool _wasDead = false;
@@ -63,6 +85,8 @@ namespace Gameplay.Characters
 
         public string CurrentAnimation => _currentAnim;
         public bool HasAnimation(string name) => _animPlayer != null && _animPlayer.HasAnimation(name);
+        public float TorsoYawRad => _torsoYawRad;
+        public float LowerBodyYawRad => _lowerBodyYawRad;
 
         public override void _Ready()
         {
@@ -110,6 +134,11 @@ namespace Gameplay.Characters
 
             if (_skeleton != null)
             {
+                _boneSpine01 = FindFirstBone(_skeleton, "DEF-spine.001", "spine_01.x");
+                _boneSpine02 = FindFirstBone(_skeleton, "DEF-spine.002", "spine_02.x");
+                _boneSpine03 = FindFirstBone(_skeleton, "DEF-spine.003", "spine_03.x");
+                _boneShoulderL = FindFirstBone(_skeleton, "DEF-shoulder.L", "shoulder.l");
+                _boneShoulderR = FindFirstBone(_skeleton, "DEF-shoulder.R", "shoulder.r");
                 _boneUpperArmL = FindFirstBone(_skeleton, "DEF-upper_arm.L", "arm_stretch.l");
                 _boneForearmL = FindFirstBone(_skeleton, "DEF-forearm.L", "forearm_stretch.l");
                 _boneUpperArmR = FindFirstBone(_skeleton, "DEF-upper_arm.R", "arm_stretch.r");
@@ -125,9 +154,19 @@ namespace Gameplay.Characters
                 _bonePinky1R = FindFirstBone(_skeleton, "pinky1.r");
                 _bonePinky2R = FindFirstBone(_skeleton, "pinky2.r");
                 _boneThumb1R = FindFirstBone(_skeleton, "thumb1.r");
+
+                _spine01LocalUp = ComputeLocalAxis(_boneSpine01, Vector3.Up);
+                _spine02LocalUp = ComputeLocalAxis(_boneSpine02, Vector3.Up);
+                _spine03LocalUp = ComputeLocalAxis(_boneSpine03, Vector3.Up);
+                _neckLocalUp = ComputeLocalAxis(_boneNeck, Vector3.Up);
+                _headLocalUp = ComputeLocalAxis(_boneHead, Vector3.Up);
+                _spine03LocalRight = ComputeLocalAxis(_boneSpine03, Vector3.Right);
+                _headLocalRight = ComputeLocalAxis(_boneHead, Vector3.Right);
             }
             else
             {
+                _boneSpine01 = _boneSpine02 = _boneSpine03 = -1;
+                _boneShoulderL = _boneShoulderR = -1;
                 _boneUpperArmL = _boneForearmL = _boneUpperArmR = _boneForearmR = -1;
                 _boneHandR = _boneHead = _boneNeck = -1;
                 _boneMid1R = _boneMid2R = _boneMid3R = -1;
@@ -166,6 +205,14 @@ namespace Gameplay.Characters
             {
                 GD.PushWarning($"[HumanoidVisualController] No AnimationPlayer found under '{Name}'.");
             }
+        }
+
+        private Vector3 ComputeLocalAxis(int boneIdx, Vector3 skelAxis)
+        {
+            if (_skeleton == null || boneIdx < 0) return skelAxis;
+            Basis b = _skeleton.GetBoneGlobalRest(boneIdx).Basis.Orthonormalized();
+            Vector3 local = b.Inverse() * skelAxis;
+            return local.LengthSquared() > 0.0001f ? local.Normalized() : skelAxis;
         }
 
         public void ApplyTeamVisual(TeamRole team, float targetStandHeight)
@@ -283,25 +330,45 @@ namespace Gameplay.Characters
             for (int i = 0; i < _meshes.Count; i++)
             {
                 _meshes[i].Layers = layer;
+                if (_isKidFirstPersonBody)
+                {
+                    _meshes[i].CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                }
             }
             if (_parryShieldArc != null)
             {
-                _parryShieldArc.Layers = layer;
+                _parryShieldArc.Layers = _isKidFirstPersonBody ? 2u : layer;
             }
         }
 
         public void ConfigureKidFirstPersonBody(bool enabled)
         {
             _isKidFirstPersonBody = enabled;
-            Position = enabled ? new Vector3(0f, 0f, 0.14f) : Vector3.Zero;
-
-            if (!enabled && _skeleton != null)
+            if (enabled)
             {
-                if (_boneHead >= 0) _skeleton.SetBonePoseScale(_boneHead, Vector3.One);
-                if (_boneNeck >= 0) _skeleton.SetBonePoseScale(_boneNeck, Vector3.One);
+                Position = new Vector3(0f, _isCrouching ? -0.06f : 0f, _isCrouching ? 0.46f : 0.26f);
+                Rotation = Vector3.Zero;
+                _torsoYawRad = 0f;
+            }
+            else
+            {
+                Position = Vector3.Zero;
+                SetUpperBodyBoneScale(Vector3.One);
             }
 
             ConfigureLocalFirstPerson(_isLocalFirstPerson);
+            SetAppearance(_lastColor, _lastAlpha, _lastVisible);
+        }
+
+        private void SetUpperBodyBoneScale(Vector3 scale)
+        {
+            if (_skeleton == null) return;
+            if (_boneHead >= 0) _skeleton.SetBonePoseScale(_boneHead, scale);
+            if (_boneNeck >= 0) _skeleton.SetBonePoseScale(_boneNeck, scale);
+            if (_boneShoulderL >= 0) _skeleton.SetBonePoseScale(_boneShoulderL, scale);
+            if (_boneShoulderR >= 0) _skeleton.SetBonePoseScale(_boneShoulderR, scale);
+            if (_boneUpperArmL >= 0) _skeleton.SetBonePoseScale(_boneUpperArmL, scale);
+            if (_boneUpperArmR >= 0) _skeleton.SetBonePoseScale(_boneUpperArmR, scale);
         }
 
         public void SetActionState(bool isPointing, bool hasArtifact, float cameraPitchRad, MeleeCombat melee)
@@ -310,6 +377,52 @@ namespace Gameplay.Characters
             _hasArtifact = hasArtifact;
             _cameraPitchRad = cameraPitchRad;
             _lastMelee = melee;
+        }
+
+        public void UpdateTorsoTurnInPlace(float worldYawRad, float horizontalSpeed, float dt)
+        {
+            if (_isKidFirstPersonBody || _wasDead)
+            {
+                _lowerBodyYawRad = worldYawRad;
+                _lowerBodyInit = true;
+                _turningLowerBody = false;
+                _torsoYawRad = 0f;
+                Rotation = Vector3.Zero;
+                return;
+            }
+
+            if (!_lowerBodyInit)
+            {
+                _lowerBodyYawRad = worldYawRad;
+                _lowerBodyInit = true;
+                _turningLowerBody = false;
+            }
+            else if (horizontalSpeed > 0.25f)
+            {
+                _lowerBodyYawRad = Mathf.LerpAngle(_lowerBodyYawRad, worldYawRad, Mathf.Clamp(dt * 10f, 0f, 1f));
+                _turningLowerBody = false;
+            }
+            else
+            {
+                float diff = Mathf.Wrap(worldYawRad - _lowerBodyYawRad, -Mathf.Pi, Mathf.Pi);
+                if (Mathf.Abs(diff) > MaxTorsoTwistRad)
+                {
+                    _turningLowerBody = true;
+                }
+
+                if (_turningLowerBody)
+                {
+                    _lowerBodyYawRad = Mathf.LerpAngle(_lowerBodyYawRad, worldYawRad, Mathf.Clamp(dt * 7.5f, 0f, 1f));
+                    float rem = Mathf.Abs(Mathf.Wrap(worldYawRad - _lowerBodyYawRad, -Mathf.Pi, Mathf.Pi));
+                    if (rem < CatchupStopRad)
+                    {
+                        _turningLowerBody = false;
+                    }
+                }
+            }
+
+            _torsoYawRad = Mathf.Clamp(Mathf.Wrap(worldYawRad - _lowerBodyYawRad, -Mathf.Pi, Mathf.Pi), -1.15f, 1.15f);
+            Rotation = new Vector3(0f, -_torsoYawRad, 0f);
         }
 
         public void ApplyTeamScale(float targetStandHeight)
@@ -335,7 +448,7 @@ namespace Gameplay.Characters
             }
 
             bool show = visible && alpha > 0.01f;
-            var shadow = (show && alpha > 0.35f)
+            var shadow = (!_isKidFirstPersonBody && show && alpha > 0.35f)
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off;
 
@@ -353,7 +466,11 @@ namespace Gameplay.Characters
             _isParryingPose = false;
             _parryBlend = 0f;
             _heavyFollowThroughTimer = 0f;
+            _lowerBodyInit = false;
+            _turningLowerBody = false;
+            _torsoYawRad = 0f;
             _currentAnim = "";
+            if (!_isKidFirstPersonBody) Rotation = Vector3.Zero;
             if (_parryShieldArc != null) _parryShieldArc.Visible = false;
             PlayAnim(PickAnim("Idle_Loop", "Idle", "Sneak2", "Sneak"), blend: 0.0, forceRestart: true);
         }
@@ -361,6 +478,13 @@ namespace Gameplay.Characters
         public override void _Process(double delta)
         {
             float dt = (float)delta;
+
+            if (_isKidFirstPersonBody)
+            {
+                Vector3 targetPos = new(0f, _isCrouching ? -0.06f : 0f, _isCrouching ? 0.46f : 0.26f);
+                Position = Position.Lerp(targetPos, Mathf.Clamp(dt * 14f, 0f, 1f));
+            }
+
             _parryBlend = Mathf.MoveToward(_parryBlend, _isParryingPose && !_wasDead ? 1f : 0f, dt * 10f);
             bool wantPoint = _isPointing && !_hasArtifact && !_wasDead && !_isParryingPose
                 && (_lastMelee == null || (!_lastMelee.IsWindingUp && !_lastMelee.IsStunned));
@@ -368,7 +492,7 @@ namespace Gameplay.Characters
 
             if (_parryShieldArc != null)
             {
-                bool show = _parryBlend > 0.1f && !_wasDead;
+                bool show = _parryBlend > 0.1f && !_wasDead && !_isKidFirstPersonBody;
                 _parryShieldArc.Visible = show;
                 if (show)
                 {
@@ -383,16 +507,30 @@ namespace Gameplay.Characters
 
             if (_skeleton == null) return;
 
-            // True first-person Kid body: shrink head/neck so camera never clips inside pigtails/face
             if (_isKidFirstPersonBody)
             {
-                if (_boneHead >= 0) _skeleton.SetBonePoseScale(_boneHead, Vector3.One * 0.001f);
-                if (_boneNeck >= 0) _skeleton.SetBonePoseScale(_boneNeck, Vector3.One * 0.001f);
+                // Shrink upper body so camera-locked FirstPersonHands render cleanly with zero clipping
+                SetUpperBodyBoneScale(Vector3.One * 0.001f);
+                return;
             }
-            else
+
+            SetUpperBodyBoneScale(Vector3.One);
+
+            // Third-person torso-only look-around twist (legs stay planted until >55°)
+            if (!_wasDead && Mathf.Abs(_torsoYawRad) > 0.002f)
             {
-                if (_boneHead >= 0) _skeleton.SetBonePoseScale(_boneHead, Vector3.One);
-                if (_boneNeck >= 0) _skeleton.SetBonePoseScale(_boneNeck, Vector3.One);
+                ApplyAxisTwist(_boneSpine01, _spine01LocalUp, _torsoYawRad * 0.20f);
+                ApplyAxisTwist(_boneSpine02, _spine02LocalUp, _torsoYawRad * 0.25f);
+                ApplyAxisTwist(_boneSpine03, _spine03LocalUp, _torsoYawRad * 0.25f);
+                ApplyAxisTwist(_boneNeck, _neckLocalUp, _torsoYawRad * 0.15f);
+                ApplyAxisTwist(_boneHead, _headLocalUp, _torsoYawRad * 0.15f);
+            }
+
+            if (!_wasDead && Mathf.Abs(_cameraPitchRad) > 0.02f)
+            {
+                float p = Mathf.Clamp(_cameraPitchRad, -0.8f, 0.8f);
+                ApplyAxisTwist(_boneSpine03, _spine03LocalRight, p * 0.20f);
+                ApplyAxisTwist(_boneHead, _headLocalRight, p * 0.35f);
             }
 
             // Smoothly overlay raised crossed-forearms X-block parry pose onto the humanoid skeleton
@@ -404,50 +542,47 @@ namespace Gameplay.Characters
                 ApplyBlendedBoneRot(_boneForearmR, Quaternion.FromEuler(new Vector3(0.45f, -0.15f, 1.25f)), _parryBlend);
             }
 
-            // Right-click pointing gesture (works in BOTH 1st-person Kid and 3rd-person for everyone)
+            // Third-person Right-Click pointing gesture + rest-pose finger curl fix on Girl.glb
             if (_pointBlend > 0.001f)
             {
                 float pitchAdj = Mathf.Clamp(_cameraPitchRad, -0.9f, 0.9f);
                 ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(1.38f - pitchAdj * 0.65f, 0.12f, 0.10f)), _pointBlend);
                 ApplyBlendedBoneRot(_boneForearmR, Quaternion.FromEuler(new Vector3(0.18f, 0.0f, 0.05f)), _pointBlend);
                 ApplyBlendedBoneRot(_boneHandR, Quaternion.FromEuler(new Vector3(-0.08f, 0.0f, 0.0f)), _pointBlend);
-                // Curl other fingers while leaving pointer straight
                 ApplyBlendedBoneRot(_boneRing1R, Quaternion.FromEuler(new Vector3(1.25f, 0f, 0f)), _pointBlend);
                 ApplyBlendedBoneRot(_boneRing2R, Quaternion.FromEuler(new Vector3(1.1f, 0f, 0f)), _pointBlend);
                 ApplyBlendedBoneRot(_bonePinky1R, Quaternion.FromEuler(new Vector3(1.25f, 0f, 0f)), _pointBlend);
                 ApplyBlendedBoneRot(_bonePinky2R, Quaternion.FromEuler(new Vector3(1.1f, 0f, 0f)), _pointBlend);
                 ApplyBlendedBoneRot(_boneThumb1R, Quaternion.FromEuler(new Vector3(0.65f, 0f, -0.45f)), _pointBlend);
-                ApplyBlendedBoneRot(_boneMid1R, Quaternion.Identity, _pointBlend);
-                ApplyBlendedBoneRot(_boneMid2R, Quaternion.Identity, _pointBlend);
-                ApplyBlendedBoneRot(_boneMid3R, Quaternion.Identity, _pointBlend);
             }
-            else if (_isKidFirstPersonBody && !_wasDead && _parryBlend < 0.05f)
+            else if (!_wasDead && _boneMid1R >= 0)
             {
-                // Lower Kid arms gently while empty-handed idle, raise slightly during attacks/carry
-                bool combatActive = _lastMelee != null && (_lastMelee.IsWindingUp || _lastMelee.IsLightAttacking || _heavyFollowThroughTimer > 0f);
-                if (combatActive)
-                {
-                    ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(0.95f - _cameraPitchRad * 0.4f, 0.15f, -0.10f)), 0.72f);
-                    ApplyBlendedBoneRot(_boneForearmR, Quaternion.FromEuler(new Vector3(0.45f, 0f, 0.15f)), 0.65f);
-                }
-                else if (_hasArtifact)
-                {
-                    ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(0.85f, -0.15f, 0.18f)), 0.65f);
-                    ApplyBlendedBoneRot(_boneForearmR, Quaternion.FromEuler(new Vector3(0.55f, 0f, -0.25f)), 0.65f);
-                }
-                else
-                {
-                    ApplyBlendedBoneRot(_boneUpperArmL, Quaternion.FromEuler(new Vector3(-0.22f, 0f, -0.06f)), 0.45f);
-                    ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(-0.22f, 0f, 0.06f)), 0.45f);
-                }
+                // Relax/curl Girl.glb pointer finger at rest so it is NOT permanently extended
+                float restCurl = 1f - _pointBlend;
+                ApplyBlendedBoneRot(_boneMid1R, Quaternion.FromEuler(new Vector3(0.55f, 0f, 0f)), restCurl);
+                ApplyBlendedBoneRot(_boneMid2R, Quaternion.FromEuler(new Vector3(0.65f, 0f, 0f)), restCurl);
+                ApplyBlendedBoneRot(_boneMid3R, Quaternion.FromEuler(new Vector3(0.45f, 0f, 0f)), restCurl);
             }
+        }
+
+        private void ApplyAxisTwist(int boneIdx, Vector3 localAxis, float angleRad)
+        {
+            if (boneIdx < 0 || _skeleton == null || Mathf.Abs(angleRad) < 0.0005f) return;
+            Quaternion axisRot = new Quaternion(localAxis.Normalized(), angleRad).Normalized();
+            ApplyBlendedBoneRot(boneIdx, axisRot, 1f);
         }
 
         private void ApplyBlendedBoneRot(int boneIdx, Quaternion targetOffset, float weight)
         {
             if (boneIdx < 0 || _skeleton == null) return;
+            float w = Mathf.Clamp(weight, 0f, 1f);
+            if (w <= 0.0001f) return;
+
             Quaternion current = _skeleton.GetBonePoseRotation(boneIdx);
-            _skeleton.SetBonePoseRotation(boneIdx, current.Slerp(current * targetOffset, weight));
+            current = current.LengthSquared() < 0.00001f ? Quaternion.Identity : current.Normalized();
+            Quaternion offset = targetOffset.LengthSquared() < 0.00001f ? Quaternion.Identity : targetOffset.Normalized();
+            Quaternion target = (current * offset).Normalized();
+            _skeleton.SetBonePoseRotation(boneIdx, current.Slerp(target, w).Normalized());
         }
 
         public void UpdateAnimation(
@@ -458,6 +593,7 @@ namespace Gameplay.Characters
             MeleeCombat melee,
             bool isDead)
         {
+            _isCrouching = isCrouching;
             if (_animPlayer == null) return;
 
             float dt = (float)GetProcessDeltaTime();

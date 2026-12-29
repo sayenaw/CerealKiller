@@ -86,6 +86,7 @@
 [ext_resource type="PackedScene" uid="uid://unmyhux7pqjm" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Wall_Window_Wide.glb" id="84_pp_win"]
 [ext_resource type="PackedScene" uid="uid://cumq1qxswxj1d" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Column_Wide.glb" id="85_pp_col"]
 [ext_resource type="PackedScene" uid="uid://dtprcv03h0ypk" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Red_Door.glb" id="86_pp_rdoor"]
+[ext_resource type="PackedScene" uid="uid://blbj0g4jio8fb" path="res://Assets/Models/Stylized/Conveyor/KN_00_00_schody.glb" id="87_stairs"]
 
 [sub_resource type="Environment" id="Environment_dusk"]
 background_mode = 1
@@ -102,28 +103,28 @@ adjustment_saturation = 1.24
 material = ExtResource("24_p_berry")
 top_radius = 0.34
 bottom_radius = 0.34
-height = 38.0
+height = 58.0
 radial_segments = 16
 
 [sub_resource type="CylinderMesh" id="PipeMesh_Yellow"]
 material = ExtResource("23_p_yellow")
 top_radius = 0.3
 bottom_radius = 0.3
-height = 38.0
+height = 58.0
 radial_segments = 16
 
 [sub_resource type="CylinderMesh" id="PipeMesh_Mint"]
 material = ExtResource("22_p_mint")
 top_radius = 0.36
 bottom_radius = 0.36
-height = 38.0
+height = 58.0
 radial_segments = 16
 
 [sub_resource type="CylinderMesh" id="PipeMesh_Blue"]
 material = ExtResource("21_p_blue")
 top_radius = 0.32
 bottom_radius = 0.32
-height = 38.0
+height = 58.0
 radial_segments = 16
 
 [sub_resource type="BoxMesh" id="BannerBoard_North"]
@@ -154,6 +155,9 @@ size = Vector3(1.9, 2.4, 2.1)
 [sub_resource type="BoxShape3D" id="BoxShape3D_Couch"]
 size = Vector3(2.8, 1.1, 1.5)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_StairRamp"]
+size = Vector3(2.6, 0.25, 6.2)
+
 [node name="TestArena" type="Node3D" unique_id=257787438]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1819202122]
@@ -162,80 +166,85 @@ environment = SubResource("Environment_dusk")
 [node name="Environment" type="Node3D" parent="." unique_id=1512263351]
 
 [node name="Floor" type="CSGBox3D" parent="Environment" unique_id=1811033885]
+cast_shadow = 2
 use_collision = true
-size = Vector3(40, 1, 40)
+size = Vector3(60, 1, 60)
 material = ExtResource("13_floor_terrazzo")
 
 [node name="Wall1" type="CSGBox3D" parent="Environment" unique_id=1291767027]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, -20)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, -30)
+cast_shadow = 2
 use_collision = true
-size = Vector3(40, 8, 1)
+size = Vector3(60, 8, 1)
 material = ExtResource("15_wall_cream")
 
 [node name="Wall2" type="CSGBox3D" parent="Environment" unique_id=383526181]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, 20)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, 30)
+cast_shadow = 2
 use_collision = true
-size = Vector3(40, 8, 1)
+size = Vector3(60, 8, 1)
 material = ExtResource("15_wall_cream")
 
 [node name="Wall3" type="CSGBox3D" parent="Environment" unique_id=404121419]
-transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -20, 4.5, 0)
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -30, 4.5, 0)
+cast_shadow = 2
 use_collision = true
-size = Vector3(40, 8, 1)
+size = Vector3(60, 8, 1)
 material = ExtResource("15_wall_cream")
 
 [node name="Wall4" type="CSGBox3D" parent="Environment" unique_id=73976181]
-transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 20, 4.5, 0)
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 30, 4.5, 0)
+cast_shadow = 2
 use_collision = true
-size = Vector3(40, 8, 1)
+size = Vector3(60, 8, 1)
 material = ExtResource("15_wall_cream")
 
 [node name="WallTrimBands" type="Node3D" parent="Environment" unique_id=292054337]
 
 [node name="NorthSkyBand" type="CSGBox3D" parent="Environment/WallTrimBands" unique_id=315154669]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, -19.44)
-size = Vector3(39, 2.1, 0.14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, -29.44)
+size = Vector3(59, 2.1, 0.14)
 material = ExtResource("16_wall_skytile")
 
 [node name="NorthCoralStripe" type="CSGBox3D" parent="Environment/WallTrimBands" unique_id=734347846]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, -19.42)
-size = Vector3(39, 0.42, 0.18)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, -29.42)
+size = Vector3(59, 0.42, 0.18)
 material = ExtResource("18_wall_coral")
 
 [node name="SouthSkyBand" type="CSGBox3D" parent="Environment/WallTrimBands" unique_id=1708631736]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 19.44)
-size = Vector3(39, 2.1, 0.14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 29.44)
+size = Vector3(59, 2.1, 0.14)
 material = ExtResource("16_wall_skytile")
 
 [node name="SouthCoralStripe" type="CSGBox3D" parent="Environment/WallTrimBands" unique_id=2139176859]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 19.42)
-size = Vector3(39, 0.42, 0.18)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 29.42)
+size = Vector3(59, 0.42, 0.18)
 material = ExtResource("18_wall_coral")
 
 [node name="WestSkyBand" type="CSGBox3D" parent="Environment/WallTrimBands" unique_id=1971039501]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.44, 1.55, 0)
-size = Vector3(0.14, 2.1, 39)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.44, 1.55, 0)
+size = Vector3(0.14, 2.1, 59)
 material = ExtResource("16_wall_skytile")
 
 [node name="WestCoralStripe" type="CSGBox3D" parent="Environment/WallTrimBands" unique_id=464591669]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.42, 2.8, 0)
-size = Vector3(0.18, 0.42, 39)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.42, 2.8, 0)
+size = Vector3(0.18, 0.42, 59)
 material = ExtResource("18_wall_coral")
 
 [node name="EastSkyBand" type="CSGBox3D" parent="Environment/WallTrimBands" unique_id=776192211]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.44, 1.55, 0)
-size = Vector3(0.14, 2.1, 39)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.44, 1.55, 0)
+size = Vector3(0.14, 2.1, 59)
 material = ExtResource("16_wall_skytile")
 
 [node name="EastCoralStripe" type="CSGBox3D" parent="Environment/WallTrimBands" unique_id=1633623464]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.42, 2.8, 0)
-size = Vector3(0.18, 0.42, 39)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.42, 2.8, 0)
+size = Vector3(0.18, 0.42, 59)
 material = ExtResource("18_wall_coral")
 
 [node name="Ceiling" type="CSGBox3D" parent="Environment" unique_id=400096]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.75, 0)
-cast_shadow = 0
-size = Vector3(40, 0.5, 40)
+cast_shadow = 2
+size = Vector3(60, 0.5, 60)
 material = ExtResource("19_ceil_sky")
 
 [node name="WonkaPipes" type="Node3D" parent="Environment" unique_id=2012351678]
@@ -262,6 +271,7 @@ mesh = SubResource("PipeMesh_Blue")
 
 [node name="DoorWallLeft" type="CSGBox3D" parent="Environment" unique_id=809219046]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 2.5, -8)
+cast_shadow = 2
 use_collision = true
 size = Vector3(4.4, 4, 0.6)
 material = ExtResource("17_wall_mint")
@@ -273,6 +283,7 @@ material = ExtResource("20_hazard")
 
 [node name="DoorWallRight" type="CSGBox3D" parent="Environment" unique_id=2020007751]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 2.5, -8)
+cast_shadow = 2
 use_collision = true
 size = Vector3(5.2, 4, 0.6)
 material = ExtResource("17_wall_mint")
@@ -290,7 +301,7 @@ material = ExtResource("14_floor_guard")
 [node name="WallBanners" type="Node3D" parent="Environment" unique_id=1126575072]
 
 [node name="NorthBanner" type="MeshInstance3D" parent="Environment/WallBanners" unique_id=508341893]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.8, -19.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.8, -29.35)
 cast_shadow = 0
 mesh = SubResource("BannerBoard_North")
 
@@ -305,7 +316,7 @@ font_size = 76
 outline_size = 14
 
 [node name="WestBanner" type="MeshInstance3D" parent="Environment/WallBanners" unique_id=2093856956]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -19.35, 5.8, 3.5)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -29.35, 5.8, 3.5)
 cast_shadow = 0
 mesh = SubResource("BannerBoard_West")
 
@@ -320,7 +331,7 @@ font = ExtResource("12_font")
 font_size = 64
 
 [node name="EastBanner" type="MeshInstance3D" parent="Environment/WallBanners" unique_id=330630090]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 19.35, 5.8, -13.5)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 29.35, 5.8, -13.5)
 cast_shadow = 0
 mesh = SubResource("BannerBoard_East")
 
@@ -335,7 +346,7 @@ font = ExtResource("12_font")
 font_size = 68
 
 [node name="SouthBanner" type="MeshInstance3D" parent="Environment/WallBanners" unique_id=11086213]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 5.8, 19.35)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 5.8, 29.35)
 cast_shadow = 0
 mesh = SubResource("BannerBoard_South")
 
@@ -355,26 +366,56 @@ outline_size = 14
 [node name="FillSW" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=148897785]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 6.2, 4)
 light_color = Color(1, 0.94, 0.82, 1)
-light_energy = 1.6
-omni_range = 18.0
+light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+omni_range = 24.0
 
 [node name="FillSE" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=333562082]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6.2, 4)
 light_color = Color(0.88, 0.96, 1, 1)
-light_energy = 1.6
-omni_range = 18.0
+light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+omni_range = 24.0
 
 [node name="FillNW" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=1164138600]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 6.2, -12)
 light_color = Color(0.92, 1, 0.92, 1)
-light_energy = 1.5
-omni_range = 18.0
+light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+omni_range = 24.0
 
 [node name="FillGuard" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=569075266]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 5.5, -14)
 light_color = Color(1, 0.9, 0.72, 1)
-light_energy = 1.7
-omni_range = 16.0
+light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+omni_range = 24.0
+
+[node name="FillSouthW" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=2099000101]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 6.2, 22)
+light_color = Color(1, 0.92, 0.78, 1)
+light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+omni_range = 24.0
+
+[node name="FillSouthE" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=2099000102]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 6.2, 22)
+light_color = Color(1, 0.92, 0.78, 1)
+light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+omni_range = 24.0
 
 [node name="TransporterA" parent="Environment" unique_id=159294621 node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("3_transporter")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.5, 10)
@@ -520,10 +561,10 @@ transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 11.4, 0.5, -18.4)
 transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 15, 2.75, -19.1)
 
 [node name="WallPicNorth" parent="Environment/FactoryDecor" unique_id=1472886053 instance=ExtResource("53_pic_a")]
-transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -8.5, 4.1, -19.25)
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -8.5, 4.1, -29.25)
 
 [node name="WallPicEast" parent="Environment/FactoryDecor" unique_id=914204256 instance=ExtResource("54_pic_b")]
-transform = Transform3D(0, 0, -1.4, 0, 1.4, 0, 1.4, 0, 0, 19.25, 4.1, -6.5)
+transform = Transform3D(0, 0, -1.4, 0, 1.4, 0, 1.4, 0, 0, 29.25, 4.1, -6.5)
 
 [node name="CargoStackA" parent="Environment/FactoryDecor" unique_id=1107678851 instance=ExtResource("64_cargo_a")]
 transform = Transform3D(1.4, 0, 0, 0, 1.4, 0, 0, 0, 1.4, 17.5, 0.5, -2)
@@ -553,7 +594,7 @@ transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, -16.4, 0.975, 15.2)
 transform = Transform3D(0, 0, -0.85, 0, 0.85, 0, 0.85, 0, 0, 15.8, 0.5, 9.5)
 
 [node name="WallTarget" parent="Environment/FactoryDecor" unique_id=440850134 instance=ExtResource("62_target_w")]
-transform = Transform3D(0, 0, -1.2, 0, 1.2, 0, 1.2, 0, 0, 19.2, 4.2, 9.5)
+transform = Transform3D(0, 0, -1.2, 0, 1.2, 0, 1.2, 0, 0, 29.2, 4.2, 9.5)
 
 [node name="SpaceLight1" parent="Environment/FactoryDecor" unique_id=1362868591 instance=ExtResource("68_sp_lights")]
 transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 13.5, 0.5, 12.5)
@@ -604,7 +645,7 @@ transform = Transform3D(1.35, 0, 0, 0, 1.35, 0, 0, 0, 1.35, 16.6, 0.5, -12.6)
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -14.2, 0.5, 11.4)
 
 [node name="CozySortingMachine" parent="Environment/FactoryDecor" unique_id=1104585851 instance=ExtResource("76_cf_sorter")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.4, 0.5, 16)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 0.5, 16)
 
 [node name="CozyMaterialSilo" parent="Environment/FactoryDecor" unique_id=2035963969 instance=ExtResource("77_cf_silo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.4, 0.5, -16.8)
@@ -625,10 +666,10 @@ transform = Transform3D(0, 0, 0.95, 0, 0.95, 0, -0.95, 0, 0, 7.8, 0.5, -16.8)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.2, 0.5, -5.8)
 
 [node name="IndustrialStorageBox" parent="Environment/FactoryDecor" unique_id=2124245754 instance=ExtResource("83_ci_sbox")]
-transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, -6.2, 0.5, 16.5)
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, -24.5, 0.5, 11.5)
 
 [node name="BuildingWindowAccent" parent="Environment/FactoryDecor" unique_id=755838630 instance=ExtResource("84_pp_win")]
-transform = Transform3D(0, 0, 1.25, 0, 1.25, 0, -1.25, 0, 0, -12.8, 1.1, -19.25)
+transform = Transform3D(0, 0, 1.25, 0, 1.25, 0, -1.25, 0, 0, -12.8, 1.1, -29.25)
 
 [node name="BuildingColumnLeft" parent="Environment/FactoryDecor" unique_id=1811726744 instance=ExtResource("85_pp_col")]
 transform = Transform3D(1.05, 0, 0, 0, 2, 0, 0, 0, 1.05, -6.6, 0.5, -8)
@@ -637,7 +678,7 @@ transform = Transform3D(1.05, 0, 0, 0, 2, 0, 0, 0, 1.05, -6.6, 0.5, -8)
 transform = Transform3D(1.05, 0, 0, 0, 2, 0, 0, 0, 1.05, 7.4, 0.5, -8)
 
 [node name="BuildingAccentDoor" parent="Environment/FactoryDecor" unique_id=2092937489 instance=ExtResource("86_pp_rdoor")]
-transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 19.22, 0.5, 12)
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 29.22, 0.5, 12)
 
 [node name="NewAssetsShowcase" type="Node3D" parent="Environment/FactoryDecor" unique_id=1797492529]
 
@@ -766,6 +807,8 @@ outline_size = 8
 transform = Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75, 0.433013, 0, 10, 0)
 light_energy = 0.48
 shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
 
 [node name="Spawns" type="Node3D" parent="." unique_id=1444555666]
 
@@ -804,6 +847,93 @@ Mode = 1
 [node name="DummyGuardDefensive" parent="." unique_id=385615660 instance=ExtResource("2_dummy")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.5, -3.5)
 Mode = 2
+
+[node name="TestStaircase" type="Node3D" parent="Environment" unique_id=2099000200 groups=["Stairs"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.5, 0.5, 6)
+
+[node name="StairsVisual" parent="Environment/TestStaircase" unique_id=2099000201 instance=ExtResource("87_stairs")]
+transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0, 0)
+
+[node name="StairsRampCollider" type="StaticBody3D" parent="Environment/TestStaircase" unique_id=2099000202 groups=["Stairs"]]
+transform = Transform3D(1, 0, 0, 0, 0.894427, -0.447214, 0, 0.447214, 0.894427, 0, 1.25, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Environment/TestStaircase/StairsRampCollider" unique_id=2099000203]
+shape = SubResource("BoxShape3D_StairRamp")
+
+[node name="StairLabel" type="Label3D" parent="Environment/TestStaircase" unique_id=2099000207]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7, -1)
+billboard = 1
+modulate = Color(0.65, 0.95, 1, 1)
+text = "STAIRCASE FOOTSTEP TEST
+(Walk up & down)"
+font = ExtResource("12_font")
+font_size = 40
+
+[node name="KidAnimationShowcase" type="Node3D" parent="." unique_id=2099000300]
+
+[node name="ShowcaseTitle" type="Label3D" parent="KidAnimationShowcase" unique_id=2099000301]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.85, 22)
+billboard = 1
+modulate = Color(1, 0.9, 0.3, 1)
+outline_modulate = Color(0.16, 0.1, 0.06, 1)
+text = "KID ANIMATION SHOWCASE (ALL 9 CLIPS)"
+font = ExtResource("12_font")
+font_size = 64
+outline_size = 12
+
+[node name="Showcase_Kid_LookAround" parent="KidAnimationShowcase" unique_id=2099000302 instance=ExtResource("2_dummygirl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0.5, 22)
+Team = 0
+IsShowcaseOnly = true
+ShowcaseMode = 1
+
+[node name="Showcase_Kid_Walk" parent="KidAnimationShowcase" unique_id=2099000303 instance=ExtResource("2_dummygirl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 0.5, 22)
+Team = 0
+IsShowcaseOnly = true
+ShowcaseMode = 2
+
+[node name="Showcase_Kid_Run" parent="KidAnimationShowcase" unique_id=2099000304 instance=ExtResource("2_dummygirl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.5, 22)
+Team = 0
+IsShowcaseOnly = true
+ShowcaseMode = 3
+
+[node name="Showcase_Kid_CrouchSneak" parent="KidAnimationShowcase" unique_id=2099000305 instance=ExtResource("2_dummygirl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.5, 22)
+Team = 0
+IsShowcaseOnly = true
+ShowcaseMode = 4
+
+[node name="Showcase_Kid_CrouchIdle" parent="KidAnimationShowcase" unique_id=2099000306 instance=ExtResource("2_dummygirl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 22)
+Team = 0
+IsShowcaseOnly = true
+ShowcaseMode = 5
+
+[node name="Showcase_Kid_Jump" parent="KidAnimationShowcase" unique_id=2099000307 instance=ExtResource("2_dummygirl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.5, 22)
+Team = 0
+IsShowcaseOnly = true
+ShowcaseMode = 6
+
+[node name="Showcase_Kid_Pointing" parent="KidAnimationShowcase" unique_id=2099000308 instance=ExtResource("2_dummygirl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.5, 22)
+Team = 0
+IsShowcaseOnly = true
+ShowcaseMode = 7
+
+[node name="Showcase_Kid_Throwing" parent="KidAnimationShowcase" unique_id=2099000309 instance=ExtResource("2_dummygirl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 0.5, 22)
+Team = 0
+IsShowcaseOnly = true
+ShowcaseMode = 8
+
+[node name="Showcase_Kid_CombatParry" parent="KidAnimationShowcase" unique_id=2099000310 instance=ExtResource("2_dummygirl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0.5, 22)
+Team = 0
+IsShowcaseOnly = true
+ShowcaseMode = 9
 
 [node name="MatchManager" type="Node" parent="." unique_id=1777888999 node_paths=PackedStringArray("ArenaEnvironment", "ArenaDirectionalLight", "KidSpawnPoint", "GuardSpawnPoint", "ArtifactSpawnPoint", "PlayersContainer")]
 script = ExtResource("11_match")

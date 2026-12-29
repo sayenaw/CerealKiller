@@ -1,5 +1,6 @@
 using Godot;
 using Gameplay.Combat;
+using Gameplay.Teams;
 
 namespace Gameplay.Characters
 {
@@ -186,7 +187,14 @@ namespace Gameplay.Characters
             return root;
         }
 
+        public bool IsIndexFingerVisible => _indexFinger != null && _indexFinger.Visible;
+
         public void ApplyTeamColor(Color teamColor)
+        {
+            ApplyTeamStyle(_owner != null ? _owner.Team : TeamRole.Guard, teamColor);
+        }
+
+        public void ApplyTeamStyle(TeamRole team, Color teamColor)
         {
             _baseColor = teamColor;
             if (_armMat != null)
@@ -194,6 +202,15 @@ namespace Gameplay.Characters
                 _armMat.AlbedoColor = teamColor;
                 _armMat.Emission = teamColor;
             }
+            if (_cuffMat != null)
+            {
+                _cuffMat.AlbedoColor = team == TeamRole.Kid
+                    ? new Color(1.0f, 0.94f, 0.84f)
+                    : new Color(0.96f, 0.97f, 0.99f);
+            }
+            Scale = team == TeamRole.Kid
+                ? new Vector3(0.84f, 0.84f, 0.90f)
+                : Vector3.One;
         }
 
         private void OnAttackExecuted(bool isHeavy)
@@ -224,7 +241,7 @@ namespace Gameplay.Characters
                 return;
             }
 
-            if (_owner.IsDead || _owner.Team == Gameplay.Teams.TeamRole.Kid)
+            if (_owner.IsDead)
             {
                 Visible = false;
                 return;
@@ -273,12 +290,13 @@ namespace Gameplay.Characters
 
             if (_pointBlend > 0.001f)
             {
-                targetRPos = targetRPos.Lerp(new Vector3(0.18f, -0.14f, -0.66f), _pointBlend);
-                targetRRot = targetRRot.Lerp(new Vector3(0.02f, 0.10f, 0.0f), _pointBlend);
+                targetRPos = targetRPos.Lerp(new Vector3(0.18f, -0.14f, -0.64f), _pointBlend);
+                targetRRot = targetRRot.Lerp(new Vector3(0.02f, 0.08f, 0.0f), _pointBlend);
             }
             if (_indexFinger != null)
             {
-                _indexFinger.Visible = _pointBlend > 0.15f;
+                _indexFinger.Visible = _pointBlend > 0.08f;
+                _indexFinger.Scale = new Vector3(1f, Mathf.Lerp(0.05f, 1f, _pointBlend), 1f);
             }
 
             Color armTint = _baseColor;

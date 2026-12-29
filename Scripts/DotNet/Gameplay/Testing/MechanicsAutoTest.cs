@@ -420,6 +420,79 @@ namespace Gameplay.Testing
             GameSettings.EnsureLoaded();
             GameSettings.Save();
             AssertTrue(GameSettings.Resolutions.Length >= 3, "GameSettings loaded & saved cleanly");
+
+            // 22. Dual-cone Guard flashlight, shadowed dim ExitZone/HideSpot/HackableDoor lights
+            player.ApplyTeam(TeamRole.Guard);
+            var innerFl = player.GetNodeOrNull<SpotLight3D>("CameraPivot/GuardFlashlight");
+            var outerFl = innerFl?.GetNodeOrNull<SpotLight3D>("GuardFlashlightOuter");
+            AssertTrue(innerFl != null && outerFl != null && innerFl.LightEnergy <= 2.0f && outerFl.SpotAngle > innerFl.SpotAngle && outerFl.LightEnergy < innerFl.LightEnergy,
+                $"Dual-cone Guard flashlight valid (inner {innerFl?.LightEnergy:F2}/{innerFl?.SpotAngle:F0}°, outer {outerFl?.LightEnergy:F2}/{outerFl?.SpotAngle:F0}°)");
+
+            var exitLight = arena.GetNodeOrNull<OmniLight3D>("Environment/ExitZone/ExitLight");
+            var ventGlow = arena.GetNodeOrNull<OmniLight3D>("Environment/HideSpot/VentGlow");
+            var doorLight = arena.GetNodeOrNull<OmniLight3D>("Environment/HackableDoor/StatusOmniLight");
+            AssertTrue(exitLight != null && exitLight.ShadowEnabled && exitLight.LightEnergy <= 2.0f,
+                $"ExitZone ExitLight shadowed & dimmed ({exitLight?.LightEnergy:F2})");
+            AssertTrue(ventGlow != null && ventGlow.ShadowEnabled, "HideSpot VentGlow shadowed");
+            AssertTrue(doorLight != null && doorLight.ShadowEnabled, "HackableDoor StatusOmniLight shadowed");
+
+            // 23. Kid FirstPersonHands enabled, index finger hidden at rest & shown while pointing, crouch offset further back
+            player.ApplyTeam(TeamRole.Kid);
+            player.IsLocked = true;
+            await WaitFrames(3);
+            var kidHands = player.GetNodeOrNull<FirstPersonCombatAnimator>("CameraPivot/FirstPersonHands");
+            AssertTrue(kidHands != null && kidHands.Visible, "Kid FirstPersonHands active & visible");
+            player.IsPointing = false;
+            await WaitFrames(15);
+            AssertTrue(kidHands != null && !kidHands.IsIndexFingerVisible, "Kid FP index finger hidden when not pointing");
+            player.IsPointing = true;
+            await WaitFrames(15);
+            AssertTrue(kidHands != null && kidHands.IsIndexFingerVisible, "Kid FP index finger visible when pointing");
+            player.IsPointing = false;
+
+            float standZ = player.GetNode<Node3D>("VisualRoot").Position.Z;
+            player.IsCrouchPressed = true;
+            player.GetNode<HumanoidVisualController>("VisualRoot").UpdateAnimation(0f, true, isCrouching: true, false, pMelee, false);
+            await WaitFrames(25);
+            float crouchZ = player.GetNode<Node3D>("VisualRoot").Position.Z;
+            AssertTrue(crouchZ > standZ + 0.08f, $"Kid FP lower body shifts further back when crouching ({standZ:F2} -> {crouchZ:F2})");
+            player.IsCrouchPressed = false;
+            player.IsLocked = false;
+            player.GetNode<HumanoidVisualController>("VisualRoot").UpdateAnimation(0f, true, isCrouching: false, false, pMelee, false);
+
+            // 24. Expanded 60x60 Test Arena & 9-dummy Kid Animation Showcase (excluded from match win checks)
+            var showcaseNode = arena.GetNodeOrNull<Node3D>("KidAnimationShowcase");
+            int showcaseCount = 0;
+            if (showcaseNode != null)
+            {
+                foreach (Node ch in showcaseNode.GetChildren())
+                {
+                    if (ch is DummyPlayer sd && sd.IsShowcaseOnly) showcaseCount++;
+                }
+            }
+            AssertTrue(showcaseCount == 9, $"KidAnimationShowcase has 9 IsShowcaseOnly Kid dummies (got {showcaseCount})");
+            AssertTrue(arena.GetNodeOrNull<Node3D>("Environment/TestStaircase/StairsRampCollider") != null, "TestStaircase ramp collider present");
+
+            // 25. All 12 new SFX + 4 stair footsteps exist and load cleanly
+            string[] requiredSfx = {
+                "smoke_hiss_loop.wav", "cereal_hit_01.ogg", "cereal_hit_02.ogg",
+                "flashlight_toggle.ogg", "door_open.ogg", "door_close.ogg",
+                "terminal_enter.ogg", "terminal_exit.ogg",
+                "combat_light_hit.ogg", "combat_heavy_windup.ogg", "combat_heavy_swing.wav",
+                "combat_heavy_hit.ogg", "combat_parry_use.wav", "combat_parry_success.wav"
+            };
+            bool allSfxExist = true;
+            foreach (string fn in requiredSfx)
+            {
+                if (!ResourceLoader.Exists("res://Assets/Audio/SFX/" + fn))
+                {
+                    GD.PrintErr($"  Missing SFX: {fn}");
+                    allSfxExist = false;
+                }
+            }
+            var fsCtrl = player.GetNodeOrNull<FootstepAudioController>("FootstepAudio");
+            AssertTrue(allSfxExist && fsCtrl != null && fsCtrl.StairClipCount == 4,
+                $"All 14 SFX files & 4 stair footsteps loaded (stairs={fsCtrl?.StairClipCount})");
         }
 
         private async Task RunNetHostTests()

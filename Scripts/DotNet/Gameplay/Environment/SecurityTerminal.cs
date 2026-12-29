@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 using Gameplay.Characters;
 using Gameplay.Teams;
@@ -24,6 +25,9 @@ namespace Gameplay.Environment
         private Label _alertLabel;
         private Label _controlsLabel;
         private float _feedElapsed = 0f;
+        private AudioStreamPlayer _terminalAudio;
+        private AudioStream _terminalEnterClip;
+        private AudioStream _terminalExitClip;
 
         public override void _Ready()
         {
@@ -36,7 +40,40 @@ namespace Gameplay.Environment
                 _area.BodyExited += OnBodyExited;
             }
 
+            SetupTerminalAudio();
             BuildCameraFeedOverlay();
+        }
+
+        private void SetupTerminalAudio()
+        {
+            _terminalEnterClip = LoadAudio("res://Assets/Audio/SFX/terminal_enter");
+            _terminalExitClip = LoadAudio("res://Assets/Audio/SFX/terminal_exit");
+            _terminalAudio = new AudioStreamPlayer
+            {
+                Name = "TerminalAudio",
+                Bus = "SFX",
+                VolumeDb = -6f
+            };
+            AddChild(_terminalAudio);
+        }
+
+        private static AudioStream LoadAudio(string basePath)
+        {
+            foreach (string ext in new[] { ".ogg", ".wav", ".mp3" })
+            {
+                string path = basePath + ext;
+                if (ResourceLoader.Exists(path)) return ResourceLoader.Load<AudioStream>(path);
+            }
+            return null;
+        }
+
+        private void PlayTerminalSfx(bool entering)
+        {
+            if (_terminalAudio == null || string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase)) return;
+            AudioStream clip = entering ? _terminalEnterClip : _terminalExitClip;
+            if (clip == null) return;
+            _terminalAudio.Stream = clip;
+            _terminalAudio.Play();
         }
 
         private List<SecurityCamera> GetAllCameras()
@@ -348,6 +385,7 @@ namespace Gameplay.Environment
             _interactingPlayer.SetHudVisible(false);
 
             if (_overlayLayer != null) _overlayLayer.Visible = true;
+            PlayTerminalSfx(entering: true);
             UpdateOverlayHud();
 
             if (_label != null)
@@ -360,6 +398,7 @@ namespace Gameplay.Environment
         private void ExitFeed()
         {
             _isViewingCamera = false;
+            PlayTerminalSfx(entering: false);
 
             var cams = GetAllCameras();
             for (int i = 0; i < cams.Count; i++)

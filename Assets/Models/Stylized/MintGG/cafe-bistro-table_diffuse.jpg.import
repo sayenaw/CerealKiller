@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bu8et6sth2ea7"
-path="res://.godot/imported/cafe-bistro-table_diffuse.jpg-238218fb70a2fb2a39d73e6c9f73428a.ctex"
+path.s3tc="res://.godot/imported/cafe-bistro-table_diffuse.jpg-238218fb70a2fb2a39d73e6c9f73428a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "36daba13c45740214f7ac9abe56724fe"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/MintGG/cafe-bistro-table_diffuse.jpg"
-dest_files=["res://.godot/imported/cafe-bistro-table_diffuse.jpg-238218fb70a2fb2a39d73e6c9f73428a.ctex"]
+dest_files=["res://.godot/imported/cafe-bistro-table_diffuse.jpg-238218fb70a2fb2a39d73e6c9f73428a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

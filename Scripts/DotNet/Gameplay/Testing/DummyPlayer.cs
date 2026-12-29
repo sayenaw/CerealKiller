@@ -10,6 +10,20 @@ namespace Gameplay.Testing
     {
         public enum DummyMode { Passive, Aggressive, Defensive, HideSpotPatrol }
 
+        public enum ShowcaseAnimMode
+        {
+            None = 0,
+            LookAround = 1,
+            Walk = 2,
+            Run = 3,
+            CrouchSneak = 4,
+            CrouchIdle = 5,
+            Jump = 6,
+            Pointing = 7,
+            Throwing = 8,
+            CombatParry = 9
+        }
+
         [Export] public TeamRole Team { get; set; } = TeamRole.Guard;
         [Export] public DummyMode Mode = DummyMode.Passive;
 
@@ -21,6 +35,10 @@ namespace Gameplay.Testing
         [Export] public float PauseInsideHideSpot = 2.5f;
         [Export] public float HideFadeDuration = 0.65f;
         [Export] public bool ShowcaseAnimatorClips = false;
+
+        [Export] public bool IsShowcaseOnly = false;
+        [Export] public ShowcaseAnimMode ShowcaseMode = ShowcaseAnimMode.None;
+        [Export] public string CustomShowcaseTitle = "";
 
         public bool IsHidden { get; private set; } = false;
         public bool IsDead { get; private set; } = false;
@@ -50,6 +68,13 @@ namespace Gameplay.Testing
 
         private int _patrolStep = 0;
         private float _patrolPauseTimer = 0f;
+
+        private float _showcaseTime = 0f;
+        private float _showcasePhaseTimer = 0f;
+        private int _showcaseCombatStep = 0;
+        private Node3D _showcaseBoxVisual;
+        private bool _showcaseBoxThrown = false;
+        private Vector3 _showcaseBoxVel = Vector3.Zero;
 
         public override void _Ready()
         {
@@ -93,6 +118,24 @@ namespace Gameplay.Testing
                 _health.Died += OnDied;
             }
 
+            if (ShowcaseMode == ShowcaseAnimMode.Throwing)
+            {
+                var boxScene = ResourceLoader.Load<PackedScene>("res://Scenes/CerealBoxVisual.tscn");
+                if (boxScene != null)
+                {
+                    _showcaseBoxVisual = boxScene.Instantiate<Node3D>();
+                    _showcaseBoxVisual.Name = "ShowcaseCerealProp";
+                    _showcaseBoxVisual.Scale = Vector3.One * 0.85f;
+                    AddChild(_showcaseBoxVisual);
+                }
+            }
+
+            if (ShowcaseMode != ShowcaseAnimMode.None)
+            {
+                ShowcaseAnimatorClips = true;
+                IsShowcaseOnly = true;
+            }
+
             ApplyTeamVisualsAndStats();
             UpdateModeLabel();
             ApplyVisibility(1f, _baseTeamColor);
@@ -132,6 +175,7 @@ namespace Gameplay.Testing
                 Vector3 hPos = _healthLabel.Position;
                 hPos.Y = cfg.StandHeight + 0.35f;
                 _healthLabel.Position = hPos;
+                if (IsShowcaseOnly) _healthLabel.Visible = false;
             }
 
             if (_modeLabel != null)
@@ -169,6 +213,10 @@ namespace Gameplay.Testing
             _attackTimer = 0f;
             _patrolStep = 0;
             _patrolPauseTimer = 0f;
+            _showcaseTime = 0f;
+            _showcasePhaseTimer = 0f;
+            _showcaseCombatStep = 0;
+            _showcaseBoxThrown = false;
             Velocity = Vector3.Zero;
             GlobalPosition = pos;
             Rotation = _initialRotation;
@@ -210,7 +258,14 @@ namespace Gameplay.Testing
             _humanoidVisual?.SetAppearance(combatColor, alpha, !IsDead);
 
             ApplyLabelAlpha(_modeLabel, _modeBaseColor, alpha, shouldShow);
-            ApplyLabelAlpha(_healthLabel, _healthBaseColor, alpha, shouldShow);
+            if (!IsShowcaseOnly)
+            {
+                ApplyLabelAlpha(_healthLabel, _healthBaseColor, alpha, shouldShow);
+            }
+            else if (_healthLabel != null)
+            {
+                _healthLabel.Visible = false;
+            }
         }
 
         private static void ApplyLabelAlpha(Label3D label, Color baseColor, float alpha, bool shouldShow)
@@ -224,6 +279,34 @@ namespace Gameplay.Testing
         private void UpdateModeLabel()
         {
             if (_modeLabel == null) return;
+
+            if (ShowcaseMode != ShowcaseAnimMode.None)
+            {
+                if (!string.IsNullOrEmpty(CustomShowcaseTitle))
+                {
+                    _modeLabel.Text = CustomShowcaseTitle;
+                }
+                else
+                {
+                    string anim = _humanoidVisual != null ? _humanoidVisual.CurrentAnimation : "";
+                    _modeLabel.Text = ShowcaseMode switch
+                    {
+                        ShowcaseAnimMode.LookAround => "[SHOWCASE]\nLook Around\n(Torso Turn-in-Place)",
+                        ShowcaseAnimMode.Walk => $"[SHOWCASE]\nWalk / Jog\n({anim})",
+                        ShowcaseAnimMode.Run => $"[SHOWCASE]\nRun / Sprint\n({anim})",
+                        ShowcaseAnimMode.CrouchSneak => $"[SHOWCASE]\nCrouch Sneak\n({anim})",
+                        ShowcaseAnimMode.CrouchIdle => $"[SHOWCASE]\nCrouch Idle\n({anim})",
+                        ShowcaseAnimMode.Jump => "[SHOWCASE]\nJump Loop\n(Heavy Arc)",
+                        ShowcaseAnimMode.Pointing => "[SHOWCASE]\nPointing\n(Index Finger)",
+                        ShowcaseAnimMode.Throwing => "[SHOWCASE]\nThrowing\n(Parabolic Arc)",
+                        ShowcaseAnimMode.CombatParry => "[SHOWCASE]\nCombat & Parry\n(Light / Heavy / Shield)",
+                        _ => "[SHOWCASE]"
+                    };
+                }
+                _modeBaseColor = new Color(1f, 0.90f, 0.35f);
+                return;
+            }
+
             string teamTag = Team == TeamRole.Kid ? "[KID]" : "[GUARD]";
 
             switch (Mode)
@@ -291,7 +374,10 @@ namespace Gameplay.Testing
             ApplyVisibility(0f, _baseTeamColor);
             _humanoidVisual?.UpdateAnimation(0f, true, false, false, _combat, isDead: true);
             _humanoidVisual?.SetAppearance(_baseTeamColor.Darkened(0.25f), 1f, true);
-            MatchManager.Instance?.OnCharacterDied(this, wasCarryingArtifact: false);
+            if (!IsShowcaseOnly)
+            {
+                MatchManager.Instance?.OnCharacterDied(this, wasCarryingArtifact: false);
+            }
         }
 
         private PlayerCharacter FindNearestEnemyPlayer()
@@ -322,6 +408,12 @@ namespace Gameplay.Testing
 
             float dt = (float)delta;
 
+            if (ShowcaseMode != ShowcaseAnimMode.None)
+            {
+                ProcessShowcase(dt);
+                return;
+            }
+
             if (_revealTimer > 0f)
             {
                 _revealTimer -= dt;
@@ -349,18 +441,9 @@ namespace Gameplay.Testing
             bool animSprinting = false;
             if (Mode == DummyMode.HideSpotPatrol && ShowcaseAnimatorClips)
             {
-                if (_patrolPauseTimer > 0f)
-                {
-                    animCrouching = true;
-                }
-                else if (_patrolStep == 0 || _patrolStep == 2)
-                {
-                    animCrouching = true;
-                }
-                else if (_patrolStep == 3)
-                {
-                    animSprinting = true;
-                }
+                if (_patrolPauseTimer > 0f) animCrouching = true;
+                else if (_patrolStep == 0 || _patrolStep == 2) animCrouching = true;
+                else if (_patrolStep == 3) animSprinting = true;
                 UpdateModeLabel();
             }
             bool dummyOnFloor = Mode == DummyMode.HideSpotPatrol ? IsOnFloor() : true;
@@ -405,11 +488,149 @@ namespace Gameplay.Testing
             }
         }
 
+        private void ProcessShowcase(float dt)
+        {
+            _showcaseTime += dt;
+            _showcasePhaseTimer += dt;
+
+            Color combatColor = _baseTeamColor;
+            if (_combat != null)
+            {
+                if (_combat.IsStunned) combatColor = new Color(1f, 1f, 0f);
+                else if (_combat.IsParrying) combatColor = new Color(0f, 0.3f, 1f);
+                else if (_combat.IsWindingUp) combatColor = new Color(1f, 0f, 0f);
+                else if (_combat.IsLightAttacking) combatColor = new Color(1f, 0.65f, 0.1f);
+            }
+            ApplyVisibility(1f, combatColor);
+
+            bool isPointing = false;
+            bool hasArt = false;
+            float pitch = 0f;
+            bool isCrouch = false;
+            bool isSprint = false;
+            bool onFloor = true;
+            float simSpeed = 0f;
+
+            switch (ShowcaseMode)
+            {
+                case ShowcaseAnimMode.LookAround:
+                    // Sweep ±42° (torso-only!) then push to ±85° so legs visibly turn to catch up
+                    float sweep = Mathf.Sin(_showcaseTime * 0.9f) * 1.48f;
+                    pitch = Mathf.Sin(_showcaseTime * 1.5f) * 0.35f;
+                    Rotation = new Vector3(0f, _initialRotation.Y + sweep, 0f);
+                    _humanoidVisual?.UpdateTorsoTurnInPlace(GlobalRotation.Y, 0f, dt);
+                    break;
+
+                case ShowcaseAnimMode.Walk:
+                    simSpeed = 3.0f;
+                    break;
+
+                case ShowcaseAnimMode.Run:
+                    simSpeed = 6.2f;
+                    isSprint = true;
+                    break;
+
+                case ShowcaseAnimMode.CrouchSneak:
+                    simSpeed = 2.1f;
+                    isCrouch = true;
+                    break;
+
+                case ShowcaseAnimMode.CrouchIdle:
+                    isCrouch = true;
+                    break;
+
+                case ShowcaseAnimMode.Jump:
+                    onFloor = IsOnFloor();
+                    break;
+
+                case ShowcaseAnimMode.Pointing:
+                    isPointing = true;
+                    pitch = Mathf.Sin(_showcaseTime * 1.6f) * 0.42f;
+                    Rotation = new Vector3(0f, _initialRotation.Y + Mathf.Sin(_showcaseTime * 0.8f) * 0.55f, 0f);
+                    _humanoidVisual?.UpdateTorsoTurnInPlace(GlobalRotation.Y, 0f, dt);
+                    break;
+
+                case ShowcaseAnimMode.Throwing:
+                    float cycle = _showcaseTime % 2.6f;
+                    if (cycle < 1.0f)
+                    {
+                        hasArt = true;
+                        _showcaseBoxThrown = false;
+                        if (_showcaseBoxVisual != null)
+                        {
+                            _showcaseBoxVisual.Position = new Vector3(0.32f, 0.95f + Mathf.Sin(cycle * 3.1f) * 0.14f, -0.52f);
+                            _showcaseBoxVisual.Rotation = new Vector3(-0.2f * cycle, 0f, 0f);
+                            _showcaseBoxVisual.Visible = true;
+                        }
+                    }
+                    else
+                    {
+                        if (!_showcaseBoxThrown && _showcaseBoxVisual != null)
+                        {
+                            _showcaseBoxThrown = true;
+                            _showcaseBoxVisual.Position = new Vector3(0.1f, 1.25f, -0.6f);
+                            _showcaseBoxVel = new Vector3(0f, 3.8f, -2.8f);
+                        }
+                        if (_showcaseBoxVisual != null)
+                        {
+                            _showcaseBoxVel.Y -= 9.8f * dt;
+                            _showcaseBoxVisual.Position += _showcaseBoxVel * dt;
+                            _showcaseBoxVisual.RotateX(dt * 4.5f);
+                            if (_showcaseBoxVisual.Position.Y < 0.25f)
+                            {
+                                _showcaseBoxVisual.Position = new Vector3(_showcaseBoxVisual.Position.X, 0.25f, _showcaseBoxVisual.Position.Z);
+                                _showcaseBoxVel = Vector3.Zero;
+                            }
+                        }
+                    }
+                    break;
+
+                case ShowcaseAnimMode.CombatParry:
+                    if (_combat != null && _showcasePhaseTimer >= 2.1f)
+                    {
+                        _showcasePhaseTimer = 0f;
+                        _combat.ResetState();
+                        switch (_showcaseCombatStep % 3)
+                        {
+                            case 0: _combat.StartLightAttack(); break;
+                            case 1: _combat.StartHeavyAttack(); break;
+                            case 2: _combat.Parry(); break;
+                        }
+                        _showcaseCombatStep++;
+                    }
+                    break;
+            }
+
+            _humanoidVisual?.SetActionState(isPointing, hasArt, pitch, _combat);
+            if (ShowcaseMode == ShowcaseAnimMode.CrouchIdle)
+            {
+                _humanoidVisual?.PlayForcedLoop("Sneak2");
+            }
+            else if (ShowcaseMode == ShowcaseAnimMode.CrouchSneak)
+            {
+                _humanoidVisual?.UpdateAnimation(simSpeed, true, true, false, _combat, false);
+            }
+            else
+            {
+                _humanoidVisual?.UpdateAnimation(simSpeed, onFloor, isCrouch, isSprint, _combat, false);
+            }
+            UpdateModeLabel();
+        }
+
         public override void _PhysicsProcess(double delta)
         {
-            if (IsDead || Mode != DummyMode.HideSpotPatrol || MatchManager.IsRoundOver) return;
+            if (IsDead) return;
 
             float dt = (float)delta;
+
+            if (ShowcaseMode != ShowcaseAnimMode.None)
+            {
+                PhysicsShowcase(dt);
+                return;
+            }
+
+            if (Mode != DummyMode.HideSpotPatrol || MatchManager.IsRoundOver) return;
+
             Vector3 vel = Velocity;
 
             if (!IsOnFloor())
@@ -482,6 +703,47 @@ namespace Gameplay.Testing
                 Vector3 rot = Rotation;
                 rot.Y = Mathf.LerpAngle(rot.Y, targetYaw, 8f * dt);
                 Rotation = rot;
+            }
+
+            Velocity = vel;
+            MoveAndSlide();
+        }
+
+        private void PhysicsShowcase(float dt)
+        {
+            Vector3 vel = Velocity;
+            if (!IsOnFloor()) vel.Y += GetGravity().Y * 2.0f * dt;
+            else if (vel.Y < 0f) vel.Y = 0f;
+
+            if (ShowcaseMode == ShowcaseAnimMode.Jump)
+            {
+                if (IsOnFloor() && _showcasePhaseTimer >= 1.65f)
+                {
+                    _showcasePhaseTimer = 0f;
+                    vel.Y = 6.2f;
+                }
+                vel.X = 0f;
+                vel.Z = 0f;
+            }
+            else if (ShowcaseMode is ShowcaseAnimMode.Walk or ShowcaseAnimMode.Run or ShowcaseAnimMode.CrouchSneak)
+            {
+                float halfLen = ShowcaseMode == ShowcaseAnimMode.Run ? 2.3f : 1.55f;
+                float speed = ShowcaseMode == ShowcaseAnimMode.Run ? 6.2f : (ShowcaseMode == ShowcaseAnimMode.Walk ? 3.0f : 2.1f);
+                float period = (halfLen * 2f) / speed;
+                float u = (_showcaseTime % (period * 2f)) / period;
+                float zOffset = u <= 1f ? Mathf.Lerp(-halfLen, halfLen, u) : Mathf.Lerp(halfLen, -halfLen, u - 1f);
+                float facingDir = u <= 1f ? 1f : -1f;
+                Vector3 target = _initialSpawnPosition + new Vector3(0f, 0f, zOffset);
+                Vector3 cur = GlobalPosition;
+                GlobalPosition = new Vector3(target.X, cur.Y, target.Z);
+                Rotation = new Vector3(0f, facingDir > 0f ? Mathf.Pi : 0f, 0f);
+                vel.X = 0f;
+                vel.Z = 0f;
+            }
+            else
+            {
+                vel.X = 0f;
+                vel.Z = 0f;
             }
 
             Velocity = vel;

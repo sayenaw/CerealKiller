@@ -51,6 +51,7 @@ environment = SubResource("Environment_NoGI")
 [node name="Geometry" type="Node3D" parent="." unique_id=607263504]
 
 [node name="LevelCSG" type="CSGCombiner3D" parent="Geometry" unique_id=1710722752]
+cast_shadow = 2
 use_collision = true
 
 [node name="Floor_Main" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=868627702]
@@ -385,6 +386,8 @@ transform = Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75
 light_color = Color(1, 0.84, 0.6, 1)
 light_energy = 0.08
 shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
 
 [node name="Phase2FactoryLights" type="Node3D" parent="Lights" unique_id=1810874103]
 
@@ -393,8 +396,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.3334627, 8.26741, -16.7083
 light_color = Color(1, 0.74, 0.36, 1)
 light_energy = 1.1
 shadow_enabled = true
-shadow_bias = 0.06
-shadow_normal_bias = 1.4
+shadow_bias = 0.02
+shadow_normal_bias = 0.12
 omni_range = 24.0
 
 [node name="CeilingLight_MainE" type="OmniLight3D" parent="Lights/Phase2FactoryLights" unique_id=122088610]
@@ -402,8 +405,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4511625, 8.164061, -38.814
 light_color = Color(1, 0.74, 0.36, 1)
 light_energy = 1.1
 shadow_enabled = true
-shadow_bias = 0.06
-shadow_normal_bias = 1.4
+shadow_bias = 0.02
+shadow_normal_bias = 0.12
 omni_range = 11.703275
 
 [node name="CeilingLight_North" type="OmniLight3D" parent="Lights/Phase2FactoryLights" unique_id=1555367830]
@@ -411,17 +414,17 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.043413, 5.87522, -51.5718
 light_color = Color(1, 0.72, 0.34, 1)
 light_energy = 1.05
 shadow_enabled = true
-shadow_bias = 0.06
-shadow_normal_bias = 1.4
+shadow_bias = 0.02
+shadow_normal_bias = 0.12
 omni_range = 22.0
 
 [node name="CeilingLight_GuardRoom" type="OmniLight3D" parent="Lights/Phase2FactoryLights" unique_id=1870908613]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.7161255, 6.577855, -51.271267)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.7161255, 5.85, -51.271267)
 light_color = Color(1, 0.74, 0.36, 1)
 light_energy = 0.95
 shadow_enabled = true
-shadow_bias = 0.06
-shadow_normal_bias = 1.4
+shadow_bias = 0.02
+shadow_normal_bias = 0.12
 omni_range = 10.086383
 
 [node name="NightAccentLights" type="Node3D" parent="Lights" unique_id=688015603]
@@ -431,8 +434,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, 12)
 light_color = Color(1, 0.65, 0.28, 1)
 light_energy = 0.45
 shadow_enabled = true
-shadow_bias = 0.06
-shadow_normal_bias = 1.4
+shadow_bias = 0.02
+shadow_normal_bias = 0.12
 omni_range = 14.0
 
 [node name="NightLight_GuardRoom" type="OmniLight3D" parent="Lights/NightAccentLights" unique_id=1835389707]
@@ -440,8 +443,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 4.2, -16)
 light_color = Color(1, 0.68, 0.32, 1)
 light_energy = 0.38
 shadow_enabled = true
-shadow_bias = 0.06
-shadow_normal_bias = 1.4
+shadow_bias = 0.02
+shadow_normal_bias = 0.12
 omni_range = 14.0
 
 [node name="Spawns" type="Node3D" parent="." unique_id=2143165119]

@@ -859,7 +859,7 @@ namespace Gameplay.Match
             var dummies = GetTree().GetNodesInGroup("Dummies");
             for (int i = 0; i < dummies.Count; i++)
             {
-                if (dummies[i] is DummyPlayer dm && IsInstanceValid(dm) && dm.ProcessMode != ProcessModeEnum.Disabled && !dm.IsDead && dm.Team == TeamRole.Kid)
+                if (dummies[i] is DummyPlayer dm && IsInstanceValid(dm) && dm.ProcessMode != ProcessModeEnum.Disabled && !dm.IsShowcaseOnly && !dm.IsDead && dm.Team == TeamRole.Kid)
                 {
                     count++;
                 }

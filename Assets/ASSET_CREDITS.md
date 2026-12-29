@@ -92,3 +92,24 @@ Open `res://Scenes/AssetShowcase.tscn` to browse the Poly Haven library.
 - `factory_phase2.ogg` — **CC0 1.0** — [OpenGameArt: Factory Ambiance](https://opengameart.org/content/factory-ambiance)
 - `factory_shutdown.wav` & `Candidates/ambient_machine1.wav`, `ambient_machine2.wav`, `fan_1.wav`, `Electric noise.wav` — **CC-BY** — [OpenGameArt: 12 Ambient Machine Sounds](https://opengameart.org/content/12-ambient-machine-sounds) (credit original author)
 - `Candidates/dark_factory.ogg` — **CC-BY** — [OpenGameArt: Dark Factory](https://opengameart.org/content/dark-factory) (credit original author)
+
+---
+
+## 6. Gameplay SFX & Staircase Footsteps (Added 2026-12-29)
+
+All gameplay SFX are **free CC0 / CC-BY** assets (no copyrighted Valve/Deadlock files).
+
+| File | Purpose | Source | License |
+|------|---------|--------|---------|
+| `Assets/Audio/SFX/smoke_hiss_loop.wav` | HideSpot looping steam/smoke hiss | [OpenGameArt: Steam Release Sounds](https://opengameart.org/content/steam-release-sounds) | **CC0 1.0** |
+| `Assets/Audio/SFX/cereal_hit_01..02.ogg` | Cereal box surface impact | [OpenGameArt: 100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | **CC0 1.0** |
+| `Assets/Audio/SFX/flashlight_toggle.ogg` | Guard flashlight `[T]` click | [OpenGameArt: 100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) (`switch_01`) | **CC0 1.0** |
+| `Assets/Audio/SFX/door_open.ogg`, `door_close.ogg` | Big factory door open/close | [OpenGameArt: 100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | **CC0 1.0** |
+| `Assets/Audio/SFX/terminal_enter.ogg`, `terminal_exit.ogg` | Security terminal enter/exit | [OpenGameArt: 50 CC0 Sci-Fi SFX](https://opengameart.org/content/50-cc0-sci-fi-sfx) | **CC0 1.0** |
+| `Assets/Audio/Footsteps/stair_01..04.ogg` | Staircase footsteps | [OpenGameArt: Footsteps on Different Surfaces](https://opengameart.org/content/footsteps-on-different-surfaces) (`wood/0..3`) | **CC-BY 3.0** |
+| `Assets/Audio/SFX/combat_light_hit.ogg` | Light melee hit | [OpenGameArt: Punch, Slap, n' Kick](https://opengameart.org/content/punch-slap-n-kick) (CGEffex, Freesound #98341) | **CC-BY 3.0** |
+| `Assets/Audio/SFX/combat_heavy_windup.ogg` | Heavy attack wind-up charge | [OpenGameArt: 50 CC0 Sci-Fi SFX](https://opengameart.org/content/50-cc0-sci-fi-sfx) (`misc_05`) | **CC0 1.0** |
+| `Assets/Audio/SFX/combat_heavy_swing.wav` | Heavy attack whoosh | [OpenGameArt: Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) (`swish-9`) | **CC0 1.0** |
+| `Assets/Audio/SFX/combat_heavy_hit.ogg` | Heavy melee hit | [OpenGameArt: 100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) (`slam_01`) | **CC0 1.0** |
+| `Assets/Audio/SFX/combat_parry_use.wav` | Parry stance activation `[F]` | [OpenGameArt: RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) (`sword-unsheathe`) | **CC0 1.0** |
+| `Assets/Audio/SFX/combat_parry_success.wav` | Successful parry metallic clang | [OpenGameArt: RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) (`metal-ringing`) | **CC0 1.0** |

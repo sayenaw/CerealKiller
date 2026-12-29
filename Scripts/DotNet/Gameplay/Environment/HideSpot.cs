@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 using Gameplay.Characters;
 using Gameplay.Combat;
@@ -11,6 +12,7 @@ namespace Gameplay.Environment
     public partial class HideSpot : Area3D
     {
         private Label3D _label;
+        private AudioStreamPlayer3D _smokeAudio;
         private readonly HashSet<Node3D> _hiddenEntities = new();
         private bool _localPlayerHidden = false;
         private bool _localGuardInside = false;
@@ -22,7 +24,44 @@ namespace Gameplay.Environment
             BodyExited += OnBodyExited;
 
             _label = GetNodeOrNull<Label3D>("Label3D");
+            SetupSmokeAudio();
             UpdateVisuals();
+        }
+
+        private void SetupSmokeAudio()
+        {
+            if (string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase)) return;
+
+            AudioStream stream = LoadAudio("res://Assets/Audio/SFX/smoke_hiss_loop");
+            if (stream == null) return;
+
+            if (stream is AudioStreamOggVorbis ogg) ogg.Loop = true;
+            else if (stream is AudioStreamWav wav) wav.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+            else if (stream is AudioStreamMP3 mp3) mp3.Loop = true;
+
+            _smokeAudio = new AudioStreamPlayer3D
+            {
+                Name = "SmokeHissAudio",
+                Stream = stream,
+                Bus = "SFX",
+                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
+                MaxDistance = 8.5f,
+                UnitSize = 1.6f,
+                VolumeDb = -16f,
+                Position = new Vector3(0f, 0.5f, 0f)
+            };
+            AddChild(_smokeAudio);
+            _smokeAudio.Play();
+        }
+
+        private static AudioStream LoadAudio(string basePath)
+        {
+            foreach (string ext in new[] { ".ogg", ".wav", ".mp3" })
+            {
+                string path = basePath + ext;
+                if (ResourceLoader.Exists(path)) return ResourceLoader.Load<AudioStream>(path);
+            }
+            return null;
         }
 
         public override void _Process(double delta)
@@ -90,9 +129,9 @@ namespace Gameplay.Environment
             }
         }
 
-        public void HitHiddenPlayers(Node3D attacker, float damage, HashSet<Node3D> alreadyProcessed = null)
+        public bool HitHiddenPlayers(Node3D attacker, float damage, HashSet<Node3D> alreadyProcessed = null)
         {
-            if (!Multiplayer.IsServer()) return;
+            if (!Multiplayer.IsServer()) return false;
 
             bool flushedAny = false;
             ITeamMember attackerTeam = attacker as ITeamMember;
@@ -134,6 +173,8 @@ namespace Gameplay.Environment
                     RpcShowFlushedFeedback();
                 }
             }
+
+            return flushedAny;
         }
 
         [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]

@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using Gameplay.Multiplayer;
 
 namespace Gameplay.Environment
@@ -23,6 +24,10 @@ namespace Gameplay.Environment
         private MeshInstance3D _statusLightMesh;
         private StandardMaterial3D _lightMat;
         private OmniLight3D _omniLight;
+        private AudioStreamPlayer3D _doorAudio;
+        private AudioStream _doorOpenClip;
+        private AudioStream _doorCloseClip;
+        private bool _wasClosedAudio = false;
 
         private Vector3 _closedPos;
         private Vector3 _openPos;
@@ -55,7 +60,48 @@ namespace Gameplay.Environment
                 _doorMesh.Position = _openPos;
             }
 
+            SetupDoorAudio();
             UpdateIndicators();
+        }
+
+        private void SetupDoorAudio()
+        {
+            _doorOpenClip = LoadAudio("res://Assets/Audio/SFX/door_open");
+            _doorCloseClip = LoadAudio("res://Assets/Audio/SFX/door_close");
+            _doorAudio = new AudioStreamPlayer3D
+            {
+                Name = "DoorAudio3D",
+                Bus = "SFX",
+                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
+                MaxDistance = 22f,
+                UnitSize = 4.0f,
+                VolumeDb = -4f,
+                Position = new Vector3(0f, 1.5f, 0f)
+            };
+            AddChild(_doorAudio);
+        }
+
+        private static AudioStream LoadAudio(string basePath)
+        {
+            foreach (string ext in new[] { ".ogg", ".wav", ".mp3" })
+            {
+                string path = basePath + ext;
+                if (ResourceLoader.Exists(path)) return ResourceLoader.Load<AudioStream>(path);
+            }
+            return null;
+        }
+
+        private void PlayDoorTransitionIfChanged()
+        {
+            if (IsClosed == _wasClosedAudio) return;
+            _wasClosedAudio = IsClosed;
+
+            if (_doorAudio == null || string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase)) return;
+            AudioStream clip = IsClosed ? _doorCloseClip : _doorOpenClip;
+            if (clip == null) return;
+            _doorAudio.Stream = clip;
+            _doorAudio.PitchScale = IsClosed ? 0.96f : 1.02f;
+            _doorAudio.Play();
         }
 
         private bool IsOnline => NetworkManager.Instance != null && NetworkManager.Instance.IsOnline;
@@ -75,6 +121,7 @@ namespace Gameplay.Environment
             IsClosed = isClosed;
             _cycleTimer = cycleTimer;
             _cooldownTimer = cooldownTimer;
+            PlayDoorTransitionIfChanged();
             UpdateIndicators();
         }
 
@@ -110,6 +157,7 @@ namespace Gameplay.Environment
                     IsClosed = false;
                     CurrentState = DoorState.Cooldown;
                     _cooldownTimer = RecloseCooldown;
+                    PlayDoorTransitionIfChanged();
                     if (Multiplayer.IsServer())
                     {
                         GD.Print("[HackableDoor] Countdown expired — door opened and entered cooldown.");
@@ -151,12 +199,14 @@ namespace Gameplay.Environment
                 CurrentState = DoorState.CycleActive;
                 _cycleTimer = ActiveWindowDuration;
                 IsClosed = true;
+                PlayDoorTransitionIfChanged();
                 GD.Print("[HackableDoor] Door closed — countdown started!");
                 BroadcastState();
                 return true;
             }
 
             IsClosed = !IsClosed;
+            PlayDoorTransitionIfChanged();
             GD.Print($"[HackableDoor] Door toggled to {(IsClosed ? "CLOSED" : "OPEN")} (Timer keeps running: {_cycleTimer:F1}s).");
             BroadcastState();
             return true;
@@ -174,6 +224,7 @@ namespace Gameplay.Environment
             }
 
             IsClosed = true;
+            PlayDoorTransitionIfChanged();
             BroadcastState();
             return true;
         }
@@ -182,6 +233,7 @@ namespace Gameplay.Environment
         {
             if (!Multiplayer.IsServer()) return false;
             IsClosed = false;
+            PlayDoorTransitionIfChanged();
             BroadcastState();
             return true;
         }
@@ -190,6 +242,7 @@ namespace Gameplay.Environment
         {
             CurrentState = DoorState.Ready;
             IsClosed = false;
+            _wasClosedAudio = false;
             _cycleTimer = 0f;
             _cooldownTimer = 0f;
             if (_doorMesh != null) _doorMesh.Position = _openPos;
@@ -264,7 +317,7 @@ namespace Gameplay.Environment
             if (_omniLight != null)
             {
                 _omniLight.LightColor = color;
-                _omniLight.LightEnergy = energy;
+                _omniLight.LightEnergy = energy * 0.40f;
             }
         }
     }

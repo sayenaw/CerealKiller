@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 using Gameplay.Characters;
 using Gameplay.Environment;
@@ -10,6 +11,16 @@ namespace Gameplay.Combat
 {
     public partial class MeleeCombat : Node
     {
+        public enum CombatSfxKind
+        {
+            LightHit = 0,
+            HeavyWindup = 1,
+            HeavySwing = 2,
+            HeavyHit = 3,
+            ParryUse = 4,
+            ParrySuccess = 5
+        }
+
         [Export] public float HeavyHoldThreshold = 0.28f;
         [Export] public float HeavyWindupTime = 0.65f;
         [Export] public float LightDamage = 10f;
@@ -52,10 +63,127 @@ namespace Gameplay.Combat
 
         private bool _prevWindingUp, _prevLight, _prevParrying, _prevStunned;
 
+        private AudioStreamPlayer3D _sfxPlayerA;
+        private AudioStreamPlayer3D _sfxPlayerB;
+        private readonly AudioStream[] _sfxClips = new AudioStream[6];
+        private readonly Random _sfxRng = new();
+
         public override void _Ready()
         {
             _owner = GetParent<Node3D>();
             if (Hitbox != null) Hitbox.CollideWithAreas = true;
+            SetupCombatAudio();
+        }
+
+        private void SetupCombatAudio()
+        {
+            if (_owner == null) return;
+
+            _sfxPlayerA = new AudioStreamPlayer3D
+            {
+                Name = "CombatSfxPlayerA",
+                Bus = "SFX",
+                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
+                MaxDistance = 18f,
+                UnitSize = 3.2f,
+                VolumeDb = -4f
+            };
+            _sfxPlayerB = new AudioStreamPlayer3D
+            {
+                Name = "CombatSfxPlayerB",
+                Bus = "SFX",
+                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
+                MaxDistance = 24f,
+                UnitSize = 3.8f,
+                VolumeDb = -2f
+            };
+            _owner.CallDeferred(Node.MethodName.AddChild, _sfxPlayerA);
+            _owner.CallDeferred(Node.MethodName.AddChild, _sfxPlayerB);
+
+            _sfxClips[(int)CombatSfxKind.LightHit] = LoadSfx("res://Assets/Audio/SFX/combat_light_hit");
+            _sfxClips[(int)CombatSfxKind.HeavyWindup] = LoadSfx("res://Assets/Audio/SFX/combat_heavy_windup");
+            _sfxClips[(int)CombatSfxKind.HeavySwing] = LoadSfx("res://Assets/Audio/SFX/combat_heavy_swing");
+            _sfxClips[(int)CombatSfxKind.HeavyHit] = LoadSfx("res://Assets/Audio/SFX/combat_heavy_hit");
+            _sfxClips[(int)CombatSfxKind.ParryUse] = LoadSfx("res://Assets/Audio/SFX/combat_parry_use");
+            _sfxClips[(int)CombatSfxKind.ParrySuccess] = LoadSfx("res://Assets/Audio/SFX/combat_parry_success");
+        }
+
+        private static AudioStream LoadSfx(string basePath)
+        {
+            foreach (string ext in new[] { ".ogg", ".wav", ".mp3" })
+            {
+                string path = basePath + ext;
+                if (ResourceLoader.Exists(path)) return ResourceLoader.Load<AudioStream>(path);
+            }
+            return null;
+        }
+
+        private void TriggerCombatSfx(CombatSfxKind kind)
+        {
+            if (IsOnlineServer)
+            {
+                Rpc(nameof(RpcPlayCombatSfx), (int)kind);
+            }
+            else if (!SuppressSpawnBroadcast)
+            {
+                PlayCombatSfxLocal(kind);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcPlayCombatSfx(int kindInt)
+        {
+            int sender = Multiplayer.GetRemoteSenderId();
+            if (sender != 0 && sender != 1) return;
+            if (kindInt < 0 || kindInt >= _sfxClips.Length) return;
+            PlayCombatSfxLocal((CombatSfxKind)kindInt);
+        }
+
+        private void PlayCombatSfxLocal(CombatSfxKind kind)
+        {
+            if (string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase)) return;
+            AudioStream clip = _sfxClips[(int)kind];
+            if (clip == null) return;
+
+            bool usePlayerB = kind is CombatSfxKind.LightHit or CombatSfxKind.HeavyHit or CombatSfxKind.ParrySuccess;
+            AudioStreamPlayer3D player = usePlayerB ? _sfxPlayerB : _sfxPlayerA;
+            if (player == null) return;
+
+            player.Stream = clip;
+            switch (kind)
+            {
+                case CombatSfxKind.LightHit:
+                    player.VolumeDb = -5f;
+                    player.MaxDistance = 16f;
+                    player.PitchScale = 0.94f + (float)_sfxRng.NextDouble() * 0.14f;
+                    break;
+                case CombatSfxKind.HeavyWindup:
+                    player.VolumeDb = -7f;
+                    player.MaxDistance = 16f;
+                    player.PitchScale = 0.98f;
+                    break;
+                case CombatSfxKind.HeavySwing:
+                    player.VolumeDb = -4f;
+                    player.MaxDistance = 18f;
+                    player.PitchScale = 0.94f + (float)_sfxRng.NextDouble() * 0.10f;
+                    break;
+                case CombatSfxKind.HeavyHit:
+                    player.VolumeDb = -1f;
+                    player.MaxDistance = 20f;
+                    player.PitchScale = 0.92f + (float)_sfxRng.NextDouble() * 0.10f;
+                    break;
+                case CombatSfxKind.ParryUse:
+                    player.VolumeDb = -7f;
+                    player.MaxDistance = 14f;
+                    player.PitchScale = 1.0f;
+                    break;
+                case CombatSfxKind.ParrySuccess:
+                    player.VolumeDb = 0f;
+                    player.MaxDistance = 24f;
+                    player.PitchScale = 1.02f;
+                    break;
+            }
+            player.Play();
         }
 
         public bool SuppressSpawnBroadcast { get; set; } = false;
@@ -154,6 +282,7 @@ namespace Gameplay.Combat
                 {
                     IsChargingAttack = false;
                     IsWindingUp = true;
+                    TriggerCombatSfx(CombatSfxKind.HeavyWindup);
                 }
 
                 if (IsWindingUp && _attackHoldTimer >= HeavyWindupTime)
@@ -199,6 +328,7 @@ namespace Gameplay.Combat
             IsParrying = true;
             _parryActiveTimer = ParryWindow;
             _parrySucceededThisWindow = false;
+            TriggerCombatSfx(CombatSfxKind.ParryUse);
             BroadcastVisualsIfChanged();
         }
 
@@ -208,6 +338,7 @@ namespace Gameplay.Combat
             IsParrying = false;
             _parryActiveTimer = 0f;
             _parryCooldownTimer = ParrySuccessCooldown;
+            TriggerCombatSfx(CombatSfxKind.ParrySuccess);
             EmitSignal(SignalName.ParrySucceeded);
             BroadcastVisualsIfChanged(force: true);
         }
@@ -263,6 +394,10 @@ namespace Gameplay.Combat
                 IsLightAttacking = true;
                 _lightFlashTimer = 0.18f;
             }
+            else
+            {
+                TriggerCombatSfx(CombatSfxKind.HeavySwing);
+            }
 
             EmitSignal(SignalName.AttackExecuted, isHeavy);
             BroadcastVisualsIfChanged(force: true);
@@ -271,6 +406,7 @@ namespace Gameplay.Combat
 
             Hitbox.ForceShapecastUpdate();
             HashSet<Node3D> processed = new();
+            bool hitAny = false;
 
             Node3D aimSource = Hitbox.GetParent<Node3D>() ?? _owner;
             Vector3 origin = aimSource.GlobalPosition;
@@ -286,7 +422,10 @@ namespace Gameplay.Combat
                 HideSpot hideSpot = collider as HideSpot ?? (collider as Node)?.GetParent() as HideSpot;
                 if (hideSpot != null)
                 {
-                    hideSpot.HitHiddenPlayers(_owner, damage, processed);
+                    if (hideSpot.HitHiddenPlayers(_owner, damage, processed))
+                    {
+                        hitAny = true;
+                    }
                     continue;
                 }
 
@@ -332,6 +471,7 @@ namespace Gameplay.Combat
                 }
 
                 targetHealth?.TakeDamage(damage);
+                hitAny = true;
 
                 if (isHeavy && target is PlayerCharacter hitPc && hitPc.Team == TeamRole.Guard && hitPc.HasArtifact)
                 {
@@ -343,6 +483,11 @@ namespace Gameplay.Combat
                     dummy.RevealBriefly(1.2f);
                 }
             }
+
+            if (hitAny)
+            {
+                TriggerCombatSfx(isHeavy ? CombatSfxKind.HeavyHit : CombatSfxKind.LightHit);
+            }
         }
 
         public void StartHeavyAttack()
@@ -353,6 +498,7 @@ namespace Gameplay.Combat
             IsChargingAttack = false;
             IsWindingUp = true;
             _attackHoldTimer = HeavyHoldThreshold;
+            TriggerCombatSfx(CombatSfxKind.HeavyWindup);
             BroadcastVisualsIfChanged();
         }
 

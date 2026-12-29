@@ -68,13 +68,26 @@ script = ExtResource("7_fphands")
 
 [node name="GuardFlashlight" type="SpotLight3D" parent="CameraPivot"]
 visible = false
-light_color = Color(0.95, 0.97, 1, 1)
-light_energy = 3.2
-spot_range = 14.0
-spot_angle = 32.0
+light_color = Color(0.97, 0.98, 1, 1)
+light_energy = 1.55
 shadow_enabled = true
-shadow_bias = 0.04
-shadow_normal_bias = 1.2
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+spot_range = 14.0
+spot_attenuation = 1.2
+spot_angle = 20.0
+spot_angle_attenuation = 1.6
+
+[node name="GuardFlashlightOuter" type="SpotLight3D" parent="CameraPivot/GuardFlashlight"]
+light_color = Color(0.92, 0.95, 1, 1)
+light_energy = 0.42
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+spot_range = 10.5
+spot_attenuation = 1.4
+spot_angle = 44.0
+spot_angle_attenuation = 0.65
 
 [node name="ThrowOrigin" type="Marker3D" parent="CameraPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.6)

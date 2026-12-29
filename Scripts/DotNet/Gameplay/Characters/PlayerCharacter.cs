@@ -57,6 +57,8 @@ namespace Gameplay.Characters
         private HumanoidVisualController _humanoidVisual;
         private FirstPersonCombatAnimator _fpAnimator;
         private FootstepAudioController _footsteps;
+        private AudioStreamPlayer3D _flashlightAudio;
+        private AudioStream _flashlightClickClip;
         private Node3D _heldCerealVisual;
         private bool _hudVisible = true;
         private Vector3 _lastVisualPos;
@@ -135,6 +137,7 @@ namespace Gameplay.Characters
             _footsteps = GetNodeOrNull<FootstepAudioController>("FootstepAudio");
             _fpAnimator = GetNodeOrNull<FirstPersonCombatAnimator>("CameraPivot/FirstPersonHands");
             _fpAnimator?.Bind(this, _melee);
+            SetupFlashlightAudio();
 
             GameSettings.EnsureLoaded();
             ApplyUserSettings();
@@ -343,13 +346,46 @@ namespace Gameplay.Characters
             }
         }
 
+        private void SetupFlashlightAudio()
+        {
+            foreach (string ext in new[] { ".ogg", ".wav", ".mp3" })
+            {
+                string path = "res://Assets/Audio/SFX/flashlight_toggle" + ext;
+                if (ResourceLoader.Exists(path))
+                {
+                    _flashlightClickClip = ResourceLoader.Load<AudioStream>(path);
+                    break;
+                }
+            }
+
+            _flashlightAudio = new AudioStreamPlayer3D
+            {
+                Name = "FlashlightClickAudio",
+                Stream = _flashlightClickClip,
+                Bus = "SFX",
+                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
+                MaxDistance = 9f,
+                UnitSize = 1.8f,
+                VolumeDb = -8f
+            };
+            if (_cameraPivot != null) _cameraPivot.AddChild(_flashlightAudio);
+            else AddChild(_flashlightAudio);
+        }
+
         [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
         public void RpcSetFlashlight(bool on)
         {
+            bool changed = on != FlashlightOn;
             FlashlightOn = on;
             if (_guardFlashlight != null)
             {
                 _guardFlashlight.Visible = on && Team == TeamRole.Guard && !IsDead;
+            }
+            if (changed && Team == TeamRole.Guard && !IsDead && _flashlightAudio != null && _flashlightClickClip != null
+                && !string.Equals(DisplayServer.GetName(), "headless", System.StringComparison.OrdinalIgnoreCase))
+            {
+                _flashlightAudio.PitchScale = on ? 1.06f : 0.92f;
+                _flashlightAudio.Play();
             }
         }
 
@@ -412,10 +448,10 @@ namespace Gameplay.Characters
                 _humanoidVisual?.ConfigureKidFirstPersonBody(kidFp);
                 if (_fpAnimator != null)
                 {
-                    _fpAnimator.Visible = !kidFp && _hudVisible && !IsDead;
+                    _fpAnimator.Visible = _hudVisible && !IsDead;
                 }
             }
-            _fpAnimator?.ApplyTeamColor(cfg.BaseColor);
+            _fpAnimator?.ApplyTeamStyle(newTeam, cfg.BaseColor);
             _airSpeedCap = _walkSpeed;
 
             if (_cameraPivot != null)
@@ -515,7 +551,7 @@ namespace Gameplay.Characters
             if (IsMultiplayerAuthority())
             {
                 if (_hudLayer != null) _hudLayer.Visible = visible;
-                if (_fpAnimator != null) _fpAnimator.Visible = visible && !IsDead && Team != TeamRole.Kid;
+                if (_fpAnimator != null) _fpAnimator.Visible = visible && !IsDead;
                 RefreshHeldCerealVisual();
             }
         }
@@ -787,6 +823,7 @@ namespace Gameplay.Characters
 
                 _humanoidVisual?.SetAppearance(combatColor, IsMultiplayerAuthority() ? 1f : visAlpha, visible: true);
                 _humanoidVisual?.SetActionState(IsPointing, HasArtifact, _cameraPivot != null ? _cameraPivot.Rotation.X : 0f, _melee);
+                _humanoidVisual?.UpdateTorsoTurnInPlace(GlobalRotation.Y, horizSpeed, dt);
                 _humanoidVisual?.UpdateAnimation(
                     horizSpeed,
                     IsMultiplayerAuthority() ? IsOnFloor() : true,

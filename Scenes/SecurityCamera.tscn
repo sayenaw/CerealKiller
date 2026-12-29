@@ -33,4 +33,5 @@ spot_range = 18.0
 spot_attenuation = 0.75
 spot_angle = 42.0
 shadow_enabled = true
-shadow_bias = 0.05
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
