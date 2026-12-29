@@ -28,8 +28,9 @@ fov = 105.0
 [node name="VisionCone" type="SpotLight3D" parent="Head"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, -0.44)
 light_color = Color(0.88, 0.96, 1, 1)
-light_energy = 16.0
-spot_range = 24.0
-spot_attenuation = 0.45
+light_energy = 4.5
+spot_range = 18.0
+spot_attenuation = 0.75
 spot_angle = 42.0
 shadow_enabled = true
+shadow_bias = 0.05

@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/Transporter.cs" id="1_script"]
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Mint.tres" id="2_mint"]
@@ -6,7 +6,15 @@
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Berry.tres" id="4_berry"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Transporter"]
-size = Vector3(2.5, 2.5, 2.5)
+size = Vector3(2.6, 2.5, 2.6)
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_Body"]
+radius = 1.05
+height = 2.4
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_Chute"]
+radius = 0.42
+height = 3.2
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_Base"]
 material = ExtResource("2_mint")
@@ -78,8 +86,20 @@ mesh = SubResource("CylinderMesh_PipeSide")
 [node name="PortalLight" type="OmniLight3D" parent="Visuals"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 light_color = Color(0.25, 0.9, 1, 1)
-light_energy = 2.4
-omni_range = 6.0
+light_energy = 0.65
+omni_range = 5.5
+shadow_enabled = true
+shadow_bias = 0.06
+
+[node name="SolidCollider" type="StaticBody3D" parent="."]
+
+[node name="BodyShape" type="CollisionShape3D" parent="SolidCollider"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("CylinderShape3D_Body")
+
+[node name="ChuteShape" type="CollisionShape3D" parent="SolidCollider"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 0)
+shape = SubResource("CylinderShape3D_Chute")
 
 [node name="Area3D" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)

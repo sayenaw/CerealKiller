@@ -5,10 +5,12 @@ namespace Gameplay.Environment
 {
     public partial class SecurityCamera : Node3D
     {
-        [Export] public float RotationSpeed = 30f;
+        [Export] public float IdleRotationSpeed = 12f;
+        [Export] public float ManualRotationSpeed = 42f;
+        [Export] public float PauseAtEndsDuration = 2.6f;
         [Export] public float MaxRotation = 45f;
         [Export] public float VisionConeAngle = 42f;
-        [Export] public float VisionRange = 24f;
+        [Export] public float VisionRange = 18f;
         [Export] public float CameraFov = 105f;
         [Export] public bool AutoCloseOnDetect = false;
         [Export] public HackableDoor LinkedDoor;
@@ -21,6 +23,7 @@ namespace Gameplay.Environment
         private SpotLight3D _visionCone;
         private Camera3D _subCamera;
         private float _currentRotation = 0f;
+        private float _endPauseTimer = 0f;
         private int _direction = 1;
 
         public override void _Ready()
@@ -33,9 +36,11 @@ namespace Gameplay.Environment
             {
                 _visionCone.SpotAngle = VisionConeAngle;
                 _visionCone.SpotRange = VisionRange;
-                _visionCone.LightEnergy = 16.0f;
-                _visionCone.SpotAttenuation = 0.45f;
+                _visionCone.LightEnergy = 4.5f;
+                _visionCone.SpotAttenuation = 0.75f;
+                _visionCone.LightColor = new Color(0.88f, 0.96f, 1.0f);
                 _visionCone.ShadowEnabled = true;
+                _visionCone.ShadowBias = 0.05f;
             }
             if (_subCamera != null)
             {
@@ -50,22 +55,30 @@ namespace Gameplay.Environment
         public override void _Process(double delta)
         {
             if (_cameraHead == null) return;
+            float dt = (float)delta;
 
             if (IsManuallyControlled)
             {
+                _endPauseTimer = 0f;
                 float moveInput = Input.GetAxis("move_left", "move_right");
-                _currentRotation -= moveInput * RotationSpeed * (float)delta;
+                _currentRotation -= moveInput * ManualRotationSpeed * dt;
                 _currentRotation = Mathf.Clamp(_currentRotation, -MaxRotation, MaxRotation);
+            }
+            else if (_endPauseTimer > 0f)
+            {
+                _endPauseTimer -= dt;
             }
             else
             {
-                float rotStep = RotationSpeed * (float)delta * _direction;
+                float edgeFactor = Mathf.Clamp((MaxRotation - Mathf.Abs(_currentRotation)) / 10f, 0.35f, 1.0f);
+                float rotStep = IdleRotationSpeed * edgeFactor * dt * _direction;
                 _currentRotation += rotStep;
 
                 if (Mathf.Abs(_currentRotation) >= MaxRotation)
                 {
-                    _direction *= -1;
                     _currentRotation = Mathf.Clamp(_currentRotation, -MaxRotation, MaxRotation);
+                    _direction *= -1;
+                    _endPauseTimer = PauseAtEndsDuration;
                 }
             }
 
@@ -126,7 +139,7 @@ namespace Gameplay.Environment
             if (_visionCone == null) return;
             _visionCone.LightColor = isAlerted
                 ? new Color(1.0f, 0.25f, 0.2f)
-                : new Color(0.85f, 0.96f, 1.0f);
+                : new Color(0.88f, 0.96f, 1.0f);
         }
     }
 }

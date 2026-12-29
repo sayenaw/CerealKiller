@@ -27,6 +27,7 @@ namespace Gameplay.UI
         private Button _mainFactoryBtn;
         private PanelContainer _howToPanel;
         private PanelContainer _multiplayerPanel;
+        private SettingsPanel _settingsPanel;
 
         private LineEdit _ipField;
         private LineEdit _portField;
@@ -230,6 +231,7 @@ namespace Gameplay.UI
                 if (show)
                 {
                     _howToPanel.Visible = false;
+                    if (_settingsPanel != null) _settingsPanel.Visible = false;
                     RefreshSteamBadge();
                     if (!_steamRefreshedOnce && NetworkManager.Instance?.Steam?.IsAvailable == true)
                     {
@@ -245,9 +247,30 @@ namespace Gameplay.UI
             {
                 bool show = !_howToPanel.Visible;
                 _howToPanel.Visible = show;
-                if (show) _multiplayerPanel.Visible = false;
+                if (show)
+                {
+                    _multiplayerPanel.Visible = false;
+                    if (_settingsPanel != null) _settingsPanel.Visible = false;
+                }
             };
             btnStack.AddChild(howBtn);
+
+            var settingsBtn = CreateButton("Settings", SoftOat, TextCocoa, new Vector2(0f, 42f), 19);
+            settingsBtn.Pressed += () =>
+            {
+                bool show = !_settingsPanel.Visible;
+                if (show)
+                {
+                    _multiplayerPanel.Visible = false;
+                    _howToPanel.Visible = false;
+                    _settingsPanel.Open();
+                }
+                else
+                {
+                    _settingsPanel.Visible = false;
+                }
+            };
+            btnStack.AddChild(settingsBtn);
 
             var quitBtn = CreateButton("Quit", SoftOat, TextMocha, new Vector2(0f, 40f), 18);
             quitBtn.Pressed += () => GetTree().Quit();
@@ -268,6 +291,9 @@ namespace Gameplay.UI
             _multiplayerPanel = CreateMultiplayerPanel();
             _multiplayerPanel.Visible = false;
             rightCol.AddChild(_multiplayerPanel);
+
+            _settingsPanel = new SettingsPanel { Visible = false };
+            rightCol.AddChild(_settingsPanel);
         }
 
         private PanelContainer CreateHowToPanel()

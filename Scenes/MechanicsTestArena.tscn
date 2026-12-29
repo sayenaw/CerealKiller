@@ -20,10 +20,10 @@
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulWall_CoralStripe.tres" id="18_wall_coral"]
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulCeiling_SkyCream.tres" id="19_ceil_sky"]
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulTrim_HazardYellow.tres" id="20_hazard"]
-[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Blue.tres" id="21_p_blue"]
-[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Mint.tres" id="22_p_mint"]
-[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Yellow.tres" id="23_p_yellow"]
-[ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Berry.tres" id="24_p_berry"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/GuidePipe_Blue.tres" id="21_p_blue"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/GuidePipe_Mint.tres" id="22_p_mint"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/GuidePipe_Yellow.tres" id="23_p_yellow"]
+[ext_resource type="Material" path="res://Assets/Materials/Colorful/GuidePipe_Berry.tres" id="24_p_berry"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Conveyor/conveyor-long-stripe-sides.glb" id="25_conv"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Conveyor/cover-stripe-hopper.glb" id="26_hopper"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Conveyor/scanner-high.glb" id="27_scanner"]
@@ -86,13 +86,14 @@
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Wall_Window_Wide.glb" id="84_pp_win"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Column_Wide.glb" id="85_pp_col"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Red_Door.glb" id="86_pp_rdoor"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/MintGG/cafe-bistro-table.glb" id="87_bistro"]
 
 [sub_resource type="Environment" id="Environment_dusk"]
 background_mode = 1
 background_color = Color(0.1, 0.13, 0.22, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.5, 0.64, 0.78, 1)
-ambient_light_energy = 0.7
+ambient_light_energy = 0.22
 tonemap_mode = 2
 adjustment_enabled = true
 adjustment_brightness = 1.04
@@ -356,26 +357,38 @@ pixel_size = 0.008
 
 [node name="FillSW" type="OmniLight3D" parent="Environment/WarmFillLights"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 6.2, 4)
-light_color = Color(1, 0.94, 0.82, 1)
-light_energy = 1.6
+light_color = Color(1, 0.74, 0.36, 1)
+light_energy = 0.68
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 1.4
 omni_range = 18.0
 
 [node name="FillSE" type="OmniLight3D" parent="Environment/WarmFillLights"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6.2, 4)
-light_color = Color(0.88, 0.96, 1, 1)
-light_energy = 1.6
+light_color = Color(1, 0.72, 0.34, 1)
+light_energy = 0.68
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 1.4
 omni_range = 18.0
 
 [node name="FillNW" type="OmniLight3D" parent="Environment/WarmFillLights"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 6.2, -12)
-light_color = Color(0.92, 1, 0.92, 1)
-light_energy = 1.5
+light_color = Color(1, 0.7, 0.32, 1)
+light_energy = 0.65
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 1.4
 omni_range = 18.0
 
 [node name="FillGuard" type="OmniLight3D" parent="Environment/WarmFillLights"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 5.5, -14)
-light_color = Color(1, 0.9, 0.72, 1)
-light_energy = 1.7
+light_color = Color(1, 0.68, 0.3, 1)
+light_energy = 0.72
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 1.4
 omni_range = 16.0
 
 [node name="TransporterA" parent="Environment" unique_id=159294621 node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("3_transporter")]
@@ -765,9 +778,24 @@ text = "Control Panel
 font_size = 34
 outline_size = 8
 
+[node name="Showcase_CafeBistroTable" parent="Environment/FactoryDecor/NewAssetsShowcase" instance=ExtResource("87_bistro")]
+transform = Transform3D(0.46, 0, 0, 0, 0.46, 0, 0, 0, 0.46, 5.8, 0.941, 3.8)
+
+[node name="Label" type="Label3D" parent="Environment/FactoryDecor/NewAssetsShowcase/Showcase_CafeBistroTable"]
+transform = Transform3D(2.17, 0, 0, 0, 2.17, 0, 0, 0, 2.17, 0, 2.1, 0)
+billboard = 1
+font = ExtResource("12_font")
+modulate = Color(1, 0.98, 0.85, 1)
+outline_modulate = Color(0.1, 0.1, 0.1, 1)
+text = "Cafe Bistro Table
+(Mint.gg)"
+font_size = 34
+outline_size = 8
+
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="Environment" unique_id=365278624]
 transform = Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75, 0.433013, 0, 10, 0)
-light_energy = 0.48
+light_color = Color(1, 0.84, 0.6, 1)
+light_energy = 0.08
 shadow_enabled = true
 
 [node name="Spawns" type="Node3D" parent="." unique_id=1444555666]

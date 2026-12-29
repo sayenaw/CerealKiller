@@ -363,7 +363,8 @@ namespace Gameplay.Testing
                 }
                 UpdateModeLabel();
             }
-            _humanoidVisual?.UpdateAnimation(horizSpeed, IsOnFloor(), animCrouching, animSprinting, _combat, isDead: false);
+            bool dummyOnFloor = Mode == DummyMode.HideSpotPatrol ? IsOnFloor() : true;
+            _humanoidVisual?.UpdateAnimation(horizSpeed, dummyOnFloor, animCrouching, animSprinting, _combat, isDead: false);
 
             if (_combat == null || MatchManager.IsRoundOver) return;
 

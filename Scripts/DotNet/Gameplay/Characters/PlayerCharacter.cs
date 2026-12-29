@@ -1,8 +1,10 @@
 using Godot;
+using Gameplay.Audio;
 using Gameplay.Combat;
 using Gameplay.Items;
 using Gameplay.Match;
 using Gameplay.Multiplayer;
+using Gameplay.Settings;
 using Gameplay.Teams;
 using Gameplay.UI;
 
@@ -14,6 +16,8 @@ namespace Gameplay.Characters
         [Export] public bool IsLocked = false;
         [Export] public bool IsCrouchPressed = false;
         [Export] public bool IsSprintPressed = false;
+        [Export] public bool IsPointing { get; set; } = false;
+        [Export] public bool FlashlightOn { get; set; } = false;
         [Export] public Node3D HoldPoint;
         [Export] public float HideFadeDuration = 0.65f;
         [Export] public float GravityMultiplier = 2.0f;
@@ -52,14 +56,20 @@ namespace Gameplay.Characters
         private StandardMaterial3D _mat;
         private HumanoidVisualController _humanoidVisual;
         private FirstPersonCombatAnimator _fpAnimator;
+        private FootstepAudioController _footsteps;
         private Node3D _heldCerealVisual;
         private bool _hudVisible = true;
         private Vector3 _lastVisualPos;
         private Label3D _overheadLabel;
 
         private float _baseFov = 75f;
-        private float _sprintFov = 90f;
+        private float _sprintFov = 87f;
         private float _visibilityProgress = 1f;
+        private float _camBobPhase = 0f;
+        private float _camOffsetY = 0f;
+        private float _camPitchKick = 0f;
+        private bool _wasOnFloor = true;
+        private float _prevAirVelY = 0f;
 
         private MeleeCombat _melee;
         private ThrowingSystem _throwing;
@@ -122,8 +132,13 @@ namespace Gameplay.Characters
             _melee = GetNodeOrNull<MeleeCombat>("MeleeCombat");
             _throwing = GetNodeOrNull<ThrowingSystem>("ThrowingSystem");
             _healthSystem = GetNodeOrNull<HealthSystem>("HealthSystem");
+            _footsteps = GetNodeOrNull<FootstepAudioController>("FootstepAudio");
             _fpAnimator = GetNodeOrNull<FirstPersonCombatAnimator>("CameraPivot/FirstPersonHands");
             _fpAnimator?.Bind(this, _melee);
+
+            GameSettings.EnsureLoaded();
+            ApplyUserSettings();
+            GameSettings.SettingsChanged += ApplyUserSettings;
 
             _teamLabel = GetNodeOrNull<Label>("HUD/Margin/VBox/TeamLabel");
             _healthBar = GetNodeOrNull<ProgressBar>("HUD/Margin/VBox/HealthBar");
@@ -183,6 +198,18 @@ namespace Gameplay.Characters
             {
                 NetworkManager.Instance?.CallDeferred(nameof(NetworkManager.RequestPlayerSnapshot), myPid);
             }
+        }
+
+        public override void _ExitTree()
+        {
+            GameSettings.SettingsChanged -= ApplyUserSettings;
+        }
+
+        private void ApplyUserSettings()
+        {
+            _baseFov = GameSettings.Fov;
+            _sprintFov = _baseFov + 12f;
+            MouseSensitivity = GameSettings.MouseSensitivity;
         }
 
         public override void _Notification(int what)
@@ -309,9 +336,20 @@ namespace Gameplay.Characters
                 RpcId(peerId, nameof(RpcSyncHealth), _healthSystem.CurrentHealth, _healthSystem.MaxHealth);
             }
             RpcId(peerId, nameof(RpcSyncHidden), IsHidden);
+            RpcId(peerId, nameof(RpcSetFlashlight), FlashlightOn);
             if (IsDead)
             {
                 RpcId(peerId, nameof(RpcSyncDeath));
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcSetFlashlight(bool on)
+        {
+            FlashlightOn = on;
+            if (_guardFlashlight != null)
+            {
+                _guardFlashlight.Visible = on && Team == TeamRole.Guard && !IsDead;
             }
         }
 
@@ -368,6 +406,15 @@ namespace Gameplay.Characters
             }
 
             _humanoidVisual?.ApplyTeamVisual(newTeam, _standHeight);
+            if (IsMultiplayerAuthority())
+            {
+                bool kidFp = newTeam == TeamRole.Kid;
+                _humanoidVisual?.ConfigureKidFirstPersonBody(kidFp);
+                if (_fpAnimator != null)
+                {
+                    _fpAnimator.Visible = !kidFp && _hudVisible && !IsDead;
+                }
+            }
             _fpAnimator?.ApplyTeamColor(cfg.BaseColor);
             _airSpeedCap = _walkSpeed;
 
@@ -418,9 +465,10 @@ namespace Gameplay.Characters
 
         public void SetFlashlightActive(bool active)
         {
+            FlashlightOn = active && Team == TeamRole.Guard && !IsDead;
             if (_guardFlashlight != null)
             {
-                _guardFlashlight.Visible = active && Team == TeamRole.Guard && !IsDead;
+                _guardFlashlight.Visible = FlashlightOn;
             }
         }
 
@@ -467,7 +515,7 @@ namespace Gameplay.Characters
             if (IsMultiplayerAuthority())
             {
                 if (_hudLayer != null) _hudLayer.Visible = visible;
-                if (_fpAnimator != null) _fpAnimator.Visible = visible && !IsDead;
+                if (_fpAnimator != null) _fpAnimator.Visible = visible && !IsDead && Team != TeamRole.Kid;
                 RefreshHeldCerealVisual();
             }
         }
@@ -738,6 +786,7 @@ namespace Gameplay.Characters
                 _lastVisualPos = GlobalPosition;
 
                 _humanoidVisual?.SetAppearance(combatColor, IsMultiplayerAuthority() ? 1f : visAlpha, visible: true);
+                _humanoidVisual?.SetActionState(IsPointing, HasArtifact, _cameraPivot != null ? _cameraPivot.Rotation.X : 0f, _melee);
                 _humanoidVisual?.UpdateAnimation(
                     horizSpeed,
                     IsMultiplayerAuthority() ? IsOnFloor() : true,
@@ -819,6 +868,9 @@ namespace Gameplay.Characters
                     CurrentStamina -= 10f;
                     jumpedThisFrame = true;
                     _airSpeedCap = Mathf.Max(_walkSpeed, new Vector2(newVelocity.X, newVelocity.Z).Length());
+                    _camOffsetY += 0.035f * GameSettings.CameraShakeScale;
+                    _camPitchKick += 0.018f * GameSettings.CameraShakeScale;
+                    _footsteps?.NotifyJump();
                 }
             }
             else
@@ -870,7 +922,37 @@ namespace Gameplay.Characters
 
             MoveAndSlide();
 
+            bool landedThisFrame = !_wasOnFloor && IsOnFloor();
+            if (landedThisFrame)
+            {
+                float impact = Mathf.Abs(_prevAirVelY);
+                if (impact > 2.2f)
+                {
+                    float kick = Mathf.Clamp(impact / 14f, 0.25f, 1.0f) * GameSettings.CameraShakeScale;
+                    _camOffsetY -= Mathf.Lerp(0.04f, 0.11f, kick);
+                    _camPitchKick -= 0.025f * kick;
+                    _footsteps?.NotifyLand(impact);
+                }
+            }
+            _wasOnFloor = IsOnFloor();
+            if (!IsOnFloor()) _prevAirVelY = Velocity.Y;
+            else _prevAirVelY = 0f;
+
+            UpdateCameraMotion(dt, IsOnFloor(), IsSprintPressed && !IsCrouchPressed && CurrentStamina > 0f, IsCrouchPressed, new Vector2(Velocity.X, Velocity.Z).Length());
+
             bool isOnline = IsOnlinePeer;
+
+            // Guard flashlight toggle with [T]
+            if (Team == TeamRole.Guard && Input.IsActionJustPressed("toggle_flashlight"))
+            {
+                bool nextOn = !FlashlightOn;
+                if (isOnline) Rpc(nameof(RpcSetFlashlight), nextOn);
+                else RpcSetFlashlight(nextOn);
+            }
+
+            // Right-click pointing when empty-handed
+            bool canPoint = !HasArtifact && !isStunned && !IsDead && (_melee == null || (!_melee.IsWindingUp && !_melee.IsParrying));
+            IsPointing = canPoint && Input.IsActionPressed("throw");
 
             if (_melee != null)
             {
@@ -922,6 +1004,36 @@ namespace Gameplay.Characters
                     }
                 }
             }
+        }
+
+        private void UpdateCameraMotion(float dt, bool onFloor, bool isSprinting, bool isCrouching, float horizSpeed)
+        {
+            if (_camera == null) return;
+
+            float shakeScale = GameSettings.CameraShakeScale;
+            float targetBobX = 0f;
+            float targetBobY = 0f;
+
+            if (onFloor && horizSpeed > 0.25f && shakeScale > 0.01f)
+            {
+                float freq = isCrouching ? 5.0f : (isSprinting && horizSpeed > 4.5f ? 11.0f : 7.2f);
+                float ampY = (isCrouching ? 0.008f : (isSprinting && horizSpeed > 4.5f ? 0.035f : 0.015f)) * shakeScale;
+                float ampX = (isCrouching ? 0.004f : (isSprinting && horizSpeed > 4.5f ? 0.016f : 0.007f)) * shakeScale;
+                _camBobPhase += dt * freq;
+                targetBobY = Mathf.Sin(_camBobPhase) * ampY;
+                targetBobX = Mathf.Cos(_camBobPhase * 0.5f) * ampX;
+            }
+            else
+            {
+                _camBobPhase = 0f;
+            }
+
+            _camOffsetY = Mathf.Lerp(_camOffsetY, 0f, Mathf.Clamp(dt * 12f, 0f, 1f));
+            _camPitchKick = Mathf.Lerp(_camPitchKick, 0f, Mathf.Clamp(dt * 10f, 0f, 1f));
+
+            Vector3 targetPos = new(targetBobX, targetBobY + _camOffsetY, 0f);
+            _camera.Position = _camera.Position.Lerp(targetPos, Mathf.Clamp(dt * 16f, 0f, 1f));
+            _camera.Rotation = new Vector3(_camPitchKick, 0f, 0f);
         }
     }
 }

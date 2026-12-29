@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Gameplay.Characters;
 using Gameplay.Match;
 using Gameplay.Multiplayer.Steam;
+using Gameplay.Settings;
 using Gameplay.Teams;
 using Gameplay.Testing;
 
@@ -40,6 +41,7 @@ namespace Gameplay.Multiplayer
 
         public override void _Ready()
         {
+            GameSettings.EnsureLoaded();
             _playerScene = ResourceLoader.Load<PackedScene>("res://Scenes/PlayerPrefab.tscn");
             AttachMultiplayerHooks();
 

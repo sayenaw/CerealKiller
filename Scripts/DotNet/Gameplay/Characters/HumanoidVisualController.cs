@@ -30,9 +30,26 @@ namespace Gameplay.Characters
         private int _boneForearmL = -1;
         private int _boneUpperArmR = -1;
         private int _boneForearmR = -1;
+        private int _boneHandR = -1;
+        private int _boneHead = -1;
+        private int _boneNeck = -1;
+        private int _boneMid1R = -1;
+        private int _boneMid2R = -1;
+        private int _boneMid3R = -1;
+        private int _boneRing1R = -1;
+        private int _boneRing2R = -1;
+        private int _bonePinky1R = -1;
+        private int _bonePinky2R = -1;
+        private int _boneThumb1R = -1;
 
         private TeamRole? _activeTeamModel = null;
         private bool _isLocalFirstPerson = false;
+        private bool _isKidFirstPersonBody = false;
+        private bool _isPointing = false;
+        private bool _hasArtifact = false;
+        private float _cameraPitchRad = 0f;
+        private float _pointBlend = 0f;
+        private MeleeCombat _lastMelee;
         private Color _lastColor = new(0.96f, 0.50f, 0.14f);
         private float _lastAlpha = 1f;
         private bool _lastVisible = true;
@@ -97,13 +114,24 @@ namespace Gameplay.Characters
                 _boneForearmL = FindFirstBone(_skeleton, "DEF-forearm.L", "forearm_stretch.l");
                 _boneUpperArmR = FindFirstBone(_skeleton, "DEF-upper_arm.R", "arm_stretch.r");
                 _boneForearmR = FindFirstBone(_skeleton, "DEF-forearm.R", "forearm_stretch.r");
+                _boneHandR = FindFirstBone(_skeleton, "DEF-hand.R", "hand.r");
+                _boneHead = FindFirstBone(_skeleton, "DEF-head", "head.x");
+                _boneNeck = FindFirstBone(_skeleton, "DEF-neck", "neck.x");
+                _boneMid1R = FindFirstBone(_skeleton, "middle1.r");
+                _boneMid2R = FindFirstBone(_skeleton, "middle2.r");
+                _boneMid3R = FindFirstBone(_skeleton, "middle3.r");
+                _boneRing1R = FindFirstBone(_skeleton, "ring1.r");
+                _boneRing2R = FindFirstBone(_skeleton, "ring2.r");
+                _bonePinky1R = FindFirstBone(_skeleton, "pinky1.r");
+                _bonePinky2R = FindFirstBone(_skeleton, "pinky2.r");
+                _boneThumb1R = FindFirstBone(_skeleton, "thumb1.r");
             }
             else
             {
-                _boneUpperArmL = -1;
-                _boneForearmL = -1;
-                _boneUpperArmR = -1;
-                _boneForearmR = -1;
+                _boneUpperArmL = _boneForearmL = _boneUpperArmR = _boneForearmR = -1;
+                _boneHandR = _boneHead = _boneNeck = -1;
+                _boneMid1R = _boneMid2R = _boneMid3R = -1;
+                _boneRing1R = _boneRing2R = _bonePinky1R = _bonePinky2R = _boneThumb1R = -1;
             }
 
             if (_mat != null)
@@ -251,7 +279,7 @@ namespace Gameplay.Characters
         public void ConfigureLocalFirstPerson(bool isLocalFirstPerson)
         {
             _isLocalFirstPerson = isLocalFirstPerson;
-            uint layer = isLocalFirstPerson ? 2u : 1u;
+            uint layer = (isLocalFirstPerson && !_isKidFirstPersonBody) ? 2u : 1u;
             for (int i = 0; i < _meshes.Count; i++)
             {
                 _meshes[i].Layers = layer;
@@ -260,6 +288,28 @@ namespace Gameplay.Characters
             {
                 _parryShieldArc.Layers = layer;
             }
+        }
+
+        public void ConfigureKidFirstPersonBody(bool enabled)
+        {
+            _isKidFirstPersonBody = enabled;
+            Position = enabled ? new Vector3(0f, 0f, 0.14f) : Vector3.Zero;
+
+            if (!enabled && _skeleton != null)
+            {
+                if (_boneHead >= 0) _skeleton.SetBonePoseScale(_boneHead, Vector3.One);
+                if (_boneNeck >= 0) _skeleton.SetBonePoseScale(_boneNeck, Vector3.One);
+            }
+
+            ConfigureLocalFirstPerson(_isLocalFirstPerson);
+        }
+
+        public void SetActionState(bool isPointing, bool hasArtifact, float cameraPitchRad, MeleeCombat melee)
+        {
+            _isPointing = isPointing;
+            _hasArtifact = hasArtifact;
+            _cameraPitchRad = cameraPitchRad;
+            _lastMelee = melee;
         }
 
         public void ApplyTeamScale(float targetStandHeight)
@@ -312,6 +362,9 @@ namespace Gameplay.Characters
         {
             float dt = (float)delta;
             _parryBlend = Mathf.MoveToward(_parryBlend, _isParryingPose && !_wasDead ? 1f : 0f, dt * 10f);
+            bool wantPoint = _isPointing && !_hasArtifact && !_wasDead && !_isParryingPose
+                && (_lastMelee == null || (!_lastMelee.IsWindingUp && !_lastMelee.IsStunned));
+            _pointBlend = Mathf.MoveToward(_pointBlend, wantPoint ? 1f : 0f, dt * 12f);
 
             if (_parryShieldArc != null)
             {
@@ -328,13 +381,65 @@ namespace Gameplay.Characters
                 }
             }
 
+            if (_skeleton == null) return;
+
+            // True first-person Kid body: shrink head/neck so camera never clips inside pigtails/face
+            if (_isKidFirstPersonBody)
+            {
+                if (_boneHead >= 0) _skeleton.SetBonePoseScale(_boneHead, Vector3.One * 0.001f);
+                if (_boneNeck >= 0) _skeleton.SetBonePoseScale(_boneNeck, Vector3.One * 0.001f);
+            }
+            else
+            {
+                if (_boneHead >= 0) _skeleton.SetBonePoseScale(_boneHead, Vector3.One);
+                if (_boneNeck >= 0) _skeleton.SetBonePoseScale(_boneNeck, Vector3.One);
+            }
+
             // Smoothly overlay raised crossed-forearms X-block parry pose onto the humanoid skeleton
-            if (_skeleton != null && _parryBlend > 0.001f)
+            if (_parryBlend > 0.001f)
             {
                 ApplyBlendedBoneRot(_boneUpperArmL, Quaternion.FromEuler(new Vector3(1.15f, -0.35f, -0.55f)), _parryBlend);
                 ApplyBlendedBoneRot(_boneForearmL, Quaternion.FromEuler(new Vector3(0.45f, 0.15f, -1.25f)), _parryBlend);
                 ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(1.15f, 0.35f, 0.55f)), _parryBlend);
                 ApplyBlendedBoneRot(_boneForearmR, Quaternion.FromEuler(new Vector3(0.45f, -0.15f, 1.25f)), _parryBlend);
+            }
+
+            // Right-click pointing gesture (works in BOTH 1st-person Kid and 3rd-person for everyone)
+            if (_pointBlend > 0.001f)
+            {
+                float pitchAdj = Mathf.Clamp(_cameraPitchRad, -0.9f, 0.9f);
+                ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(1.38f - pitchAdj * 0.65f, 0.12f, 0.10f)), _pointBlend);
+                ApplyBlendedBoneRot(_boneForearmR, Quaternion.FromEuler(new Vector3(0.18f, 0.0f, 0.05f)), _pointBlend);
+                ApplyBlendedBoneRot(_boneHandR, Quaternion.FromEuler(new Vector3(-0.08f, 0.0f, 0.0f)), _pointBlend);
+                // Curl other fingers while leaving pointer straight
+                ApplyBlendedBoneRot(_boneRing1R, Quaternion.FromEuler(new Vector3(1.25f, 0f, 0f)), _pointBlend);
+                ApplyBlendedBoneRot(_boneRing2R, Quaternion.FromEuler(new Vector3(1.1f, 0f, 0f)), _pointBlend);
+                ApplyBlendedBoneRot(_bonePinky1R, Quaternion.FromEuler(new Vector3(1.25f, 0f, 0f)), _pointBlend);
+                ApplyBlendedBoneRot(_bonePinky2R, Quaternion.FromEuler(new Vector3(1.1f, 0f, 0f)), _pointBlend);
+                ApplyBlendedBoneRot(_boneThumb1R, Quaternion.FromEuler(new Vector3(0.65f, 0f, -0.45f)), _pointBlend);
+                ApplyBlendedBoneRot(_boneMid1R, Quaternion.Identity, _pointBlend);
+                ApplyBlendedBoneRot(_boneMid2R, Quaternion.Identity, _pointBlend);
+                ApplyBlendedBoneRot(_boneMid3R, Quaternion.Identity, _pointBlend);
+            }
+            else if (_isKidFirstPersonBody && !_wasDead && _parryBlend < 0.05f)
+            {
+                // Lower Kid arms gently while empty-handed idle, raise slightly during attacks/carry
+                bool combatActive = _lastMelee != null && (_lastMelee.IsWindingUp || _lastMelee.IsLightAttacking || _heavyFollowThroughTimer > 0f);
+                if (combatActive)
+                {
+                    ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(0.95f - _cameraPitchRad * 0.4f, 0.15f, -0.10f)), 0.72f);
+                    ApplyBlendedBoneRot(_boneForearmR, Quaternion.FromEuler(new Vector3(0.45f, 0f, 0.15f)), 0.65f);
+                }
+                else if (_hasArtifact)
+                {
+                    ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(0.85f, -0.15f, 0.18f)), 0.65f);
+                    ApplyBlendedBoneRot(_boneForearmR, Quaternion.FromEuler(new Vector3(0.55f, 0f, -0.25f)), 0.65f);
+                }
+                else
+                {
+                    ApplyBlendedBoneRot(_boneUpperArmL, Quaternion.FromEuler(new Vector3(-0.22f, 0f, -0.06f)), 0.45f);
+                    ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(-0.22f, 0f, 0.06f)), 0.45f);
+                }
             }
         }
 

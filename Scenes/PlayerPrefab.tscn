@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Characters/PlayerCharacter.cs" id="1_player"]
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Combat/HealthSystem.cs" id="2_health"]
@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://Assets/Models/Characters/Humanoid/AnimationLibrary_Godot_Standard.gltf" id="6_hummodel"]
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Characters/FirstPersonCombatAnimator.cs" id="7_fphands"]
 [ext_resource type="PackedScene" path="res://Scenes/CerealBoxVisual.tscn" id="8_cerealvis"]
+[ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Audio/FootstepAudioController.cs" id="9_footsteps"]
+[ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Audio/ProximityVoiceChat.cs" id="10_voice"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_Player"]
 
@@ -27,6 +29,12 @@ properties/3/replication_mode = 2
 properties/4/path = NodePath(".:IsSprintPressed")
 properties/4/spawn = true
 properties/4/replication_mode = 2
+properties/5/path = NodePath(".:IsPointing")
+properties/5/spawn = true
+properties/5/replication_mode = 2
+properties/6/path = NodePath(".:FlashlightOn")
+properties/6/spawn = true
+properties/6/replication_mode = 2
 
 [node name="PlayerCharacter" type="CharacterBody3D" node_paths=PackedStringArray("HoldPoint")]
 script = ExtResource("1_player")
@@ -60,11 +68,13 @@ script = ExtResource("7_fphands")
 
 [node name="GuardFlashlight" type="SpotLight3D" parent="CameraPivot"]
 visible = false
-light_color = Color(1, 0.96, 0.88, 1)
-light_energy = 8.0
-spot_range = 18.0
-spot_angle = 36.0
+light_color = Color(0.95, 0.97, 1, 1)
+light_energy = 3.2
+spot_range = 14.0
+spot_angle = 32.0
 shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
 
 [node name="ThrowOrigin" type="Marker3D" parent="CameraPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.6)
@@ -141,3 +151,15 @@ show_percentage = false
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_Player")
+
+[node name="FootstepAudio" type="Node3D" parent="."]
+script = ExtResource("9_footsteps")
+
+[node name="VoiceChat" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+script = ExtResource("10_voice")
+
+[node name="VoicePlayer3D" type="AudioStreamPlayer3D" parent="VoiceChat"]
+bus = &"Voice"
+max_distance = 20.0
+unit_size = 3.2

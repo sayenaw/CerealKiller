@@ -2,12 +2,14 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Gameplay.Audio;
 using Gameplay.Characters;
 using Gameplay.Combat;
 using Gameplay.Environment;
 using Gameplay.Items;
 using Gameplay.Match;
 using Gameplay.Multiplayer;
+using Gameplay.Settings;
 using Gameplay.Teams;
 
 namespace Gameplay.Testing
@@ -120,8 +122,16 @@ namespace Gameplay.Testing
             AssertTrue(artifact != null, "Single CerealArtifact active");
             AssertTrue(door != null && hideSpot != null && transporterA != null, "Environment nodes present");
 
-            // 1. Zero AudioStreamPlayer nodes in scene tree
-            AssertTrue(!HasAnyAudioNode(GetTree().Root), "Zero AudioStreamPlayer nodes in tree");
+            // 1. Audio buses, proximity footsteps, ambient & voice chat wired
+            bool busesOk = AudioServer.GetBusIndex("SFX") >= 0
+                && AudioServer.GetBusIndex("Ambient") >= 0
+                && AudioServer.GetBusIndex("Voice") >= 0
+                && AudioServer.GetBusIndex("VoiceOccluded") >= 0
+                && AudioServer.GetBusIndex("MicCapture") >= 0;
+            AssertTrue(busesOk, "Audio buses (SFX, Ambient, Voice, VoiceOccluded, MicCapture) configured");
+            AssertTrue(match.GetNodeOrNull<FactoryAmbientAudio>("FactoryAmbientAudio") != null, "FactoryAmbientAudio active on MatchManager");
+            AssertTrue(player.GetNodeOrNull<FootstepAudioController>("FootstepAudio") != null, "FootstepAudioController wired on Player");
+            AssertTrue(player.GetNodeOrNull<ProximityVoiceChat>("VoiceChat") != null, "ProximityVoiceChat wired on Player");
 
             // 2. Top MatchHUD has ONLY stopwatch (no ProgressBar)
             var matchHud = match.GetNodeOrNull<CanvasLayer>("MatchHUD");
@@ -144,7 +154,11 @@ namespace Gameplay.Testing
             AssertTrue(TeamConfig.Guard.MaxStamina > TeamConfig.Kid.MaxStamina, "Guards have more stamina than Kids");
             AssertTrue(player.GravityMultiplier >= 1.8f && TeamConfig.Kid.JumpVelocity > 6.5f, "Heavier gravity & crisp jump configured");
             var flashlight = player.GetNodeOrNull<SpotLight3D>("CameraPivot/GuardFlashlight");
-            AssertTrue(flashlight != null && flashlight.Visible, "Guard flashlight active in Phase 1 dark");
+            AssertTrue(flashlight != null && flashlight.Visible && flashlight.LightEnergy <= 4.0f, $"Guard flashlight active & toned down in Phase 1 dark ({flashlight?.LightEnergy:F1})");
+            player.RpcSetFlashlight(false);
+            AssertTrue(!player.FlashlightOn && !flashlight.Visible, "Guard flashlight toggles OFF cleanly");
+            player.RpcSetFlashlight(true);
+            AssertTrue(player.FlashlightOn && flashlight.Visible, "Guard flashlight toggles ON cleanly");
 
             player.ApplyTeam(TeamRole.Kid);
             AssertTrue(flashlight != null && !flashlight.Visible, "Kid flashlight disabled");
@@ -383,6 +397,29 @@ namespace Gameplay.Testing
             await WaitFrames(2);
             AssertTrue(worldBoxVis != null && worldBoxVis.Visible && heldBoxVis != null && !heldBoxVis.Visible,
                 "Dropping cereal restores world BoxVisual and hides HeldCerealVisual");
+
+            // 21. Phase 1 duration, Transporter solid collider, auto prop collisions, slower cameras, Kid FP body, Settings
+            AssertTrue(Mathf.IsEqualApprox(match.Phase1Duration, 120f), "Phase 1 lights-on delay is 120s (2 minutes)");
+            AssertTrue(transporterA.GetNodeOrNull<StaticBody3D>("SolidCollider") != null, "Transporter has solid StaticBody3D collider");
+            AssertTrue(PropCollisionGenerator.LastGeneratedCount > 0, $"PropCollisionGenerator created colliders ({PropCollisionGenerator.LastGeneratedCount})");
+            var dummyStair = new Node3D { Name = "Stairs_Open" };
+            AssertTrue(PropCollisionGenerator.ShouldSkipSubtree(dummyStair), "PropCollisionGenerator skips staircase props");
+            dummyStair.Free();
+
+            var secCam = arena.GetNodeOrNull<SecurityCamera>("Environment/SecurityCamera");
+            AssertTrue(secCam != null && secCam.IdleRotationSpeed <= 15f && secCam.PauseAtEndsDuration >= 2.0f,
+                $"SecurityCamera slowed ({secCam?.IdleRotationSpeed} deg/s, pause {secCam?.PauseAtEndsDuration}s)");
+
+            player.ApplyTeam(TeamRole.Kid);
+            var vr = player.GetNodeOrNull<Node3D>("VisualRoot");
+            AssertTrue(vr != null && vr.Position.Z > 0.05f, $"Kid true first-person body offset active (Z={vr?.Position.Z:F2})");
+            player.ApplyTeam(TeamRole.Guard);
+            AssertTrue(vr != null && Mathf.IsZeroApprox(vr.Position.Z), "Switching to Guard restores standard FP offset");
+            player.ApplyTeam(TeamRole.Kid);
+
+            GameSettings.EnsureLoaded();
+            GameSettings.Save();
+            AssertTrue(GameSettings.Resolutions.Length >= 3, "GameSettings loaded & saved cleanly");
         }
 
         private async Task RunNetHostTests()

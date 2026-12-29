@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using Gameplay.Audio;
 using Gameplay.Characters;
 using Gameplay.Environment;
 using Gameplay.Items;
@@ -19,7 +20,7 @@ namespace Gameplay.Match
         public static bool IsRoundOver => Instance != null && Instance.State == MatchState.RoundOver;
         public static bool IsDarkPhase => Instance == null || Instance.CurrentPhase == LightingPhase.Phase1Dark;
 
-        [Export] public float Phase1Duration = 60f;
+        [Export] public float Phase1Duration = 120f;
         [Export] public float GuardSecureDuration = 10f;
         [Export] public float BaseGuardRespawnTime = 4f;
         [Export] public float GuardRespawnScalePerMinute = 4f;
@@ -49,6 +50,7 @@ namespace Gameplay.Match
         private float _clockSyncTimer = 0f;
         private float _localRespawnBannerTimer = 0f;
         private bool _localPlayerEliminatedBanner = false;
+        private FactoryAmbientAudio _ambientAudio;
 
         // Top UI — Stopwatch ONLY (no bars, no extra details)
         private CanvasLayer _hudLayer;
@@ -82,10 +84,14 @@ namespace Gameplay.Match
             PlayersContainer ??= GetParent()?.GetNodeOrNull<Node3D>("Players");
             CollectSpawnPoints();
             CollectPhase2Lights();
+            PropCollisionGenerator.EnsurePropCollisions(GetParent());
+
+            _ambientAudio = new FactoryAmbientAudio { Name = "FactoryAmbientAudio" };
+            AddChild(_ambientAudio);
 
             BuildMatchHud();
             ApplyLightingInstant();
-            UpdateGuardFlashlights();
+            UpdateGuardFlashlights(forceResetToDefault: true);
 
             NetworkManager.Instance?.OnArenaReady(GetParent(), PlayersContainer);
         }
@@ -716,8 +722,9 @@ namespace Gameplay.Match
             }
         }
 
-        private void UpdateGuardFlashlights()
+        private void UpdateGuardFlashlights(bool forceResetToDefault = false)
         {
+            if (!forceResetToDefault) return;
             bool dark = CurrentPhase == LightingPhase.Phase1Dark;
             var players = GetTree().GetNodesInGroup("Players");
             for (int i = 0; i < players.Count; i++)
@@ -733,17 +740,17 @@ namespace Gameplay.Match
         {
             if (CurrentPhase == LightingPhase.Phase2LightsOn)
             {
-                return (1.35f, 0.88f, new Color(0.96f, 0.93f, 0.87f));
+                return (0.26f, 0.26f, new Color(0.95f, 0.76f, 0.48f));
             }
 
             PlayerCharacter local = GetLocalPlayer();
             bool kidNightVision = local != null && local.Team == TeamRole.Kid;
             if (kidNightVision)
             {
-                return (0.48f, 0.70f, new Color(0.50f, 0.64f, 0.78f));
+                return (0.08f, 0.22f, new Color(0.28f, 0.38f, 0.48f));
             }
 
-            return (0.18f, 0.24f, new Color(0.20f, 0.26f, 0.42f));
+            return (0.02f, 0.04f, new Color(0.14f, 0.18f, 0.28f));
         }
 
         private void ApplyLightingInstant()
@@ -786,6 +793,8 @@ namespace Gameplay.Match
                     light.LightEnergy = Mathf.Lerp(light.LightEnergy, baseEnergy * p2Target, t);
                 }
             }
+
+            _ambientAudio?.SetPhase(CurrentPhase == LightingPhase.Phase2LightsOn, dt);
         }
 
         private void UpdateStopwatchAndBanner()

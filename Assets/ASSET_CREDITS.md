@@ -74,3 +74,21 @@ Open `res://Scenes/AssetShowcase.tscn` to browse the Poly Haven library.
 - `res://Assets/Models/Stylized/CerealBoxes/README.txt` lists the two CC Attribution Sketchfab cereal box links for manual download (Sketchfab anonymous API returns HTTP 401):
   - [Cornflakes](https://sketchfab.com/3d-models/cornflakes-0c30ec1902474589a486c2826f6773b2) (CC BY 4.0)
   - [Cereal Box Game Prop](https://sketchfab.com/3d-models/cereal-box-game-prop-6067b40cce464a149cf80ab695287a21) (CC BY 4.0)
+
+---
+
+## 5. Additional Props & Audio (Added 2026-12-29)
+
+### Mint.gg — Cafe Bistro Table
+- `res://Assets/Models/Stylized/MintGG/cafe-bistro-table.glb` — [Mint.gg Cafe Bistro Table](https://mint.gg/free-3d-models/cafe-bistro-table)
+
+### Active Cereal Box Prop
+- `res://Assets/Models/Stylized/CerealBoxes/cereal_box_game_prop.glb` — Sketchfab [Cereal Box Game Prop](https://sketchfab.com/3d-models/cereal-box-game-prop-6067b40cce464a149cf80ab695287a21) (**CC BY 4.0** — credit original author)
+
+### Footsteps & Jump/Land Audio (`res://Assets/Audio/Footsteps/`)
+- **CC0 1.0** — [OpenGameArt: Footsteps (Leather, Cloth, Armor)](https://opengameart.org/content/footsteps-leather-cloth-armor) (`step_lth*` → `walk_01..04.ogg` & `land.ogg`, `step_metal*` → `run_01..04.ogg`, `step_cloth*` → `crouch_01..02.ogg` & `jump.ogg`).
+
+### Factory Ambient Audio (`res://Assets/Audio/Ambient/`)
+- `factory_phase2.ogg` — **CC0 1.0** — [OpenGameArt: Factory Ambiance](https://opengameart.org/content/factory-ambiance)
+- `factory_shutdown.wav` & `Candidates/ambient_machine1.wav`, `ambient_machine2.wav`, `fan_1.wav`, `Electric noise.wav` — **CC-BY** — [OpenGameArt: 12 Ambient Machine Sounds](https://opengameart.org/content/12-ambient-machine-sounds) (credit original author)
+- `Candidates/dark_factory.ogg` — **CC-BY** — [OpenGameArt: Dark Factory](https://opengameart.org/content/dark-factory) (credit original author)

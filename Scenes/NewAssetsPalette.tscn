@@ -2,6 +2,11 @@
 
 [ext_resource type="FontFile" path="res://Assets/Textures/UI/Chewy-Regular.ttf" id="font_chewy"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/MintGG/tall-wooden-side-table.glb" id="m_1"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/MintGG/cafe-bistro-table.glb" id="m_bistro"]
+[ext_resource type="PackedScene" path="res://Scenes/GuidePipes/GuidePipe_Berry.tscn" id="gp_berry"]
+[ext_resource type="PackedScene" path="res://Scenes/GuidePipes/GuidePipe_Yellow.tscn" id="gp_yellow"]
+[ext_resource type="PackedScene" path="res://Scenes/GuidePipes/GuidePipe_Mint.tscn" id="gp_mint"]
+[ext_resource type="PackedScene" path="res://Scenes/GuidePipes/GuidePipe_Blue.tscn" id="gp_blue"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-box-packer.glb" id="m_2"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-sorting-machine.glb" id="m_3"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-material-silo.glb" id="m_4"]
@@ -76,6 +81,33 @@ billboard = 1
 font = ExtResource("font_chewy")
 text = "tall-wooden-side-table"
 font_size = 32
+
+[node name="cafe_bistro_table" parent="MintGG" instance=ExtResource("m_bistro")]
+transform = Transform3D(0.46, 0, 0, 0, 0.46, 0, 0, 0, 0.46, 4.20, 0.44, 0.00)
+[node name="Label" type="Label3D" parent="MintGG/cafe_bistro_table"]
+transform = Transform3D(2.17, 0, 0, 0, 2.17, 0, 0, 0, 2.17, 0, 2.4, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "cafe-bistro-table"
+font_size = 32
+
+[node name="GuidePipes" type="Node3D" parent="."]
+[node name="RowTitle" type="Label3D" parent="GuidePipes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 3.2, 27.0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Ceiling Guide Pipes (Low Emission)"
+font_size = 56
+modulate = Color(1, 0.92, 0.3, 1)
+
+[node name="PipeBerry" parent="GuidePipes" instance=ExtResource("gp_berry")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 27.0)
+[node name="PipeYellow" parent="GuidePipes" instance=ExtResource("gp_yellow")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.0, 3.5, 27.0)
+[node name="PipeMint" parent="GuidePipes" instance=ExtResource("gp_mint")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.0, 3.5, 27.0)
+[node name="PipeBlue" parent="GuidePipes" instance=ExtResource("gp_blue")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.0, 3.5, 27.0)
 
 [node name="Grab3D_CozyFactory" type="Node3D" parent="."]
 [node name="RowTitle" type="Label3D" parent="Grab3D_CozyFactory"]

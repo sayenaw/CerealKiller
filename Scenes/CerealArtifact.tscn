@@ -8,7 +8,7 @@ bounce = 0.35
 friction = 0.65
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Artifact"]
-size = Vector3(0.35, 0.5, 0.2)
+size = Vector3(0.34, 0.52, 0.14)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Pickup"]
 size = Vector3(0.95, 0.95, 0.95)

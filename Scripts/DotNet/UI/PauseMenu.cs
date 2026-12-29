@@ -19,6 +19,8 @@ namespace Gameplay.UI
         private static readonly Color SoftOat = new(0.937f, 0.894f, 0.824f);
 
         private Control _root;
+        private PanelContainer _mainCard;
+        private SettingsPanel _settingsPanel;
         private Label _teamBadge;
         private Button _kidBtn;
         private Button _guardBtn;
@@ -68,6 +70,7 @@ namespace Gameplay.UI
             _root.AddChild(center);
 
             var panel = new PanelContainer { CustomMinimumSize = new Vector2(440f, 0f) };
+            _mainCard = panel;
             var panelStyle = new StyleBoxFlat
             {
                 BgColor = CardWhite,
@@ -182,19 +185,31 @@ namespace Gameplay.UI
             };
             vbox.AddChild(menuBtn);
 
+            var settingsBtn = CreateButton("Settings", SoftOat, TextCocoa, new Vector2(0f, 40f), 18);
+            settingsBtn.Pressed += () =>
+            {
+                _mainCard.Visible = false;
+                _settingsPanel.Open();
+            };
+            vbox.AddChild(settingsBtn);
+
             var quitBtn = CreateButton("Quit", SoftOat, TextMocha, new Vector2(0f, 38f), 17);
             quitBtn.Pressed += () => GetTree().Quit();
             vbox.AddChild(quitBtn);
 
             var controls = new Label
             {
-                Text = "WASD Move · Shift Sprint · Ctrl Crouch · Space Jump\nLMB Melee · F Parry · RMB Throw · E Terminal/Chute · Q Door",
+                Text = "WASD Move · Shift Sprint · Ctrl Crouch · Space Jump · T Flashlight · V PTT\nLMB Melee · F Parry · RMB Throw/Point · E Terminal/Chute · Q Door",
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Modulate = TextMocha
             };
             if (_bodyFont != null) controls.AddThemeFontOverride("font", _bodyFont);
             controls.AddThemeFontSizeOverride("font_size", 11);
             vbox.AddChild(controls);
+
+            _settingsPanel = new SettingsPanel { Visible = false };
+            _settingsPanel.Closed += () => { if (_mainCard != null) _mainCard.Visible = true; };
+            center.AddChild(_settingsPanel);
         }
 
         private Button CreateButton(string text, Color bgColor, Color fgColor, Vector2 minSize, int fontSize)
@@ -253,6 +268,8 @@ namespace Gameplay.UI
         {
             IsOpen = true;
             _root.Visible = true;
+            if (_mainCard != null) _mainCard.Visible = true;
+            if (_settingsPanel != null) _settingsPanel.Visible = false;
             Input.MouseMode = Input.MouseModeEnum.Visible;
 
             var player = GetLocalPlayer();

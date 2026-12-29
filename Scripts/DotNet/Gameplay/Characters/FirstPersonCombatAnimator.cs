@@ -10,6 +10,7 @@ namespace Gameplay.Characters
 
         private Node3D _leftArm;
         private Node3D _rightArm;
+        private MeshInstance3D _indexFinger;
         private MeshInstance3D _parryShield;
         private StandardMaterial3D _armMat;
         private StandardMaterial3D _cuffMat;
@@ -26,13 +27,14 @@ namespace Gameplay.Characters
         private float _parrySuccessTimer = 0f;
         private float _parryBlend = 0f;
         private float _windupBlend = 0f;
+        private float _pointBlend = 0f;
         private bool _bound = false;
 
-        // Rest poses relative to CameraPivot (facing -Z)
-        private static readonly Vector3 LeftRestPos = new(-0.34f, -0.34f, -0.44f);
-        private static readonly Vector3 LeftRestRot = new(0.22f, -0.18f, 0.12f);
-        private static readonly Vector3 RightRestPos = new(0.34f, -0.34f, -0.44f);
-        private static readonly Vector3 RightRestRot = new(0.22f, 0.18f, -0.12f);
+        // Rest poses lowered cleanly so hands stay down when idle
+        private static readonly Vector3 LeftRestPos = new(-0.36f, -0.52f, -0.40f);
+        private static readonly Vector3 LeftRestRot = new(0.32f, -0.18f, 0.12f);
+        private static readonly Vector3 RightRestPos = new(0.36f, -0.52f, -0.40f);
+        private static readonly Vector3 RightRestRot = new(0.32f, 0.18f, -0.12f);
 
         public override void _Ready()
         {
@@ -166,6 +168,21 @@ namespace Gameplay.Characters
             };
             root.AddChild(thumb);
 
+            if (!isLeft)
+            {
+                _indexFinger = new MeshInstance3D
+                {
+                    Name = "IndexFinger",
+                    Mesh = new CapsuleMesh { Radius = 0.017f, Height = 0.14f, RadialSegments = 8, Rings = 3 },
+                    MaterialOverride = _armMat,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    Position = new Vector3(-0.018f, 0.025f, -0.17f),
+                    Rotation = new Vector3(Mathf.Pi * 0.5f, 0f, 0f),
+                    Visible = false
+                };
+                root.AddChild(_indexFinger);
+            }
+
             return root;
         }
 
@@ -207,7 +224,7 @@ namespace Gameplay.Characters
                 return;
             }
 
-            if (_owner.IsDead)
+            if (_owner.IsDead || _owner.Team == Gameplay.Teams.TeamRole.Kid)
             {
                 Visible = false;
                 return;
@@ -248,9 +265,21 @@ namespace Gameplay.Characters
             bool isParrying = _melee != null && _melee.IsParrying;
             bool isWindingUp = _melee != null && _melee.IsWindingUp;
             bool isStunned = _melee != null && _melee.IsStunned;
+            bool isPointing = _owner.IsPointing && !_owner.HasArtifact && !isParrying && !isWindingUp && !isStunned;
 
             _parryBlend = Mathf.MoveToward(_parryBlend, isParrying ? 1f : 0f, dt * 11f);
             _windupBlend = Mathf.MoveToward(_windupBlend, isWindingUp ? 1f : 0f, dt * 8f);
+            _pointBlend = Mathf.MoveToward(_pointBlend, isPointing ? 1f : 0f, dt * 12f);
+
+            if (_pointBlend > 0.001f)
+            {
+                targetRPos = targetRPos.Lerp(new Vector3(0.18f, -0.14f, -0.66f), _pointBlend);
+                targetRRot = targetRRot.Lerp(new Vector3(0.02f, 0.10f, 0.0f), _pointBlend);
+            }
+            if (_indexFinger != null)
+            {
+                _indexFinger.Visible = _pointBlend > 0.15f;
+            }
 
             Color armTint = _baseColor;
             float emissionBoost = 0.14f;
