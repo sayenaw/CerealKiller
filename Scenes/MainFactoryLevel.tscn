@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://84qt3hl28pxr"]
 
 [ext_resource type="Material" path="res://Assets/Materials/Factory/FactoryCeiling_Office.tres" id="1_8174k"]
+[ext_resource type="Texture2D" uid="uid://bic0j7ctblu6t" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-assembler-machine_factory-assembler-machine_body_basecolor.jpg" id="1_c8612"]
 [ext_resource type="PackedScene" path="res://Scenes/Transporter.tscn" id="1_transporter"]
 [ext_resource type="PackedScene" path="res://Scenes/HideSpot.tscn" id="2_hidespot"]
 [ext_resource type="PackedScene" uid="uid://nyupxojr8p6p" path="res://Assets/Models/Stylized/MintGG/tall-wooden-side-table.glb" id="2_yy03s"]
@@ -15,20 +16,35 @@
 [ext_resource type="Script" uid="uid://rcw1t1d1ikwu" path="res://Scripts/DotNet/Gameplay/Match/MatchManager.cs" id="9_match"]
 [ext_resource type="PackedScene" uid="uid://tdt4bc4cwy1r" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Grey_Door.glb" id="9_tj6q8"]
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulFloor_CheckeredGuard.tres" id="11_floor_guard"]
+[ext_resource type="PackedScene" uid="uid://cmgh5ud6f3wsl" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-box-packer.glb" id="11_ij68d"]
+[ext_resource type="PackedScene" uid="uid://bwbvtpc2lqcai" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-conveyor-bridge.glb" id="12_bwf8y"]
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulWall_ButterCream.tres" id="12_wall_cream"]
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulWall_MintPop.tres" id="13_wall_mint"]
+[ext_resource type="PackedScene" uid="uid://ccqc1ixw6voyw" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-conveyor-curve.glb" id="13_xh6ht"]
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulWall_SkyTiles.tres" id="14_wall_sky"]
+[ext_resource type="PackedScene" uid="uid://d10db5whx70q0" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-conveyor-end-stop.glb" id="14_wedkn"]
+[ext_resource type="PackedScene" uid="uid://d000vv4dppr8j" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-conveyor-incline.glb" id="15_c3u8q"]
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulCeiling_SkyCream.tres" id="15_ceil_sky"]
+[ext_resource type="PackedScene" uid="uid://5gcy37h6nmc3" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-conveyor-merger.glb" id="16_36hir"]
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulTrim_HazardYellow.tres" id="16_hazard"]
+[ext_resource type="PackedScene" uid="uid://1akx6bgierf7" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-conveyor-splitter.glb" id="17_7ac6w"]
 [ext_resource type="PackedScene" uid="uid://cmrk43sluopu1" path="res://Assets/Models/Stylized/Conveyor/conveyor-long-stripe-sides.glb" id="17_conv"]
 [ext_resource type="PackedScene" uid="uid://b867wyjib0xe4" path="res://Assets/Models/Stylized/Conveyor/cover-stripe-hopper.glb" id="18_hopper"]
+[ext_resource type="PackedScene" uid="uid://2v80tk683cve" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-conveyor-straight.glb" id="18_ryn18"]
 [ext_resource type="PackedScene" uid="uid://ccf5wnw7wsqmc" path="res://Assets/Models/Stylized/Conveyor/robot-arm-a.glb" id="19_arma"]
+[ext_resource type="PackedScene" uid="uid://bfsm2fi3pcjkl" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-cutting-station.glb" id="19_ntdyf"]
 [ext_resource type="PackedScene" uid="uid://caq6gwku6jnwx" path="res://Assets/Models/Stylized/Restaurant/kitchentable_A_large_decorated.gltf" id="20_ktable"]
+[ext_resource type="PackedScene" uid="uid://cmo4fc56aywj6" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-floor-tile-module.glb" id="20_urohy"]
+[ext_resource type="PackedScene" uid="uid://dkyn8d4dmbgw3" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-liquid-tank-pair.glb" id="21_7iqtf"]
 [ext_resource type="PackedScene" uid="uid://bcny7p53mycg8" path="res://Assets/Models/Stylized/Restaurant/fridge_A_decorated.gltf" id="21_fridge"]
+[ext_resource type="PackedScene" uid="uid://0f4xy1ciugbm" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-material-silo.glb" id="22_aes14"]
 [ext_resource type="PackedScene" uid="uid://cmu7uux2hpe3s" path="res://Assets/Models/Stylized/Restaurant/crate.gltf" id="22_crate"]
 [ext_resource type="PackedScene" uid="uid://c48x1nx2ec3na" path="res://Assets/Models/Stylized/Furniture/couch_pillows.gltf" id="23_couch"]
+[ext_resource type="PackedScene" uid="uid://pasd21swwcb7" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-material-spawner.glb" id="23_gc0p6"]
+[ext_resource type="PackedScene" uid="uid://dnlplpe8lywei" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-paint-booth.glb" id="24_sap2k"]
 [ext_resource type="PackedScene" uid="uid://buba26ym00432" path="res://Assets/Models/Stylized/Furniture/shelf_B_large_decorated.gltf" id="24_shelf"]
 [ext_resource type="PackedScene" uid="uid://dcoe5y12xhkfj" path="res://Assets/Models/Stylized/PrototypeBits/Barrel_A.gltf" id="25_barrel"]
+[ext_resource type="PackedScene" uid="uid://brrp1wbjlbw6w" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-pallet-empty-stack.glb" id="25_poiy2"]
 [ext_resource type="PackedScene" uid="uid://cdk4i2k2tt54v" path="res://Assets/Models/Stylized/PrototypeBits/Box_A.gltf" id="26_box"]
 [ext_resource type="PackedScene" uid="uid://dtmhyxu6mhstw" path="res://Assets/Models/Factory/Toys/rubber_duck_toy/rubber_duck_toy_1k.gltf" id="27_duck"]
 [ext_resource type="PackedScene" uid="uid://dhegbrgxnhef3" path="res://Assets/Models/Stylized/MintGG/cafe-bistro-table.glb" id="28_bistro"]
@@ -45,6 +61,9 @@ adjustment_enabled = true
 adjustment_brightness = 1.04
 adjustment_saturation = 1.2
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kf3l0"]
+albedo_texture = ExtResource("1_c8612")
+
 [node name="MainFactoryLevel" type="Node3D" unique_id=1839184434]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1695435060]
@@ -58,6 +77,7 @@ use_collision = true
 
 [node name="Floor_Main" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=868627702]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.16958094, 0.007892132, -14.271156)
+material_override = SubResource("StandardMaterial3D_kf3l0")
 size = Vector3(60, 1, 78.52612)
 material = ExtResource("1_8174k")
 
@@ -140,8 +160,8 @@ size = Vector3(1, 9.916016, 15.229706)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_West10" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=920925425]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6710944, 4.6524525, 1.1546612)
-size = Vector3(0.2, 8.407, 19.332)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6710944, 4.6524525, 1.5914211)
+size = Vector3(0.2, 8.407, 18.45848)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_West11" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=738238592]
@@ -250,8 +270,8 @@ size = Vector3(1, 8, 77.20947)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_East2" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1541150179]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.43946075, 3.5467386, -23.54808)
-size = Vector3(1, 6.116211, 31.459625)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.43946075, 3.5467386, -23.389122)
+size = Vector3(1, 6.116211, 31.777542)
 material = ExtResource("12_wall_cream")
 
 [node name="DividerWall_Hallway" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1921792537]
@@ -451,7 +471,7 @@ operation = 2
 size = Vector3(0.3, 2.5, 2.5)
 
 [node name="KidVentCutout_Example" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=161543854]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.29097193, 1.25, -35.211678)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.29097193, 1.25, -37.152557)
 operation = 2
 size = Vector3(1.6145264, 1.55, 1.6)
 
@@ -502,7 +522,7 @@ transform = Transform3D(-1.1276312, 0, -0.41042426, 0, 1.2, 0, 0.41042426, 0, -1
 transform = Transform3D(-1.1276312, 0, -0.41042426, 0, 1.2, 0, 0.41042426, 0, -1.1276312, -16.323273, 0.48461342, -7.8767266)
 
 [node name="factory-assembler-machine2" parent="Geometry/LevelCSG" unique_id=1504167682 instance=ExtResource("8_4b7h0")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.249423, 0.5078945, -14.5418625)
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 12.723112, 0.5078945, -16.1506)
 
 [node name="Root Scene" parent="Geometry/LevelCSG" unique_id=1837604042 instance=ExtResource("9_tj6q8")]
 transform = Transform3D(-0.41042417, 0, 1.1276312, 0, 1.2, 0, -1.1276312, 0, -0.41042417, -8.647998, 0.50905824, -46.29768)
@@ -516,14 +536,98 @@ transform = Transform3D(0.4104242, 0, -1.1276312, 0, 1.2, 0, 1.1276312, 0, 0.410
 [node name="Root Scene2" parent="Geometry/LevelCSG" unique_id=1627124317 instance=ExtResource("9_tj6q8")]
 transform = Transform3D(0.4104242, 0, 1.1276312, 0, 1.2, 0, -1.1276312, 0, 0.4104242, -8.851409, 0.48365134, -43.979523)
 
+[node name="factory-box-packer2" parent="Geometry/LevelCSG" unique_id=2029914522 instance=ExtResource("11_ij68d")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 6.286303, 0.5078945, -13.160532)
+
+[node name="factory-conveyor-bridge2" parent="Geometry/LevelCSG" unique_id=826235847 instance=ExtResource("12_bwf8y")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 1.4171972, 0.5078945, -19.647028)
+
+[node name="factory-conveyor-bridge3" parent="Geometry/LevelCSG" unique_id=673852625 instance=ExtResource("12_bwf8y")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 3.098904, 0.5078945, -19.657448)
+
+[node name="factory-conveyor-bridge4" parent="Geometry/LevelCSG" unique_id=962447196 instance=ExtResource("12_bwf8y")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 4.6159143, 0.5078945, -19.670267)
+
+[node name="factory-conveyor-bridge5" parent="Geometry/LevelCSG" unique_id=1743387965 instance=ExtResource("12_bwf8y")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 5.918959, 0.5078945, -19.683636)
+
+[node name="factory-conveyor-curve2" parent="Geometry/LevelCSG" unique_id=1943104657 instance=ExtResource("13_xh6ht")]
+transform = Transform3D(-6.556708e-08, 0, -1.5, 0, 1.5, 0, 1.5, 0, -6.556708e-08, 4.0430174, 0.48446947, -12.420211)
+
+[node name="factory-conveyor-curve4" parent="Geometry/LevelCSG" unique_id=769375774 instance=ExtResource("13_xh6ht")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 15.718494, 0.48446947, -15.409854)
+
+[node name="factory-conveyor-curve5" parent="Geometry/LevelCSG" unique_id=1639218134 instance=ExtResource("13_xh6ht")]
+transform = Transform3D(-6.556708e-08, 0, 1.5, 0, 1.5, 0, -1.5, 0, -6.556708e-08, 15.718494, 0.48446947, -19.737894)
+
+[node name="factory-conveyor-curve3" parent="Geometry/LevelCSG" unique_id=398256140 instance=ExtResource("13_xh6ht")]
+transform = Transform3D(-1.5, 0, -1.3113416e-07, 0, 1.5, 0, 1.3113416e-07, 0, -1.5, 4.03745, 0.48446947, -15.416911)
+
+[node name="factory-conveyor-end-stop2" parent="Geometry/LevelCSG" unique_id=1170691884 instance=ExtResource("14_wedkn")]
+transform = Transform3D(-1.5, 0, -2.2649371e-07, 0, 1.5, 0, 2.2649371e-07, 0, -1.5, 1.6562922, 2.0436008, -19.687096)
+
+[node name="factory-conveyor-incline2" parent="Geometry/LevelCSG" unique_id=1039949480 instance=ExtResource("15_c3u8q")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 9.263436, 0.50789475, -12.422245)
+
+[node name="factory-conveyor-merger2" parent="Geometry/LevelCSG" unique_id=335998387 instance=ExtResource("16_36hir")]
+transform = Transform3D(2.5, 0, 0, 0, 2.5, 0, 0, 0, 2.5, 2.3580246, 0.50789475, -17.409946)
+
+[node name="factory-conveyor-splitter2" parent="Geometry/LevelCSG" unique_id=61797643 instance=ExtResource("17_7ac6w")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 6.6359634, 0.5078945, -17.746508)
+
+[node name="factory-conveyor-splitter3" parent="Geometry/LevelCSG" unique_id=584560089 instance=ExtResource("17_7ac6w")]
+transform = Transform3D(-1.5, 0, -1.3113416e-07, 0, 1.5, 0, 1.3113416e-07, 0, -1.5, 8.766204, 0.5078945, -17.665472)
+
+[node name="factory-conveyor-straight2" parent="Geometry/LevelCSG" unique_id=1324502515 instance=ExtResource("18_ryn18")]
+transform = Transform3D(-6.556708e-08, 0, 1.5, 0, 1.5, 0, -1.5, 0, -6.556708e-08, 4.0420265, 0.48742533, -13.919539)
+
+[node name="factory-conveyor-straight3" parent="Geometry/LevelCSG" unique_id=1720133104 instance=ExtResource("18_ryn18")]
+transform = Transform3D(-6.556708e-08, 0, 1.5, 0, 1.5, 0, -1.5, 0, -6.556708e-08, 15.713825, 0.49791878, -18.329182)
+
+[node name="factory-conveyor-straight4" parent="Geometry/LevelCSG" unique_id=1163779201 instance=ExtResource("18_ryn18")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 5.4989505, 0.49791878, -15.413245)
+
+[node name="factory-conveyor-straight5" parent="Geometry/LevelCSG" unique_id=1437811392 instance=ExtResource("18_ryn18")]
+transform = Transform3D(-6.556708e-08, 0, 1.5, 0, 1.5, 0, -1.5, 0, -6.556708e-08, 15.7214985, 0.49791878, -16.859379)
+
+[node name="factory-conveyor-straight6" parent="Geometry/LevelCSG" unique_id=1885489580 instance=ExtResource("18_ryn18")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 6.977137, 0.49791878, -15.418754)
+
+[node name="factory-conveyor-straight8" parent="Geometry/LevelCSG" unique_id=1436321786 instance=ExtResource("18_ryn18")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 9.769295, 0.49791878, -15.408126)
+
+[node name="factory-conveyor-straight7" parent="Geometry/LevelCSG" unique_id=1264430879 instance=ExtResource("18_ryn18")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 8.352945, 0.49791878, -15.410944)
+
+[node name="factory-cutting-station2" parent="Geometry/LevelCSG" unique_id=960365694 instance=ExtResource("19_ntdyf")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 23.38988, 0.50789475, -22.09819)
+
+[node name="factory-floor-tile-module2" parent="Geometry/LevelCSG" unique_id=945349757 instance=ExtResource("20_urohy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9641936, 0.50789475, -19.777819)
+
+[node name="factory-liquid-tank-pair2" parent="Geometry/LevelCSG" unique_id=1629977757 instance=ExtResource("21_7iqtf")]
+transform = Transform3D(-1.1802075e-07, 0, 2.7, 0, 2.7, 0, -2.7, 0, -1.1802075e-07, 1.4903688, 0.50789475, -28.129492)
+
+[node name="factory-material-silo2" parent="Geometry/LevelCSG" unique_id=448277295 instance=ExtResource("22_aes14")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 13.482406, 0.50789404, -20.482416)
+
+[node name="factory-material-spawner2" parent="Geometry/LevelCSG" unique_id=425390342 instance=ExtResource("23_gc0p6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.87181, 0.5078943, -26.72957)
+
+[node name="factory-paint-booth2" parent="Geometry/LevelCSG" unique_id=1772870190 instance=ExtResource("24_sap2k")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.430424, 0.5078945, -29.703451)
+
+[node name="factory-pallet-empty-stack2" parent="Geometry/LevelCSG" unique_id=1737938584 instance=ExtResource("25_poiy2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6966605, 0.50789475, -35.91343)
+
 [node name="GuardRoomFloorAccent" type="CSGBox3D" parent="Geometry" unique_id=868445534]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.47723556, 0.51, -46.86927)
 size = Vector3(17.884766, 0.04, 14.471893)
 material = ExtResource("11_floor_guard")
 
 [node name="KidVentTrim" type="CSGBox3D" parent="Geometry" unique_id=677038201]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4694811, 1.8859558, -35.202934)
-size = Vector3(1.3299316, 0.2, 1.7256055)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1339469, 1.9319031, -37.243526)
+size = Vector3(0.001, 0.29189453, 1.5996143)
 material = ExtResource("16_hazard")
 
 [node name="Lights" type="Node3D" parent="." unique_id=311064437]
