@@ -204,9 +204,12 @@ namespace Gameplay.Environment
             if (IsManuallyControlled)
             {
                 _endPauseTimer = 0f;
-                float moveInput = Input.GetAxis("move_left", "move_right");
-                _currentRotation -= moveInput * ManualRotationSpeed * dt;
-                _currentRotation = Mathf.Clamp(_currentRotation, -MaxRotation, MaxRotation);
+                if (!Gameplay.UI.PauseMenu.IsOpen && !Gameplay.Match.MatchManager.IsInputFrozen)
+                {
+                    float moveInput = Input.GetAxis("move_left", "move_right");
+                    _currentRotation -= moveInput * ManualRotationSpeed * dt;
+                    _currentRotation = Mathf.Clamp(_currentRotation, -MaxRotation, MaxRotation);
+                }
             }
             else if (_endPauseTimer > 0f)
             {

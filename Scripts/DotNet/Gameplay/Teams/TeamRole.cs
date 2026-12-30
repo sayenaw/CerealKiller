@@ -120,5 +120,19 @@ namespace Gameplay.Teams
         public static int PreferredKidVariant { get; set; } = 0;   // 0 = Girl, 1 = Boy
         public static int PreferredGuardVariant { get; set; } = 0; // 0 = Sibil, 1 = Abroo
         public static string SelectedLevelPath { get; set; } = "res://Scenes/MechanicsTestArena.tscn";
+        public static string LocalPlayerNickname { get; set; } = "";
+        public static bool IsLobbyMatch { get; set; } = false;
+
+        public static string GetSafeNickname(string steamName)
+        {
+            string trimmed = (LocalPlayerNickname ?? "").Trim();
+            if (!string.IsNullOrEmpty(trimmed)) return trimmed.Length > 20 ? trimmed.Substring(0, 20) : trimmed;
+            string s = (steamName ?? "").Trim();
+            if (!string.IsNullOrEmpty(s) && !string.Equals(s, "Player", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return s.Length > 20 ? s.Substring(0, 20) : s;
+            }
+            return "Player";
+        }
     }
 }

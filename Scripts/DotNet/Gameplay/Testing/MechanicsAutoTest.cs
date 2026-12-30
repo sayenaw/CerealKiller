@@ -43,6 +43,8 @@ namespace Gameplay.Testing
                 if (Mode == "solo") await RunSoloTests();
                 else if (Mode == "net-host") await RunNetHostTests();
                 else if (Mode == "net-client") await RunNetClientTests();
+                else if (Mode == "lobby-host") await RunLobbyHostTests();
+                else if (Mode == "lobby-client") await RunLobbyClientTests();
                 else Fail($"Unknown autotest mode: {Mode}");
             }
             catch (Exception ex)
@@ -693,6 +695,219 @@ namespace Gameplay.Testing
             enhInst?.Free();
             AssertTrue(enhCams == 6 && enhHides == 8 && enhPipes >= 30,
                 $"MainFactoryLevel_Enhanced valid (cams={enhCams}, hideSpots={enhHides}, pipes={enhPipes})");
+
+            // 28. New multiplayer StartMenu, MultiplayerLobby, SpectatorCamera & Dead Guard CRT Overwatch
+            string mainSceneCfg = ProjectSettings.GetSetting("application/run/main_scene", "").AsString();
+            AssertTrue(mainSceneCfg == "res://Scenes/StartMenu.tscn", $"Startup scene is StartMenu.tscn ({mainSceneCfg})");
+
+            var startMenuScene = ResourceLoader.Load<PackedScene>("res://Scenes/StartMenu.tscn");
+            var startMenuInst = startMenuScene?.Instantiate();
+            AssertTrue(startMenuInst is Gameplay.UI.StartMenu, "StartMenu.tscn instantiates StartMenu cleanly");
+            startMenuInst?.Free();
+
+            var lobbyScene = ResourceLoader.Load<PackedScene>("res://Scenes/MultiplayerLobby.tscn");
+            var lobbyInst = lobbyScene?.Instantiate();
+            AssertTrue(lobbyInst is Gameplay.UI.MultiplayerLobby, "MultiplayerLobby.tscn instantiates MultiplayerLobby cleanly");
+            lobbyInst?.Free();
+
+            // SpectatorCameraController 3P/1P toggle
+            var spec = SpectatorCameraController.Instance;
+            AssertTrue(spec != null, "SpectatorCameraController active on MatchManager");
+            player.ApplyTeam(TeamRole.Kid);
+            bool specStarted = spec != null && spec.StartSpectating(player);
+            AssertTrue(specStarted && spec.IsSpectating && !spec.IsFirstPersonMode, "SpectatorCamera attaches to alive Kid in 3P orbit");
+            spec?.ToggleViewMode();
+            AssertTrue(spec != null && spec.IsFirstPersonMode, "SpectatorCamera toggles cleanly to 1P POV");
+            spec?.StopSpectating(restorePlayerCamera: true);
+            AssertTrue(spec != null && !spec.IsSpectating, "SpectatorCamera stops cleanly");
+
+            // Dead Guard remote SecurityTerminal monitor stays active while dead & exits on respawn
+            player.ApplyTeam(TeamRole.Guard);
+            pHealth.TakeDamage(999f);
+            await WaitFrames(3);
+            AssertTrue(player.IsDead && SecurityTerminal.IsAnyDeadGuardMonitorActive, "Dead Guard automatically enters CRT remote SecurityTerminal overwatch");
+            player.RespawnAt(pPosBackup);
+            await WaitFrames(3);
+            AssertTrue(!player.IsDead && !SecurityTerminal.IsAnyDeadGuardMonitorActive, "Respawning Guard exits remote SecurityTerminal monitor cleanly");
+            match.RequestRestartRound();
+            await WaitFrames(2);
+        }
+
+        private async Task RunLobbyHostTests()
+        {
+            GD.Print("=== STARTING LOBBY + BO5 SERIES HOST AUTOTEST ===");
+            var nm = NetworkManager.Instance;
+            AssertTrue(nm != null, "NetworkManager active");
+            AssertTrue(nm.FlowMode == SessionFlowMode.LobbyWait, "Host entered LobbyWait mode");
+            AssertTrue(nm.LobbyRoster.Count == 1, $"Initial lobby roster has 1 player (got {nm.LobbyRoster.Count})");
+            AssertTrue(!nm.RequestStartLobbyMatch(), "Cannot start lobby match with only 1 player");
+
+            // Wait for Client to join lobby
+            float wait = 0f;
+            while (wait < 14f && nm.LobbyRoster.Count < 2)
+            {
+                await WaitFrames(4);
+                wait += (float)GetProcessDeltaTime();
+            }
+            AssertTrue(nm.LobbyRoster.Count == 2, $"Host sees 2 players in lobby (got {nm.LobbyRoster.Count})");
+
+            var hostInfo = nm.GetLobbyPlayer(1);
+            var clientInfo = nm.LobbyRoster[0].PeerId == 1 ? nm.LobbyRoster[1] : nm.LobbyRoster[0];
+            long clientId = clientInfo.PeerId;
+            AssertTrue(hostInfo != null && hostInfo.KidVariant == 0 && hostInfo.GuardVariant == 0, "Host holds Girl & Sibil skins");
+            AssertTrue(clientInfo.KidVariant != hostInfo.KidVariant && clientInfo.GuardVariant != hostInfo.GuardVariant,
+                $"Client auto-assigned non-duplicate skins (Kid={clientInfo.KidVariant}, Guard={clientInfo.GuardVariant})");
+            AssertTrue(!nm.CanPlayerSelectSkin(clientId, true, 0, out _), "Duplicate Kid skin (Girl) blocked for Client");
+            AssertTrue(!nm.CanPlayerSelectSkin(clientId, false, 0, out _), "Duplicate Guard skin (Sibil) blocked for Client");
+
+            // Change map to MechanicsTestArena for fast automated BO5 verification
+            nm.RequestChangeLobbyMap("res://Scenes/MechanicsTestArena.tscn");
+            await ToSignal(GetTree().CreateTimer(0.4f), SceneTreeTimer.SignalName.Timeout);
+
+            // Fast BO5 timers while verifying the real 30s multiplayer Guard respawn constant!
+            MatchManager.TestPreRoundDurationOverride = 0.8f;
+            MatchManager.TestIntermissionDurationOverride = 0.8f;
+
+            AssertTrue(nm.RequestStartLobbyMatch(), "Host started match with 2 players");
+
+            // Wait for MatchManager to finish loading MechanicsTestArena
+            wait = 0f;
+            while (wait < 10f && (MatchManager.Instance == null || GetTree().CurrentScene?.SceneFilePath != "res://Scenes/MechanicsTestArena.tscn"))
+            {
+                await WaitFrames(4);
+                wait += (float)GetProcessDeltaTime();
+            }
+            var mm = MatchManager.Instance;
+            AssertTrue(mm != null, "MatchManager loaded in MechanicsTestArena");
+            AssertTrue(Mathf.IsEqualApprox(mm.GetCurrentGuardRespawnDelay(), 30f),
+                $"Lobby match Guard respawn is fixed 30s (got {mm.GetCurrentGuardRespawnDelay():F1}s)");
+
+            // Wait for both players to spawn and PreRoundCountdown -> Playing
+            wait = 0f;
+            while (wait < 12f && (mm.State != MatchManager.MatchState.Playing || (mm.PlayersContainer?.GetChildCount() ?? 0) < 2))
+            {
+                await WaitFrames(4);
+                wait += (float)GetProcessDeltaTime();
+            }
+            AssertTrue(mm.State == MatchManager.MatchState.Playing, $"Countdown finished and match entered Playing (state={mm.State})");
+
+            var hostPc = mm.PlayersContainer.GetNodeOrNull<PlayerCharacter>("1");
+            var clientPc = mm.PlayersContainer.GetNodeOrNull<PlayerCharacter>(clientId.ToString());
+            AssertTrue(hostPc != null && clientPc != null && hostPc.Team != clientPc.Team,
+                $"Random balanced 1v1 teams assigned (Host={hostPc?.Team}, Client={clientPc?.Team})");
+
+            // Record initial roles & Squad A win test
+            TeamRole round1HostTeam = hostPc.Team;
+            int hostSquad = nm.GetLobbyPlayer(1).SquadId;
+            MatchManager.RoundWinner hostSquadWinRole = ((hostSquad == 0) == nm.SeriesSquadAIsKids)
+                ? MatchManager.RoundWinner.Kids : MatchManager.RoundWinner.Guards;
+
+            // Round 1 win (Host's squad wins -> 1-0)
+            mm.ForceEndRoundForTesting(hostSquadWinRole, "Autotest Round 1");
+            await WaitFrames(4);
+            int sA = nm.SeriesSquadAScore, sB = nm.SeriesSquadBScore;
+            AssertTrue(mm.State == MatchManager.MatchState.RoundOver && (hostSquad == 0 ? sA == 1 : sB == 1),
+                $"Round 1 ended cleanly (Score A={sA} B={sB})");
+
+            // Wait for auto-advance -> Round 2 Playing
+            wait = 0f;
+            while (wait < 8f && !(mm.State == MatchManager.MatchState.Playing && nm.SeriesRoundNumber == 2))
+            {
+                await WaitFrames(4);
+                wait += (float)GetProcessDeltaTime();
+            }
+            AssertTrue(nm.SeriesRoundNumber == 2 && mm.State == MatchManager.MatchState.Playing,
+                $"Auto-advanced to Round 2 Playing (R={nm.SeriesRoundNumber}, state={mm.State})");
+            AssertTrue(hostPc.Team == round1HostTeam, "Teams stayed SAME for Round 2 (swap happens after every 2 rounds)");
+
+            // Round 2 win (Host's squad wins again -> 2-0, triggers side swap next!)
+            mm.ForceEndRoundForTesting(hostSquadWinRole, "Autotest Round 2");
+            await WaitFrames(4);
+            sA = nm.SeriesSquadAScore; sB = nm.SeriesSquadBScore;
+            AssertTrue(mm.State == MatchManager.MatchState.RoundOver && (hostSquad == 0 ? sA == 2 : sB == 2),
+                $"Round 2 ended cleanly (Score A={sA} B={sB})");
+
+            // Wait for auto-advance -> Round 3 Playing WITH SIDES SWAPPED!
+            wait = 0f;
+            while (wait < 8f && !(mm.State == MatchManager.MatchState.Playing && nm.SeriesRoundNumber == 3))
+            {
+                await WaitFrames(4);
+                wait += (float)GetProcessDeltaTime();
+            }
+            AssertTrue(nm.SeriesRoundNumber == 3 && mm.State == MatchManager.MatchState.Playing,
+                $"Auto-advanced to Round 3 Playing (R={nm.SeriesRoundNumber}, state={mm.State})");
+            AssertTrue(hostPc.Team != round1HostTeam,
+                $"Sides SWAPPED for Round 3! (Round1={round1HostTeam} -> Round3={hostPc.Team})");
+            AssertTrue(hostSquad == 0 ? nm.SeriesSquadAScore == 2 : nm.SeriesSquadBScore == 2,
+                $"Squad score persisted across side swap (A={nm.SeriesSquadAScore}, B={nm.SeriesSquadBScore})");
+
+            // Round 3 win (Host's squad wins on swapped side -> 3-0 MATCH OVER!)
+            MatchManager.RoundWinner hostSquadSwappedWin = ((hostSquad == 0) == nm.SeriesSquadAIsKids)
+                ? MatchManager.RoundWinner.Kids : MatchManager.RoundWinner.Guards;
+            mm.ForceEndRoundForTesting(hostSquadSwappedWin, "Autotest Match Clinch!");
+            await WaitFrames(6);
+            AssertTrue(mm.State == MatchManager.MatchState.MatchOver, "First squad to 3 wins ends match (MatchOver)");
+
+            // Return to Lobby keeping peers connected!
+            nm.RequestReturnToLobby();
+            wait = 0f;
+            while (wait < 8f && GetTree().CurrentScene?.SceneFilePath != NetworkManager.LobbyScenePath)
+            {
+                await WaitFrames(4);
+                wait += (float)GetProcessDeltaTime();
+            }
+            await ToSignal(GetTree().CreateTimer(0.6f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(GetTree().CurrentScene?.SceneFilePath == NetworkManager.LobbyScenePath
+                && nm.FlowMode == SessionFlowMode.LobbyWait
+                && nm.LobbyRoster.Count == 2,
+                $"Returned to MultiplayerLobby still connected (roster={nm.LobbyRoster.Count})");
+        }
+
+        private async Task RunLobbyClientTests()
+        {
+            GD.Print("=== STARTING LOBBY + BO5 SERIES CLIENT AUTOTEST ===");
+            var nm = NetworkManager.Instance;
+            float wait = 0f;
+            while (wait < 14f && nm.LobbyRoster.Count < 2)
+            {
+                await WaitFrames(4);
+                wait += (float)GetProcessDeltaTime();
+            }
+            AssertTrue(nm.LobbyRoster.Count == 2, $"Client joined lobby & sees 2 players (got {nm.LobbyRoster.Count})");
+
+            // Verify map sync from host
+            wait = 0f;
+            while (wait < 8f && nm.LobbySelectedMapPath != "res://Scenes/MechanicsTestArena.tscn")
+            {
+                await WaitFrames(4);
+                wait += (float)GetProcessDeltaTime();
+            }
+            AssertTrue(nm.LobbySelectedMapPath == "res://Scenes/MechanicsTestArena.tscn",
+                $"Client received synced lobby map ({nm.LobbySelectedMapPath})");
+
+            // Wait for Host to start match & enter Playing
+            wait = 0f;
+            while (wait < 15f && (MatchManager.Instance == null || MatchManager.Instance.State != MatchManager.MatchState.Playing))
+            {
+                await WaitFrames(4);
+                wait += (float)GetProcessDeltaTime();
+            }
+            AssertTrue(MatchManager.Instance != null && MatchManager.Instance.State == MatchManager.MatchState.Playing,
+                "Client transitioned from Lobby -> Countdown -> Playing");
+
+            // Wait until Host returns everyone to Lobby after BO5 MatchOver
+            wait = 0f;
+            while (wait < 25f && !(GetTree().CurrentScene?.SceneFilePath == NetworkManager.LobbyScenePath && nm.FlowMode == SessionFlowMode.LobbyWait))
+            {
+                await WaitFrames(4);
+                wait += (float)GetProcessDeltaTime();
+            }
+            await ToSignal(GetTree().CreateTimer(0.4f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(GetTree().CurrentScene?.SceneFilePath == NetworkManager.LobbyScenePath
+                && nm.LobbyRoster.Count == 2,
+                $"Client returned to MultiplayerLobby still connected (roster={nm.LobbyRoster.Count})");
+            // Keep connection alive briefly so Host finishes its final roster=2 assertion before client quits
+            await ToSignal(GetTree().CreateTimer(1.5f), SceneTreeTimer.SignalName.Timeout);
         }
 
         private async Task RunNetHostTests()

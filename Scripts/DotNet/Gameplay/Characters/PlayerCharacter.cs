@@ -1,6 +1,7 @@
 using Godot;
 using Gameplay.Audio;
 using Gameplay.Combat;
+using Gameplay.Environment;
 using Gameplay.Items;
 using Gameplay.Match;
 using Gameplay.Multiplayer;
@@ -14,6 +15,7 @@ namespace Gameplay.Characters
     {
         [Export] public TeamRole Team { get; private set; } = TeamRole.Kid;
         [Export] public int CharacterVariant { get; set; } = 0;
+        [Export] public string DisplayName { get; set; } = "";
         [Export] public bool IsLocked = false;
         [Export] public bool IsCrouchPressed = false;
         [Export] public bool IsSprintPressed = false;
@@ -73,6 +75,8 @@ namespace Gameplay.Characters
         private float _camPitchKick = 0f;
         private bool _wasOnFloor = true;
         private float _prevAirVelY = 0f;
+        private int _lastAppliedVariant = -1;
+        private bool _preserveVariantInApplyTeam = false;
 
         private MeleeCombat _melee;
         private ThrowingSystem _throwing;
@@ -200,7 +204,16 @@ namespace Gameplay.Characters
 
             bool prevSuppress = _melee != null && _melee.SuppressSpawnBroadcast;
             if (_melee != null) _melee.SuppressSpawnBroadcast = true;
-            ApplyTeam(IsMultiplayerAuthority() ? GameSessionConfig.StartingTeam : Team, teleportToSpawn: false);
+            if (GameSessionConfig.IsLobbyMatch)
+            {
+                _preserveVariantInApplyTeam = true;
+                ApplyTeam(Team, teleportToSpawn: false);
+                _preserveVariantInApplyTeam = false;
+            }
+            else
+            {
+                ApplyTeam(IsMultiplayerAuthority() ? GameSessionConfig.StartingTeam : Team, teleportToSpawn: false);
+            }
             if (_melee != null) _melee.SuppressSpawnBroadcast = prevSuppress;
             UpdateCerealStatusLabel();
             UpdateOverheadLabel();
@@ -277,6 +290,31 @@ namespace Gameplay.Characters
             ApplyTeam(roleInt == (int)TeamRole.Guard ? TeamRole.Guard : TeamRole.Kid, teleportToSpawn: false);
         }
 
+        public void ApplyTeamAndProfile(TeamRole newTeam, int variantOverride, string displayName, bool teleportToSpawn = false)
+        {
+            if (!string.IsNullOrEmpty(displayName))
+            {
+                DisplayName = displayName;
+            }
+            if (variantOverride >= 0)
+            {
+                CharacterVariant = variantOverride;
+                _preserveVariantInApplyTeam = true;
+            }
+            ApplyTeam(newTeam, teleportToSpawn);
+            _preserveVariantInApplyTeam = false;
+            _lastAppliedVariant = CharacterVariant;
+            UpdateOverheadLabel();
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcApplyTeamAndProfile(int roleInt, int variantInt, string displayName)
+        {
+            if (!IsServerSender()) return;
+            TeamRole role = roleInt == (int)TeamRole.Guard ? TeamRole.Guard : TeamRole.Kid;
+            ApplyTeamAndProfile(role, variantInt, displayName, teleportToSpawn: false);
+        }
+
         public void BroadcastHealth(float current, float max)
         {
             if (_melee != null && _melee.SuppressSpawnBroadcast) return;
@@ -341,7 +379,7 @@ namespace Gameplay.Characters
         public void SendFullStateToPeer(long peerId)
         {
             if (!Multiplayer.IsServer()) return;
-            RpcId(peerId, nameof(RpcApplyTeam), (int)Team);
+            RpcId(peerId, nameof(RpcApplyTeamAndProfile), (int)Team, CharacterVariant, DisplayName ?? "");
             if (_healthSystem != null)
             {
                 RpcId(peerId, nameof(RpcSyncHealth), _healthSystem.CurrentHealth, _healthSystem.MaxHealth);
@@ -411,13 +449,14 @@ namespace Gameplay.Characters
             }
 
             Team = newTeam;
-            if (IsMultiplayerAuthority())
+            if (IsMultiplayerAuthority() && !_preserveVariantInApplyTeam)
             {
                 GameSessionConfig.StartingTeam = newTeam;
                 CharacterVariant = newTeam == TeamRole.Kid
                     ? GameSessionConfig.PreferredKidVariant
                     : GameSessionConfig.PreferredGuardVariant;
             }
+            _lastAppliedVariant = CharacterVariant;
 
             TeamPreset cfg = TeamConfig.Get(newTeam);
             _baseTeamColor = cfg.BaseColor;
@@ -528,7 +567,7 @@ namespace Gameplay.Characters
         public void RespawnAt(Vector3 pos)
         {
             IsDead = false;
-            IsLocked = false;
+            IsLocked = MatchManager.IsInputFrozen;
             IsHidden = false;
             _visibilityProgress = 1f;
             Velocity = Vector3.Zero;
@@ -548,7 +587,19 @@ namespace Gameplay.Characters
             }
             _humanoidVisual?.ResetToAlive();
             _humanoidVisual?.SetAppearance(_baseTeamColor, 1f, true);
-            if (_fpAnimator != null && IsMultiplayerAuthority()) _fpAnimator.Visible = true;
+            if (IsMultiplayerAuthority())
+            {
+                SecurityTerminal.ExitAllLocalFeeds(restorePlayerControl: true);
+                SpectatorCameraController.Instance?.StopSpectating(restorePlayerCamera: true);
+                if (_camera != null) _camera.Current = true;
+                if (_fpAnimator != null) _fpAnimator.Visible = _hudVisible;
+                SetHudVisible(true);
+                if (!MatchManager.IsInputFrozen && !PauseMenu.IsOpen)
+                {
+                    IsLocked = false;
+                    Input.MouseMode = Input.MouseModeEnum.Captured;
+                }
+            }
             _lastVisualPos = pos;
 
             UpdateFlashlightVisibility();
@@ -606,7 +657,8 @@ namespace Gameplay.Characters
             TeamPreset cfg = TeamConfig.Get(Team);
             float cur = _healthSystem != null ? _healthSystem.CurrentHealth : cfg.MaxHealth;
             float max = _healthSystem != null ? _healthSystem.MaxHealth : cfg.MaxHealth;
-            _overheadLabel.Text = $"[{cfg.DisplayName}] {Mathf.RoundToInt(cur)}/{Mathf.RoundToInt(max)}";
+            string prefix = !string.IsNullOrEmpty(DisplayName) ? $"{DisplayName} " : "";
+            _overheadLabel.Text = $"{prefix}[{cfg.DisplayName}] {Mathf.RoundToInt(cur)}/{Mathf.RoundToInt(max)}";
             _overheadLabel.Modulate = new Color(cfg.BaseColor.R, cfg.BaseColor.G, cfg.BaseColor.B, alpha);
             _overheadLabel.OutlineModulate = new Color(0f, 0f, 0f, alpha);
             _overheadLabel.Visible = !IsDead && alpha > 0.01f;
@@ -739,7 +791,7 @@ namespace Gameplay.Characters
 
         public override void _Input(InputEvent @event)
         {
-            if (!IsMultiplayerAuthority() || IsLocked || IsDead || PauseMenu.IsOpen || MatchManager.IsRoundOver) return;
+            if (!IsMultiplayerAuthority() || IsLocked || IsDead || PauseMenu.IsOpen || MatchManager.IsInputFrozen) return;
 
             if (@event is InputEventMouseMotion mouseMotion && Input.MouseMode == Input.MouseModeEnum.Captured)
             {
@@ -775,6 +827,17 @@ namespace Gameplay.Characters
         public override void _PhysicsProcess(double delta)
         {
             float dt = (float)delta;
+
+            if (_lastAppliedVariant != CharacterVariant)
+            {
+                _lastAppliedVariant = CharacterVariant;
+                _humanoidVisual?.ApplyTeamVisual(Team, _standHeight, CharacterVariant);
+                if (IsMultiplayerAuthority())
+                {
+                    _humanoidVisual?.ConfigureLocalFirstPersonBody(true);
+                    _fpAnimator?.ApplyCharacterModel(Team, CharacterVariant, _standHeight, _baseTeamColor);
+                }
+            }
 
             // Crouch visuals for everyone (Kids ONLY — Guards cannot crouch)
             if (Team != TeamRole.Kid) IsCrouchPressed = false;
@@ -873,7 +936,7 @@ namespace Gameplay.Characters
 
             if (IsDead) return;
 
-            if (IsLocked || PauseMenu.IsOpen || MatchManager.IsRoundOver)
+            if (IsLocked || PauseMenu.IsOpen || MatchManager.IsInputFrozen)
             {
                 if (!IsOnFloor()) Velocity += GetGravity() * GravityMultiplier * dt;
                 else Velocity = new Vector3(0, Velocity.Y, 0);

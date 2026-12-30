@@ -11,8 +11,37 @@ using Gameplay.Testing;
 
 namespace Gameplay.Multiplayer
 {
+    public enum SessionFlowMode
+    {
+        None,
+        SoloSandbox,
+        LegacyDirectNet,
+        LobbyWait,
+        LobbyMatch
+    }
+
+    public sealed class LobbyPlayerInfo
+    {
+        public long PeerId { get; set; }
+        public string DisplayName { get; set; } = "Player";
+        public int KidVariant { get; set; } = -1;          // -1 = unselected, 0 = Girl, 1 = Boy
+        public int GuardVariant { get; set; } = -1;        // -1 = unselected, 0 = Sibil, 1 = Abroo
+        public int SquadId { get; set; } = 0;              // 0 = Squad A, 1 = Squad B (persists across side swaps!)
+        public TeamRole AssignedTeam { get; set; } = TeamRole.Kid;
+        public int ResolvedKidVariant { get; set; } = 0;   // Guaranteed unique within Squad
+        public int ResolvedGuardVariant { get; set; } = 0; // Guaranteed unique within Squad
+        public bool IsHost => PeerId == 1;
+    }
+
     public partial class NetworkManager : Node
     {
+        public const int MinLobbyPlayers = 2;
+        public const int MaxLobbyPlayers = 4;
+        public const string StartMenuScenePath = "res://Scenes/StartMenu.tscn";
+        public const string LegacyMainMenuScenePath = "res://Scenes/MainMenu.tscn";
+        public const string LobbyScenePath = "res://Scenes/MultiplayerLobby.tscn";
+        public const string DefaultLobbyMapPath = "res://Scenes/MainFactoryLevel.tscn";
+
         public static NetworkManager Instance { get; private set; }
 
         public bool IsOnline => Multiplayer.HasMultiplayerPeer() && !(Multiplayer.MultiplayerPeer is OfflineMultiplayerPeer);
@@ -24,15 +53,30 @@ namespace Gameplay.Multiplayer
         public int LastPort { get; private set; } = 7777;
         public string LastStatus { get; private set; } = "";
 
+        public SessionFlowMode FlowMode { get; private set; } = SessionFlowMode.None;
+        public bool IsInLobbySession => FlowMode == SessionFlowMode.LobbyWait || FlowMode == SessionFlowMode.LobbyMatch;
+        public string LobbySelectedMapPath { get; private set; } = DefaultLobbyMapPath;
+        public IReadOnlyList<LobbyPlayerInfo> LobbyRoster => _lobbyRoster;
+
+        // Persistent BO5 series fields (survive scene loads & side swaps)
+        public bool SeriesSquadAIsKids { get; set; } = true;
+        public int SeriesRoundNumber { get; set; } = 1;
+        public int SeriesSquadAScore { get; set; } = 0;
+        public int SeriesSquadBScore { get; set; } = 0;
+
         [Signal] public delegate void StatusChangedEventHandler(string message);
         [Signal] public delegate void ConnectionFailedEventHandler(string reason);
+        [Signal] public delegate void LobbyRosterUpdatedEventHandler();
+        [Signal] public delegate void LobbyMapChangedEventHandler(string mapPath);
 
         private PackedScene _playerScene;
         private readonly Dictionary<long, TeamRole> _peerTeams = new();
+        private readonly List<LobbyPlayerInfo> _lobbyRoster = new();
         private bool _hooksAttached = false;
         private bool _cliHandled = false;
         private string _pendingAutoTestArg = "";
         private string _activeLevelPath = "res://Scenes/MechanicsTestArena.tscn";
+        private bool _lobbyRegisteredOnConnect = false;
 
         public override void _EnterTree()
         {
@@ -78,7 +122,7 @@ namespace Gameplay.Multiplayer
         private void OnSteamLobbyInviteAccepted(ulong lobbyId)
         {
             SetStatus($"Accepting Steam invite to lobby {lobbyId}...");
-            _ = JoinSteamLobbyAsync(lobbyId, GameSessionConfig.StartingTeam);
+            _ = JoinLobbySteamAsync(lobbyId, GetLocalDisplayName());
         }
 
         private void AttachMultiplayerHooks()
@@ -100,6 +144,33 @@ namespace Gameplay.Multiplayer
             EmitSignal(SignalName.StatusChanged, msg);
         }
 
+        public string GetLocalDisplayName()
+        {
+            string steamName = Steam != null && Steam.IsAvailable ? Steam.LocalPlayerName : "";
+            return GameSessionConfig.GetSafeNickname(steamName);
+        }
+
+        public long LocalPeerId => IsOnline ? Multiplayer.GetUniqueId() : 1L;
+
+        public LobbyPlayerInfo GetLobbyPlayer(long peerId)
+        {
+            for (int i = 0; i < _lobbyRoster.Count; i++)
+            {
+                if (_lobbyRoster[i].PeerId == peerId) return _lobbyRoster[i];
+            }
+            return null;
+        }
+
+        public string GetSquadNames(int squadId)
+        {
+            var names = new List<string>();
+            for (int i = 0; i < _lobbyRoster.Count; i++)
+            {
+                if (_lobbyRoster[i].SquadId == squadId) names.Add(_lobbyRoster[i].DisplayName);
+            }
+            return names.Count > 0 ? string.Join(" & ", names) : (squadId == 0 ? "Squad A" : "Squad B");
+        }
+
         private Node3D GetPlayersContainer()
         {
             return MatchManager.Instance?.PlayersContainer
@@ -116,17 +187,27 @@ namespace Gameplay.Multiplayer
 
             int port = 7777;
             string ip = "127.0.0.1";
+            string nick = "";
             TeamRole team = TeamRole.Kid;
             bool includeDummies = true;
             bool doHost = false;
             bool doJoin = false;
+            bool doHostLobby = false;
+            bool doJoinLobby = false;
             bool teamSpecified = false;
 
             foreach (string raw in args)
             {
                 if (raw == "--host" || raw == "--server") doHost = true;
                 else if (raw == "--join") doJoin = true;
+                else if (raw == "--host-lobby") doHostLobby = true;
+                else if (raw == "--join-lobby") doJoinLobby = true;
                 else if (raw == "--nodummies") includeDummies = false;
+                else if (raw.StartsWith("--name="))
+                {
+                    nick = raw.Substring(7).Trim();
+                    GameSessionConfig.LocalPlayerNickname = nick;
+                }
                 else if (raw.StartsWith("--level="))
                 {
                     string lvl = raw.Substring(8).Trim().ToLowerInvariant();
@@ -163,9 +244,33 @@ namespace Gameplay.Multiplayer
                     JoinGame(ip, port == 7777 ? 17777 : port, preferredTeam: TeamRole.Guard);
                     return;
                 }
+                else if (raw == "--autotest-lobby-host")
+                {
+                    int targetPort = port == 7777 ? 17779 : port;
+                    string hostName = string.IsNullOrEmpty(nick) ? "HostTester" : nick;
+                    HostLobbyLan(targetPort, tryUpnp: false, nickname: hostName);
+                    SpawnPersistentAutoTest("lobby-host");
+                    return;
+                }
+                else if (raw == "--autotest-lobby-client")
+                {
+                    int targetPort = port == 7777 ? 17779 : port;
+                    string clientName = string.IsNullOrEmpty(nick) ? "ClientTester" : nick;
+                    JoinLobbyLan(ip, targetPort, nickname: clientName);
+                    SpawnPersistentAutoTest("lobby-client");
+                    return;
+                }
             }
 
-            if (doHost)
+            if (doHostLobby)
+            {
+                HostLobbyLan(port, tryUpnp: false, nickname: nick);
+            }
+            else if (doJoinLobby)
+            {
+                JoinLobbyLan(ip, port, nickname: nick);
+            }
+            else if (doHost)
             {
                 HostGame(port, tryUpnp: false, includeDummies: includeDummies, hostTeam: teamSpecified ? team : TeamRole.Kid);
             }
@@ -178,14 +283,661 @@ namespace Gameplay.Multiplayer
                 ulong pendingLobby = Steam.ConsumePendingJoinLobbyId();
                 if (pendingLobby != 0)
                 {
-                    _ = JoinSteamLobbyAsync(pendingLobby, teamSpecified ? team : GameSessionConfig.StartingTeam);
+                    _ = JoinLobbySteamAsync(pendingLobby, GetLocalDisplayName());
                 }
             }
         }
 
+        private void SpawnPersistentAutoTest(string mode)
+        {
+            var tester = new MechanicsAutoTest { Name = $"AutoTest_{mode}", Mode = mode };
+            AddChild(tester);
+        }
+
+        // ============================================================
+        // NEW LOBBY MULTIPLAYER FLOW (2-4 players, random teams, BO5)
+        // ============================================================
+
+        public Error HostLobbyLan(int port = 7777, bool tryUpnp = false, string nickname = "")
+        {
+            Disconnect();
+            if (!string.IsNullOrWhiteSpace(nickname))
+            {
+                GameSessionConfig.LocalPlayerNickname = nickname.Trim();
+            }
+
+            var peer = new ENetMultiplayerPeer();
+            Error err = peer.CreateServer(port, MaxLobbyPlayers - 1);
+            if (err != Error.Ok)
+            {
+                SetStatus($"Could not create lobby on port {port} ({err}).");
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return err;
+            }
+
+            Multiplayer.MultiplayerPeer = peer;
+            LastPort = port;
+            IsSteamSession = false;
+            IncludeDummiesInMatch = false;
+            FlowMode = SessionFlowMode.LobbyWait;
+            GameSessionConfig.IsLobbyMatch = true;
+            LobbySelectedMapPath = DefaultLobbyMapPath;
+            GameSessionConfig.SelectedLevelPath = LobbySelectedMapPath;
+            ResetSeriesStats();
+
+            _lobbyRoster.Clear();
+            _lobbyRoster.Add(new LobbyPlayerInfo
+            {
+                PeerId = 1,
+                DisplayName = GetLocalDisplayName(),
+                KidVariant = 0,
+                GuardVariant = 0,
+                SquadId = 0,
+                AssignedTeam = TeamRole.Kid,
+                ResolvedKidVariant = 0,
+                ResolvedGuardVariant = 0
+            });
+            SyncLocalPreferredSkins(1);
+
+            SetStatus($"Lobby open on port {port}! Waiting for friends (2-4 players)...");
+            if (tryUpnp) StartUpnpForwardAsync(port);
+
+            GetTree().ChangeSceneToFile(LobbyScenePath);
+            EmitSignal(SignalName.LobbyRosterUpdated);
+            return Error.Ok;
+        }
+
+        public Error JoinLobbyLan(string address, int port = 7777, string nickname = "")
+        {
+            Disconnect();
+            if (!string.IsNullOrWhiteSpace(nickname))
+            {
+                GameSessionConfig.LocalPlayerNickname = nickname.Trim();
+            }
+
+            string host = string.IsNullOrWhiteSpace(address) ? "127.0.0.1" : address.Trim();
+            var peer = new ENetMultiplayerPeer();
+            Error err = peer.CreateClient(host, port);
+            if (err != Error.Ok)
+            {
+                SetStatus($"Could not join lobby at {host}:{port} ({err}).");
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return err;
+            }
+
+            Multiplayer.MultiplayerPeer = peer;
+            LastPort = port;
+            IsSteamSession = false;
+            IncludeDummiesInMatch = false;
+            FlowMode = SessionFlowMode.LobbyWait;
+            GameSessionConfig.IsLobbyMatch = true;
+            _lobbyRegisteredOnConnect = false;
+            ResetSeriesStats();
+            SetStatus($"Connecting to lobby at {host}:{port}...");
+            return Error.Ok;
+        }
+
+        public async Task<Error> HostLobbySteamAsync(string nickname = "")
+        {
+            Disconnect();
+            if (!string.IsNullOrWhiteSpace(nickname))
+            {
+                GameSessionConfig.LocalPlayerNickname = nickname.Trim();
+            }
+
+            if (Steam == null || !Steam.IsAvailable)
+            {
+                string msg = "Steam is not running! Open Steam desktop app to host online.";
+                SetStatus(msg);
+                EmitSignal(SignalName.ConnectionFailed, msg);
+                return Error.Unavailable;
+            }
+
+            LobbySelectedMapPath = DefaultLobbyMapPath;
+            GameSessionConfig.SelectedLevelPath = LobbySelectedMapPath;
+
+            var lobby = await Steam.CreateLobbyAsync(MaxLobbyPlayers, LobbySelectedMapPath, includeDummies: false);
+            if (!lobby.HasValue)
+            {
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return Error.CantCreate;
+            }
+
+            var peer = new SteamMultiplayerPeer();
+            Error err = peer.CreateHost(Steam.LocalSteamId);
+            if (err != Error.Ok)
+            {
+                Steam.LeaveLobby();
+                SetStatus($"Could not open Steam relay socket ({err}).");
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return err;
+            }
+
+            Multiplayer.MultiplayerPeer = peer;
+            IsSteamSession = true;
+            IncludeDummiesInMatch = false;
+            FlowMode = SessionFlowMode.LobbyWait;
+            GameSessionConfig.IsLobbyMatch = true;
+            ResetSeriesStats();
+
+            _lobbyRoster.Clear();
+            _lobbyRoster.Add(new LobbyPlayerInfo
+            {
+                PeerId = 1,
+                DisplayName = GetLocalDisplayName(),
+                KidVariant = 0,
+                GuardVariant = 0,
+                SquadId = 0,
+                AssignedTeam = TeamRole.Kid,
+                ResolvedKidVariant = 0,
+                ResolvedGuardVariant = 0
+            });
+            SyncLocalPreferredSkins(1);
+
+            SetStatus($"Steam Lobby {lobby.Value.Id.Value} ready! Invite friends (2-4 players).");
+            GetTree().ChangeSceneToFile(LobbyScenePath);
+            EmitSignal(SignalName.LobbyRosterUpdated);
+            return Error.Ok;
+        }
+
+        public async Task<Error> JoinLobbySteamAsync(ulong lobbyId, string nickname = "")
+        {
+            Disconnect();
+            if (!string.IsNullOrWhiteSpace(nickname))
+            {
+                GameSessionConfig.LocalPlayerNickname = nickname.Trim();
+            }
+
+            if (Steam == null || !Steam.IsAvailable)
+            {
+                string msg = "Steam is not running! Open Steam desktop app to join online.";
+                SetStatus(msg);
+                EmitSignal(SignalName.ConnectionFailed, msg);
+                return Error.Unavailable;
+            }
+
+            var lobby = await Steam.JoinLobbyByIdAsync(lobbyId);
+            if (!lobby.HasValue)
+            {
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return Error.CantConnect;
+            }
+
+            Steamworks.SteamId hostSteamId = lobby.Value.Owner.Id;
+            if (hostSteamId.Value == 0)
+            {
+                Steam.LeaveLobby();
+                SetStatus("Could not determine lobby host Steam ID.");
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return Error.CantConnect;
+            }
+
+            string mapPath = lobby.Value.GetData("map");
+            if (!string.IsNullOrEmpty(mapPath))
+            {
+                LobbySelectedMapPath = mapPath;
+                GameSessionConfig.SelectedLevelPath = mapPath;
+            }
+
+            var peer = new SteamMultiplayerPeer();
+            Error err = peer.CreateClient(Steam.LocalSteamId, hostSteamId);
+            if (err != Error.Ok)
+            {
+                Steam.LeaveLobby();
+                SetStatus($"Could not connect via Steam Relay ({err}).");
+                EmitSignal(SignalName.ConnectionFailed, LastStatus);
+                return err;
+            }
+
+            Multiplayer.MultiplayerPeer = peer;
+            IsSteamSession = true;
+            IncludeDummiesInMatch = false;
+            FlowMode = SessionFlowMode.LobbyWait;
+            GameSessionConfig.IsLobbyMatch = true;
+            _lobbyRegisteredOnConnect = false;
+            ResetSeriesStats();
+            SetStatus($"Joining {lobby.Value.Owner.Name}'s Steam lobby...");
+            return Error.Ok;
+        }
+
+        public void LaunchSecondLocalLobbyInstance(string ip, int port, string nickname = "")
+        {
+            string exePath = OS.GetExecutablePath();
+            string host = string.IsNullOrWhiteSpace(ip) ? "127.0.0.1" : ip.Trim();
+            string nick = string.IsNullOrWhiteSpace(nickname) ? $"Friend {_lobbyRoster.Count + 1}" : nickname.Trim();
+
+            var launchArgs = new List<string>();
+            if (!OS.HasFeature("standalone"))
+            {
+                launchArgs.Add("--path");
+                launchArgs.Add(ProjectSettings.GlobalizePath("res://"));
+                launchArgs.Add("--");
+            }
+            launchArgs.Add("--join-lobby");
+            launchArgs.Add($"--ip={host}");
+            launchArgs.Add($"--port={port}");
+            launchArgs.Add($"--name={nick}");
+
+            int pid = OS.CreateProcess(exePath, launchArgs.ToArray());
+            if (pid > 0)
+            {
+                SetStatus($"Opened 2nd window (PID {pid}) joining lobby {host}:{port}!");
+            }
+            else
+            {
+                SetStatus("Failed to launch 2nd local lobby window.");
+            }
+        }
+
+        public int GetMaxClaimsPerSkin()
+        {
+            // 1–2 players: strictly 1 claimant per skin (no duplicates at all!)
+            // 3–4 players: up to 2 claimants per skin so 3–4 players can never softlock (still guaranteed unique per team!)
+            return Math.Max(1, (_lobbyRoster.Count + 1) / 2);
+        }
+
+        public bool CanPlayerSelectSkin(long peerId, bool isKidSkin, int variant, out string takenByName)
+        {
+            takenByName = "";
+            if (variant < 0 || variant > 1) return false;
+
+            int maxClaims = GetMaxClaimsPerSkin();
+            int otherCount = 0;
+            string firstOther = "";
+            for (int i = 0; i < _lobbyRoster.Count; i++)
+            {
+                var p = _lobbyRoster[i];
+                if (p.PeerId == peerId) continue;
+                int cur = isKidSkin ? p.KidVariant : p.GuardVariant;
+                if (cur == variant)
+                {
+                    otherCount++;
+                    if (string.IsNullOrEmpty(firstOther)) firstOther = p.DisplayName;
+                }
+            }
+
+            if (otherCount >= maxClaims)
+            {
+                takenByName = otherCount >= 2 ? $"{otherCount} players" : firstOther;
+                return false;
+            }
+            return true;
+        }
+
+        private int PickFirstAvailableSkin(long excludePeerId, bool isKidSkin)
+        {
+            int c0 = 0, c1 = 0;
+            for (int i = 0; i < _lobbyRoster.Count; i++)
+            {
+                var p = _lobbyRoster[i];
+                if (p.PeerId == excludePeerId) continue;
+                int v = isKidSkin ? p.KidVariant : p.GuardVariant;
+                if (v == 0) c0++;
+                else if (v == 1) c1++;
+            }
+            return c0 <= c1 ? 0 : 1;
+        }
+
+        private void SyncLocalPreferredSkins(long localId)
+        {
+            var me = GetLobbyPlayer(localId);
+            if (me == null) return;
+            if (me.KidVariant >= 0) GameSessionConfig.PreferredKidVariant = me.KidVariant;
+            if (me.GuardVariant >= 0) GameSessionConfig.PreferredGuardVariant = me.GuardVariant;
+        }
+
+        public void RequestSelectSkin(bool isKidSkin, int variant)
+        {
+            if (FlowMode != SessionFlowMode.LobbyWait) return;
+            if (!IsOnline || Multiplayer.IsServer())
+            {
+                ApplySkinSelectionOnServer(1, isKidSkin, variant);
+            }
+            else
+            {
+                RpcId(1, nameof(RpcLobbySelectSkin), isKidSkin, variant);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false)]
+        public void RpcLobbySelectSkin(bool isKidSkin, int variant)
+        {
+            if (!Multiplayer.IsServer() || FlowMode != SessionFlowMode.LobbyWait) return;
+            long senderId = Multiplayer.GetRemoteSenderId();
+            ApplySkinSelectionOnServer(senderId, isKidSkin, variant);
+        }
+
+        private void ApplySkinSelectionOnServer(long peerId, bool isKidSkin, int variant)
+        {
+            var info = GetLobbyPlayer(peerId);
+            if (info == null) return;
+
+            int current = isKidSkin ? info.KidVariant : info.GuardVariant;
+            if (current == variant)
+            {
+                // Toggle off to release skin so friends can trade cleanly
+                if (isKidSkin) info.KidVariant = -1;
+                else info.GuardVariant = -1;
+                BroadcastLobbyRoster();
+                return;
+            }
+
+            if (!CanPlayerSelectSkin(peerId, isKidSkin, variant, out _))
+            {
+                return;
+            }
+
+            if (isKidSkin) info.KidVariant = variant;
+            else info.GuardVariant = variant;
+
+            BroadcastLobbyRoster();
+        }
+
+        public void RequestChangeLobbyMap(string mapPath)
+        {
+            if (!IsHost || FlowMode != SessionFlowMode.LobbyWait || string.IsNullOrEmpty(mapPath)) return;
+            if (!ResourceLoader.Exists(mapPath)) return;
+
+            LobbySelectedMapPath = mapPath;
+            GameSessionConfig.SelectedLevelPath = mapPath;
+            Steam?.UpdateLobbyMap(mapPath);
+
+            if (IsOnline) Rpc(nameof(RpcSyncLobbyMap), mapPath);
+            else EmitSignal(SignalName.LobbyMapChanged, mapPath);
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+        public void RpcSyncLobbyMap(string mapPath)
+        {
+            if (string.IsNullOrEmpty(mapPath)) return;
+            LobbySelectedMapPath = mapPath;
+            GameSessionConfig.SelectedLevelPath = mapPath;
+            EmitSignal(SignalName.LobbyMapChanged, mapPath);
+        }
+
+        public bool RequestStartLobbyMatch()
+        {
+            if (!IsHost || FlowMode != SessionFlowMode.LobbyWait) return false;
+            if (_lobbyRoster.Count < MinLobbyPlayers || _lobbyRoster.Count > MaxLobbyPlayers) return false;
+
+            // Fill any unselected (-1) skins before launching
+            for (int i = 0; i < _lobbyRoster.Count; i++)
+            {
+                var p = _lobbyRoster[i];
+                if (p.KidVariant < 0) p.KidVariant = PickFirstAvailableSkin(p.PeerId, true);
+                if (p.GuardVariant < 0) p.GuardVariant = PickFirstAvailableSkin(p.PeerId, false);
+            }
+
+            // Randomize squads cleanly
+            var shuffled = new List<LobbyPlayerInfo>(_lobbyRoster);
+            var rng = new RandomNumberGenerator();
+            rng.Randomize();
+            for (int i = shuffled.Count - 1; i > 0; i--)
+            {
+                int j = rng.RandiRange(0, i);
+                (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
+            }
+
+            int count = shuffled.Count;
+            if (count == 2)
+            {
+                shuffled[0].SquadId = 0;
+                shuffled[1].SquadId = 1;
+                SeriesSquadAIsKids = rng.RandiRange(0, 1) == 0;
+            }
+            else if (count == 3)
+            {
+                // 3-player split per user preference: 2 Kids vs 1 Guard
+                shuffled[0].SquadId = 0;
+                shuffled[1].SquadId = 0;
+                shuffled[2].SquadId = 1;
+                SeriesSquadAIsKids = true;
+            }
+            else
+            {
+                shuffled[0].SquadId = 0;
+                shuffled[1].SquadId = 0;
+                shuffled[2].SquadId = 1;
+                shuffled[3].SquadId = 1;
+                SeriesSquadAIsKids = rng.RandiRange(0, 1) == 0;
+            }
+
+            SeriesRoundNumber = 1;
+            SeriesSquadAScore = 0;
+            SeriesSquadBScore = 0;
+            ApplySquadRolesAndResolveUniqueSkins();
+
+            FlowMode = SessionFlowMode.LobbyMatch;
+            GameSessionConfig.IsLobbyMatch = true;
+            IncludeDummiesInMatch = false;
+            _activeLevelPath = LobbySelectedMapPath;
+
+            BroadcastLobbyRoster();
+
+            if (IsOnline)
+            {
+                Rpc(nameof(RpcBeginLobbyMatchLoad), _activeLevelPath);
+            }
+            else
+            {
+                RpcBeginLobbyMatchLoad(_activeLevelPath);
+            }
+            return true;
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+        public void RpcBeginLobbyMatchLoad(string levelPath)
+        {
+            FlowMode = SessionFlowMode.LobbyMatch;
+            GameSessionConfig.IsLobbyMatch = true;
+            IncludeDummiesInMatch = false;
+            _activeLevelPath = levelPath;
+            GameSessionConfig.SelectedLevelPath = levelPath;
+            GetTree().ChangeSceneToFile(levelPath);
+        }
+
+        public void SwapSeriesSidesAndBroadcast()
+        {
+            if (!IsHost) return;
+            SeriesSquadAIsKids = !SeriesSquadAIsKids;
+            ApplySquadRolesAndResolveUniqueSkins();
+            BroadcastLobbyRoster();
+        }
+
+        private void ApplySquadRolesAndResolveUniqueSkins()
+        {
+            for (int i = 0; i < _lobbyRoster.Count; i++)
+            {
+                var p = _lobbyRoster[i];
+                bool isKid = (p.SquadId == 0) == SeriesSquadAIsKids;
+                p.AssignedTeam = isKid ? TeamRole.Kid : TeamRole.Guard;
+                p.ResolvedKidVariant = Mathf.Clamp(p.KidVariant, 0, 1);
+                p.ResolvedGuardVariant = Mathf.Clamp(p.GuardVariant, 0, 1);
+            }
+
+            // Guarantee zero duplicate skins inside the same squad for BOTH Kid and Guard roles
+            for (int squad = 0; squad <= 1; squad++)
+            {
+                var members = new List<LobbyPlayerInfo>();
+                for (int i = 0; i < _lobbyRoster.Count; i++)
+                {
+                    if (_lobbyRoster[i].SquadId == squad) members.Add(_lobbyRoster[i]);
+                }
+
+                if (members.Count >= 2)
+                {
+                    if (members[1].ResolvedKidVariant == members[0].ResolvedKidVariant)
+                    {
+                        members[1].ResolvedKidVariant = 1 - members[0].ResolvedKidVariant;
+                    }
+                    if (members[1].ResolvedGuardVariant == members[0].ResolvedGuardVariant)
+                    {
+                        members[1].ResolvedGuardVariant = 1 - members[0].ResolvedGuardVariant;
+                    }
+                }
+            }
+        }
+
+        public void RequestReturnToLobby()
+        {
+            if (!IsHost || !IsInLobbySession) return;
+            ResetSeriesStats();
+            FlowMode = SessionFlowMode.LobbyWait;
+
+            if (IsOnline) Rpc(nameof(RpcReturnToLobby));
+            else RpcReturnToLobby();
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+        public void RpcReturnToLobby()
+        {
+            ResetSeriesStats();
+            FlowMode = SessionFlowMode.LobbyWait;
+            GameSessionConfig.IsLobbyMatch = true;
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+
+            // Remove replicated player nodes before changing scene to prevent stale MultiplayerSynchronizer errors
+            var playersNode = GetPlayersContainer();
+            if (playersNode != null && IsInstanceValid(playersNode))
+            {
+                foreach (Node ch in playersNode.GetChildren())
+                {
+                    playersNode.RemoveChild(ch);
+                    ch.QueueFree();
+                }
+            }
+
+            GetTree().ChangeSceneToFile(LobbyScenePath);
+            EmitSignal(SignalName.LobbyRosterUpdated);
+        }
+
+        private void ResetSeriesStats()
+        {
+            SeriesRoundNumber = 1;
+            SeriesSquadAScore = 0;
+            SeriesSquadBScore = 0;
+            SeriesSquadAIsKids = true;
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false)]
+        public void RpcLobbyRegisterPlayer(string displayName)
+        {
+            if (!Multiplayer.IsServer()) return;
+            long senderId = Multiplayer.GetRemoteSenderId();
+
+            if (FlowMode != SessionFlowMode.LobbyWait || _lobbyRoster.Count >= MaxLobbyPlayers)
+            {
+                GD.Print($"[NetworkManager] Rejecting peer {senderId} (mode={FlowMode}, count={_lobbyRoster.Count}).");
+                Multiplayer.MultiplayerPeer?.DisconnectPeer((int)senderId);
+                return;
+            }
+
+            string cleanName = string.IsNullOrWhiteSpace(displayName) ? $"Player {_lobbyRoster.Count + 1}" : displayName.Trim();
+            if (cleanName.Length > 20) cleanName = cleanName.Substring(0, 20);
+
+            var existing = GetLobbyPlayer(senderId);
+            if (existing != null)
+            {
+                existing.DisplayName = cleanName;
+            }
+            else
+            {
+                _lobbyRoster.Add(new LobbyPlayerInfo
+                {
+                    PeerId = senderId,
+                    DisplayName = cleanName,
+                    KidVariant = PickFirstAvailableSkin(senderId, true),
+                    GuardVariant = PickFirstAvailableSkin(senderId, false),
+                    SquadId = _lobbyRoster.Count % 2,
+                    AssignedTeam = TeamRole.Kid
+                });
+            }
+
+            RpcId(senderId, nameof(RpcSyncLobbyMap), LobbySelectedMapPath);
+            BroadcastLobbyRoster();
+        }
+
+        public void BroadcastLobbyRoster()
+        {
+            if (!Multiplayer.IsServer() && IsOnline) return;
+
+            int n = _lobbyRoster.Count;
+            var peerIds = new long[n];
+            var names = new string[n];
+            var kidVars = new int[n];
+            var guardVars = new int[n];
+            var squadIds = new int[n];
+            var teams = new int[n];
+            var resKidVars = new int[n];
+            var resGuardVars = new int[n];
+
+            for (int i = 0; i < n; i++)
+            {
+                var p = _lobbyRoster[i];
+                peerIds[i] = p.PeerId;
+                names[i] = p.DisplayName;
+                kidVars[i] = p.KidVariant;
+                guardVars[i] = p.GuardVariant;
+                squadIds[i] = p.SquadId;
+                teams[i] = (int)p.AssignedTeam;
+                resKidVars[i] = p.ResolvedKidVariant;
+                resGuardVars[i] = p.ResolvedGuardVariant;
+            }
+
+            if (IsOnline)
+            {
+                Rpc(nameof(RpcSyncLobbyRoster), peerIds, names, kidVars, guardVars, squadIds, teams, resKidVars, resGuardVars, SeriesSquadAIsKids);
+            }
+            else
+            {
+                RpcSyncLobbyRoster(peerIds, names, kidVars, guardVars, squadIds, teams, resKidVars, resGuardVars, SeriesSquadAIsKids);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+        public void RpcSyncLobbyRoster(
+            long[] peerIds,
+            string[] names,
+            int[] kidVars,
+            int[] guardVars,
+            int[] squadIds,
+            int[] teams,
+            int[] resKidVars,
+            int[] resGuardVars,
+            bool squadAIsKids)
+        {
+            _lobbyRoster.Clear();
+            SeriesSquadAIsKids = squadAIsKids;
+
+            int n = peerIds?.Length ?? 0;
+            for (int i = 0; i < n; i++)
+            {
+                _lobbyRoster.Add(new LobbyPlayerInfo
+                {
+                    PeerId = peerIds[i],
+                    DisplayName = names[i],
+                    KidVariant = kidVars[i],
+                    GuardVariant = guardVars[i],
+                    SquadId = squadIds[i],
+                    AssignedTeam = teams[i] == (int)TeamRole.Guard ? TeamRole.Guard : TeamRole.Kid,
+                    ResolvedKidVariant = resKidVars[i],
+                    ResolvedGuardVariant = resGuardVars[i]
+                });
+            }
+
+            SyncLocalPreferredSkins(LocalPeerId);
+            EmitSignal(SignalName.LobbyRosterUpdated);
+        }
+
+        // ============================================================
+        // LEGACY SOLO / DIRECT-NET FLOW (preserved for Dev & autotests)
+        // ============================================================
+
         public void StartSolo()
         {
             Disconnect();
+            FlowMode = SessionFlowMode.SoloSandbox;
+            GameSessionConfig.IsLobbyMatch = false;
             IncludeDummiesInMatch = true;
             _activeLevelPath = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
                 ? "res://Scenes/MechanicsTestArena.tscn"
@@ -209,6 +961,8 @@ namespace Gameplay.Multiplayer
 
             Multiplayer.MultiplayerPeer = peer;
             LastPort = port;
+            FlowMode = SessionFlowMode.LegacyDirectNet;
+            GameSessionConfig.IsLobbyMatch = false;
             IncludeDummiesInMatch = includeDummies;
             GameSessionConfig.StartingTeam = hostTeam;
             _activeLevelPath = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
@@ -282,6 +1036,8 @@ namespace Gameplay.Multiplayer
 
             Multiplayer.MultiplayerPeer = peer;
             LastPort = port;
+            FlowMode = SessionFlowMode.LegacyDirectNet;
+            GameSessionConfig.IsLobbyMatch = false;
             GameSessionConfig.StartingTeam = preferredTeam;
             SetStatus($"Connecting to {host}:{port}...");
             return Error.Ok;
@@ -322,6 +1078,8 @@ namespace Gameplay.Multiplayer
 
             Multiplayer.MultiplayerPeer = peer;
             IsSteamSession = true;
+            FlowMode = SessionFlowMode.LegacyDirectNet;
+            GameSessionConfig.IsLobbyMatch = false;
             IncludeDummiesInMatch = includeDummies;
             GameSessionConfig.StartingTeam = hostTeam;
             _peerTeams[1] = hostTeam;
@@ -378,6 +1136,8 @@ namespace Gameplay.Multiplayer
 
             Multiplayer.MultiplayerPeer = peer;
             IsSteamSession = true;
+            FlowMode = SessionFlowMode.LegacyDirectNet;
+            GameSessionConfig.IsLobbyMatch = false;
             GameSessionConfig.StartingTeam = preferredTeam;
             SetStatus($"Connecting to {lobby.Value.Owner.Name} via Steam Relay...");
             return Error.Ok;
@@ -386,6 +1146,12 @@ namespace Gameplay.Multiplayer
         public void Disconnect()
         {
             _peerTeams.Clear();
+            _lobbyRoster.Clear();
+            _lobbyRegisteredOnConnect = false;
+            ResetSeriesStats();
+            FlowMode = SessionFlowMode.None;
+            GameSessionConfig.IsLobbyMatch = false;
+
             if (Multiplayer.HasMultiplayerPeer() && !(Multiplayer.MultiplayerPeer is OfflineMultiplayerPeer))
             {
                 Multiplayer.MultiplayerPeer.Close();
@@ -426,8 +1192,25 @@ namespace Gameplay.Multiplayer
 
         private void OnPeerConnected(long id)
         {
-            GD.Print($"[NetworkManager] Peer connected: {id}");
-            if (Multiplayer.IsServer())
+            GD.Print($"[NetworkManager] Peer connected: {id} (mode={FlowMode})");
+            if (!Multiplayer.IsServer()) return;
+
+            if (FlowMode == SessionFlowMode.LobbyWait)
+            {
+                if (_lobbyRoster.Count >= MaxLobbyPlayers)
+                {
+                    Multiplayer.MultiplayerPeer?.DisconnectPeer((int)id);
+                }
+                else
+                {
+                    RpcId(id, nameof(RpcSyncLobbyMap), LobbySelectedMapPath);
+                }
+            }
+            else if (FlowMode == SessionFlowMode.LobbyMatch)
+            {
+                Multiplayer.MultiplayerPeer?.DisconnectPeer((int)id);
+            }
+            else
             {
                 RpcId(id, nameof(RpcLoadLevel), _activeLevelPath);
             }
@@ -450,8 +1233,23 @@ namespace Gameplay.Multiplayer
             GD.Print($"[NetworkManager] Peer disconnected: {id}");
             _peerTeams.Remove(id);
 
+            bool wasInRoster = false;
+            for (int i = _lobbyRoster.Count - 1; i >= 0; i--)
+            {
+                if (_lobbyRoster[i].PeerId == id)
+                {
+                    _lobbyRoster.RemoveAt(i);
+                    wasInRoster = true;
+                }
+            }
+
             if (Multiplayer.IsServer())
             {
+                if (FlowMode == SessionFlowMode.LobbyWait && wasInRoster)
+                {
+                    BroadcastLobbyRoster();
+                }
+
                 var playersNode = GetPlayersContainer();
                 var player = playersNode?.GetNodeOrNull(id.ToString());
                 if (player is PlayerCharacter pc && pc.HasArtifact)
@@ -459,11 +1257,29 @@ namespace Gameplay.Multiplayer
                     pc.CarriedArtifact.Drop(pc.GlobalPosition + Vector3.Up * 0.9f, pc);
                 }
                 player?.QueueFree();
+
+                if (FlowMode == SessionFlowMode.LobbyMatch)
+                {
+                    BroadcastLobbyRoster();
+                    MatchManager.Instance?.CallDeferred(nameof(MatchManager.OnLobbyPeerDisconnected), id);
+                }
             }
         }
 
         private void OnConnectedToServer()
         {
+            if (FlowMode == SessionFlowMode.LobbyWait)
+            {
+                SetStatus("Connected! Entering lobby...");
+                GetTree().ChangeSceneToFile(LobbyScenePath);
+                if (!_lobbyRegisteredOnConnect)
+                {
+                    _lobbyRegisteredOnConnect = true;
+                    RpcId(1, nameof(RpcLobbyRegisterPlayer), GetLocalDisplayName());
+                }
+                return;
+            }
+
             string targetLevel = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
                 ? "res://Scenes/MechanicsTestArena.tscn"
                 : GameSessionConfig.SelectedLevelPath;
@@ -480,9 +1296,11 @@ namespace Gameplay.Multiplayer
 
         private void OnServerDisconnected()
         {
+            bool wasLobby = IsInLobbySession;
             Disconnect();
             SetStatus("Disconnected from host.");
-            GetTree().ChangeSceneToFile("res://Scenes/MainMenu.tscn");
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+            GetTree().ChangeSceneToFile(wasLobby ? StartMenuScenePath : LegacyMainMenuScenePath);
         }
 
         public void OnArenaReady(Node arenaRoot, Node3D playersContainer)
@@ -497,7 +1315,16 @@ namespace Gameplay.Multiplayer
             else if (Multiplayer.IsServer())
             {
                 ApplyDummiesVisibility(IncludeDummiesInMatch);
-                SpawnPlayerForPeer(playersContainer, 1, GameSessionConfig.StartingTeam);
+                if (FlowMode == SessionFlowMode.LobbyMatch)
+                {
+                    var hostInfo = GetLobbyPlayer(1);
+                    TeamRole hostTeam = hostInfo?.AssignedTeam ?? TeamRole.Kid;
+                    SpawnPlayerForPeer(playersContainer, 1, hostTeam);
+                }
+                else
+                {
+                    SpawnPlayerForPeer(playersContainer, 1, GameSessionConfig.StartingTeam);
+                }
             }
             else
             {
@@ -522,14 +1349,24 @@ namespace Gameplay.Multiplayer
             var playersContainer = GetPlayersContainer();
             if (playersContainer == null) return;
 
-            TeamRole requested = preferredTeamInt == (int)TeamRole.Guard ? TeamRole.Guard : TeamRole.Kid;
-            _peerTeams[senderId] = requested;
+            TeamRole assignedTeam;
+            if (FlowMode == SessionFlowMode.LobbyMatch)
+            {
+                var info = GetLobbyPlayer(senderId);
+                assignedTeam = info?.AssignedTeam ?? TeamRole.Guard;
+            }
+            else
+            {
+                assignedTeam = preferredTeamInt == (int)TeamRole.Guard ? TeamRole.Guard : TeamRole.Kid;
+            }
+
+            _peerTeams[senderId] = assignedTeam;
 
             // Sync dummies enabled/disabled flag to joining client
             RpcId(senderId, nameof(RpcSetDummiesEnabled), IncludeDummiesInMatch);
 
             // Spawn joining client player under Players (replicated by MultiplayerSpawner)
-            SpawnPlayerForPeer(playersContainer, senderId, requested);
+            SpawnPlayerForPeer(playersContainer, senderId, assignedTeam);
         }
 
         public void RequestPlayerSnapshot(int targetPeerId)
@@ -593,12 +1430,40 @@ namespace Gameplay.Multiplayer
                 ? MatchManager.Instance.GetSpawnPosition(team, sameTeamCount)
                 : (team == TeamRole.Kid ? new Vector3(0f, 0.5f, 4f) : new Vector3(12f, 0.5f, -13f));
 
+            LobbyPlayerInfo lobbyInfo = FlowMode == SessionFlowMode.LobbyMatch ? GetLobbyPlayer(peerId) : null;
+            int resolvedVariant = lobbyInfo != null
+                ? (team == TeamRole.Kid ? lobbyInfo.ResolvedKidVariant : lobbyInfo.ResolvedGuardVariant)
+                : -1;
+            string displayName = lobbyInfo?.DisplayName ?? "";
+
             var melee = player.GetNodeOrNull<Gameplay.Combat.MeleeCombat>("MeleeCombat");
             if (melee != null) melee.SuppressSpawnBroadcast = true;
             playersContainer.AddChild(player, true);
             player.GlobalPosition = spawnPos;
-            player.ApplyTeam(team, teleportToSpawn: false);
+
+            if (lobbyInfo != null)
+            {
+                player.ApplyTeamAndProfile(team, resolvedVariant, displayName, teleportToSpawn: false);
+                if (IsOnline && Multiplayer.IsServer())
+                {
+                    player.Rpc(nameof(PlayerCharacter.RpcApplyTeamAndProfile), (int)team, resolvedVariant, displayName);
+                }
+                if (MatchManager.Instance != null && MatchManager.IsInputFrozen)
+                {
+                    player.IsLocked = true;
+                }
+            }
+            else
+            {
+                player.ApplyTeam(team, teleportToSpawn: false);
+            }
+
             if (melee != null) melee.SuppressSpawnBroadcast = false;
+
+            if (FlowMode == SessionFlowMode.LobbyMatch)
+            {
+                MatchManager.Instance?.OnLobbyPlayerSpawned(peerId);
+            }
         }
     }
 }

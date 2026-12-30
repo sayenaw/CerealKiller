@@ -1,5 +1,6 @@
 using Godot;
 using Gameplay.Characters;
+using Gameplay.Environment;
 using Gameplay.Match;
 using Gameplay.Multiplayer;
 using Gameplay.Teams;
@@ -22,10 +23,13 @@ namespace Gameplay.UI
         private PanelContainer _mainCard;
         private SettingsPanel _settingsPanel;
         private Label _teamBadge;
+        private HBoxContainer _teamRow;
         private Button _kidBtn;
         private Button _guardBtn;
         private Button _restartBtn;
         private Button _lightsBtn;
+        private Button _returnLobbyBtn;
+        private Button _menuBtn;
         private HBoxContainer _steamRow;
         private Button _copyLobbyBtn;
         private FontFile _goofyFont;
@@ -114,17 +118,17 @@ namespace Gameplay.UI
             _teamBadge.AddThemeFontSizeOverride("font_size", 16);
             vbox.AddChild(_teamBadge);
 
-            var teamRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            teamRow.AddThemeConstantOverride("separation", 12);
-            vbox.AddChild(teamRow);
+            _teamRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            _teamRow.AddThemeConstantOverride("separation", 12);
+            vbox.AddChild(_teamRow);
 
             _kidBtn = CreateButton("Join Kids", AccentHoney, Colors.White, new Vector2(180f, 44f), 20);
             _kidBtn.Pressed += () => SelectTeam(TeamRole.Kid);
-            teamRow.AddChild(_kidBtn);
+            _teamRow.AddChild(_kidBtn);
 
             _guardBtn = CreateButton("Join Guards", AccentSky, Colors.White, new Vector2(180f, 44f), 20);
             _guardBtn.Pressed += () => SelectTeam(TeamRole.Guard);
-            teamRow.AddChild(_guardBtn);
+            _teamRow.AddChild(_guardBtn);
 
             vbox.AddChild(new HSeparator());
 
@@ -147,6 +151,17 @@ namespace Gameplay.UI
                 RefreshLabels();
             };
             vbox.AddChild(_lightsBtn);
+
+            _returnLobbyBtn = CreateButton("Return to Lobby", AccentSky, Colors.White, new Vector2(0f, 40f), 19);
+            _returnLobbyBtn.Visible = false;
+            _returnLobbyBtn.Pressed += () =>
+            {
+                IsOpen = false;
+                SecurityTerminal.ExitAllLocalFeeds(restorePlayerControl: false);
+                SpectatorCameraController.Instance?.StopSpectating(restorePlayerCamera: false);
+                NetworkManager.Instance?.RequestReturnToLobby();
+            };
+            vbox.AddChild(_returnLobbyBtn);
 
             _steamRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, Visible = false };
             _steamRow.AddThemeConstantOverride("separation", 10);
@@ -175,15 +190,18 @@ namespace Gameplay.UI
             };
             _steamRow.AddChild(_copyLobbyBtn);
 
-            var menuBtn = CreateButton("Main Menu", SoftOat, TextCocoa, new Vector2(0f, 40f), 18);
-            menuBtn.Pressed += () =>
+            _menuBtn = CreateButton("Main Menu", SoftOat, TextCocoa, new Vector2(0f, 40f), 18);
+            _menuBtn.Pressed += () =>
             {
+                bool wasLobby = GameSessionConfig.IsLobbyMatch;
                 IsOpen = false;
+                SecurityTerminal.ExitAllLocalFeeds(restorePlayerControl: false);
+                SpectatorCameraController.Instance?.StopSpectating(restorePlayerCamera: false);
                 NetworkManager.Instance?.Disconnect();
                 Input.MouseMode = Input.MouseModeEnum.Visible;
-                GetTree().ChangeSceneToFile("res://Scenes/MainMenu.tscn");
+                GetTree().ChangeSceneToFile(wasLobby ? NetworkManager.StartMenuScenePath : NetworkManager.LegacyMainMenuScenePath);
             };
-            vbox.AddChild(menuBtn);
+            vbox.AddChild(_menuBtn);
 
             var settingsBtn = CreateButton("Settings", SoftOat, TextCocoa, new Vector2(0f, 40f), 18);
             settingsBtn.Pressed += () =>
@@ -284,7 +302,21 @@ namespace Gameplay.UI
             _root.Visible = false;
 
             var player = GetLocalPlayer();
-            if (player != null && !player.IsDead && !MatchManager.IsRoundOver)
+            if (SecurityTerminal.IsAnyLocalFeedActive)
+            {
+                if (player != null) player.IsLocked = true;
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+            }
+            else if (SpectatorCameraController.Instance != null && SpectatorCameraController.Instance.IsSpectating)
+            {
+                if (player != null) player.IsLocked = true;
+                if (!MatchManager.IsInputFrozen) Input.MouseMode = Input.MouseModeEnum.Captured;
+            }
+            else if (MatchManager.IsInputFrozen)
+            {
+                if (player != null) player.IsLocked = true;
+            }
+            else if (player != null && !player.IsDead)
             {
                 player.IsLocked = false;
                 Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -293,6 +325,7 @@ namespace Gameplay.UI
 
         private void SelectTeam(TeamRole role)
         {
+            if (GameSessionConfig.IsLobbyMatch) return;
             var player = GetLocalPlayer();
             if (player != null)
             {
@@ -312,6 +345,7 @@ namespace Gameplay.UI
             TeamRole currentTeam = player != null ? player.Team : GameSessionConfig.StartingTeam;
             TeamPreset cfg = TeamConfig.Get(currentTeam);
             bool isHost = NetworkManager.Instance == null || NetworkManager.Instance.IsHost;
+            bool isLobbyMatch = GameSessionConfig.IsLobbyMatch;
 
             if (_teamBadge != null)
             {
@@ -319,15 +353,30 @@ namespace Gameplay.UI
                 _teamBadge.Modulate = cfg.BaseColor;
             }
 
-            ApplyButtonStyle(_kidBtn, AccentHoney, currentTeam == TeamRole.Kid);
-            ApplyButtonStyle(_guardBtn, AccentSky, currentTeam == TeamRole.Guard);
-
-            if (_restartBtn != null) _restartBtn.Disabled = !isHost;
+            // Lock down sandbox team switching & dev toggles during real BO5 lobby matches
+            if (_teamRow != null) _teamRow.Visible = !isLobbyMatch;
+            if (_restartBtn != null)
+            {
+                _restartBtn.Visible = !isLobbyMatch;
+                _restartBtn.Disabled = !isHost;
+            }
             if (_lightsBtn != null)
             {
+                _lightsBtn.Visible = !isLobbyMatch;
                 _lightsBtn.Disabled = !isHost;
                 _lightsBtn.Text = MatchManager.IsDarkPhase ? "Toggle Lights (Dark)" : "Toggle Lights (On)";
             }
+            if (_returnLobbyBtn != null)
+            {
+                _returnLobbyBtn.Visible = isLobbyMatch && isHost;
+            }
+            if (_menuBtn != null)
+            {
+                _menuBtn.Text = isLobbyMatch ? "Leave Match" : "Main Menu";
+            }
+
+            ApplyButtonStyle(_kidBtn, AccentHoney, currentTeam == TeamRole.Kid);
+            ApplyButtonStyle(_guardBtn, AccentSky, currentTeam == TeamRole.Guard);
 
             if (_steamRow != null)
             {

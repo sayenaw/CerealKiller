@@ -2,12 +2,19 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using Gameplay.Characters;
+using Gameplay.Match;
 using Gameplay.Teams;
+using Gameplay.UI;
 
 namespace Gameplay.Environment
 {
     public partial class SecurityTerminal : Node3D
     {
+        public static bool IsAnyLocalFeedActive { get; private set; } = false;
+        public static bool IsAnyDeadGuardMonitorActive { get; private set; } = false;
+
+        private static readonly List<SecurityTerminal> _activeTerminals = new();
+
         [Export] public SecurityCamera TargetCamera;
         [Export] public Godot.Collections.Array<SecurityCamera> ExtraCameras = new();
         [Export] public HackableDoor LinkedDoor;
@@ -16,11 +23,15 @@ namespace Gameplay.Environment
         private Label3D _label;
         private PlayerCharacter _interactingPlayer;
         private bool _isViewingCamera = false;
+        private bool _isDeadGuardMode = false;
+        private float _deadGuardFallbackRemaining = 0f;
         private int _activeCamIndex = 0;
         private Camera3D _playerCamera;
 
         private CanvasLayer _overlayLayer;
         private SecurityMapWidget _mapWidget;
+        private PanelContainer _deadGuardBanner;
+        private Label _deadGuardBannerLabel;
         private Label _recLabel;
         private Label _statusLabel;
         private Label _alertLabel;
@@ -30,8 +41,60 @@ namespace Gameplay.Environment
         private AudioStream _terminalEnterClip;
         private AudioStream _terminalExitClip;
 
+        public static bool TryEnterDeadGuardMonitor(PlayerCharacter deadGuard, float respawnDuration)
+        {
+            if (deadGuard == null || !IsInstanceValid(deadGuard) || !deadGuard.IsInsideTree()) return false;
+            var group = deadGuard.GetTree().GetNodesInGroup("SecurityTerminals");
+            for (int i = 0; i < group.Count; i++)
+            {
+                if (group[i] is SecurityTerminal term && IsInstanceValid(term) && term.GetAllCameras().Count > 0)
+                {
+                    return term.EnterDeadGuardMonitor(deadGuard, respawnDuration);
+                }
+            }
+            return false;
+        }
+
+        public static void ExitAllLocalFeeds(bool restorePlayerControl)
+        {
+            for (int i = _activeTerminals.Count - 1; i >= 0; i--)
+            {
+                var term = _activeTerminals[i];
+                if (term != null && IsInstanceValid(term) && term._isViewingCamera)
+                {
+                    term.ExitFeed(restorePlayerControl);
+                }
+            }
+            RefreshStaticFlags();
+        }
+
+        private static void RefreshStaticFlags()
+        {
+            bool any = false;
+            bool anyDead = false;
+            for (int i = _activeTerminals.Count - 1; i >= 0; i--)
+            {
+                var t = _activeTerminals[i];
+                if (t == null || !IsInstanceValid(t))
+                {
+                    _activeTerminals.RemoveAt(i);
+                    continue;
+                }
+                if (t._isViewingCamera)
+                {
+                    any = true;
+                    if (t._isDeadGuardMode) anyDead = true;
+                }
+            }
+            IsAnyLocalFeedActive = any;
+            IsAnyDeadGuardMonitorActive = anyDead;
+        }
+
         public override void _Ready()
         {
+            AddToGroup("SecurityTerminals");
+            if (!_activeTerminals.Contains(this)) _activeTerminals.Add(this);
+
             _area = GetNodeOrNull<Area3D>("Area3D");
             _label = GetNodeOrNull<Label3D>("Label3D");
 
@@ -43,6 +106,12 @@ namespace Gameplay.Environment
 
             SetupTerminalAudio();
             BuildCameraFeedOverlay();
+        }
+
+        public override void _ExitTree()
+        {
+            _activeTerminals.Remove(this);
+            RefreshStaticFlags();
         }
 
         private void SetupTerminalAudio()
@@ -145,6 +214,47 @@ namespace Gameplay.Environment
             }
             _overlayLayer.AddChild(crtRect);
 
+            // Top-left Dead Guard Overwatch Banner (keeps clear of top-right Retro Security Map!)
+            var topLeft = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            topLeft.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+            topLeft.OffsetLeft = 42;
+            topLeft.OffsetTop = 22;
+            _overlayLayer.AddChild(topLeft);
+
+            _deadGuardBanner = new PanelContainer
+            {
+                Visible = false,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            _deadGuardBanner.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = new Color(0.025f, 0.088f, 0.052f, 0.94f),
+                BorderColor = new Color(1.0f, 0.72f, 0.22f, 0.96f),
+                BorderWidthLeft = 2,
+                BorderWidthRight = 2,
+                BorderWidthTop = 2,
+                BorderWidthBottom = 2,
+                CornerRadiusBottomLeft = 6,
+                CornerRadiusBottomRight = 6,
+                CornerRadiusTopLeft = 6,
+                CornerRadiusTopRight = 6,
+                ContentMarginLeft = 18,
+                ContentMarginRight = 18,
+                ContentMarginTop = 8,
+                ContentMarginBottom = 8
+            });
+            topLeft.AddChild(_deadGuardBanner);
+
+            _deadGuardBannerLabel = new Label
+            {
+                Text = "[ GUARD DOWN — OVERWATCH ]   RESPAWNING IN 30s",
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Modulate = new Color(1.0f, 0.84f, 0.30f),
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            _deadGuardBannerLabel.AddThemeFontSizeOverride("font_size", 19);
+            _deadGuardBanner.AddChild(_deadGuardBannerLabel);
+
             var bottomMargin = new MarginContainer
             {
                 MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -218,6 +328,7 @@ namespace Gameplay.Environment
 
         private void OnBodyEntered(Node3D body)
         {
+            if (_isDeadGuardMode) return;
             if (body is PlayerCharacter player && player.IsMultiplayerAuthority())
             {
                 _interactingPlayer = player;
@@ -227,9 +338,10 @@ namespace Gameplay.Environment
 
         private void OnBodyExited(Node3D body)
         {
+            if (_isDeadGuardMode) return;
             if (body is PlayerCharacter player && player == _interactingPlayer)
             {
-                if (_isViewingCamera) ExitFeed();
+                if (_isViewingCamera) ExitFeed(restorePlayerControl: true);
                 _interactingPlayer = null;
                 if (_label != null)
                 {
@@ -242,11 +354,16 @@ namespace Gameplay.Environment
         public override void _Input(InputEvent @event)
         {
             if (!_isViewingCamera || @event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo) return;
+            if (PauseMenu.IsOpen) return;
 
             if (keyEvent.Keycode == Key.Escape)
             {
-                ExitFeed();
-                GetViewport().SetInputAsHandled();
+                // In Dead Guard remote mode, let Esc fall through to PauseMenu cleanly!
+                if (!_isDeadGuardMode)
+                {
+                    ExitFeed(restorePlayerControl: true);
+                    GetViewport().SetInputAsHandled();
+                }
             }
             else if (keyEvent.Keycode == Key.Tab)
             {
@@ -291,19 +408,39 @@ namespace Gameplay.Environment
         {
             if (_isViewingCamera)
             {
-                if (_interactingPlayer == null || !IsInstanceValid(_interactingPlayer) || !_interactingPlayer.IsMultiplayerAuthority() || _interactingPlayer.Team != TeamRole.Guard || _interactingPlayer.IsDead)
+                if (MatchManager.IsInputFrozen)
                 {
-                    ExitFeed();
+                    ExitFeed(restorePlayerControl: false);
                     return;
+                }
+
+                if (_isDeadGuardMode)
+                {
+                    if (_interactingPlayer == null || !IsInstanceValid(_interactingPlayer) || !_interactingPlayer.IsMultiplayerAuthority() || !_interactingPlayer.IsDead)
+                    {
+                        ExitFeed(restorePlayerControl: true);
+                        return;
+                    }
+                    _deadGuardFallbackRemaining = Mathf.Max(0f, _deadGuardFallbackRemaining - (float)delta);
+                }
+                else
+                {
+                    if (_interactingPlayer == null || !IsInstanceValid(_interactingPlayer) || !_interactingPlayer.IsMultiplayerAuthority() || _interactingPlayer.Team != TeamRole.Guard || _interactingPlayer.IsDead)
+                    {
+                        ExitFeed(restorePlayerControl: true);
+                        return;
+                    }
                 }
 
                 _feedElapsed += (float)delta;
                 _mapWidget?.UpdateLiveState(GetAllCameras(), _activeCamIndex, GetControlledDoor());
                 UpdateOverlayHud();
 
-                if (Input.IsActionJustPressed("interact"))
+                if (PauseMenu.IsOpen) return;
+
+                if (!_isDeadGuardMode && Input.IsActionJustPressed("interact"))
                 {
-                    ExitFeed();
+                    ExitFeed(restorePlayerControl: true);
                     return;
                 }
 
@@ -328,7 +465,7 @@ namespace Gameplay.Environment
             {
                 UpdateTerminalLabel();
 
-                if (_interactingPlayer.Team != TeamRole.Guard)
+                if (_interactingPlayer.Team != TeamRole.Guard || _interactingPlayer.IsDead || MatchManager.IsInputFrozen)
                 {
                     return;
                 }
@@ -350,7 +487,7 @@ namespace Gameplay.Environment
 
             if (_interactingPlayer != null && _interactingPlayer.Team != TeamRole.Guard)
             {
-                _label.Text = "[ Security Terminal ]\nGUARDS ONLY\n(Press [Esc] to switch team)";
+                _label.Text = "[ Security Terminal ]\nGUARDS ONLY\n(Press [Esc] to pause)";
                 _label.Modulate = new Color(1f, 0.3f, 0.25f);
                 return;
             }
@@ -378,6 +515,19 @@ namespace Gameplay.Environment
                 _recLabel.Text = $"{(recBlink ? "●" : "○")} REC  {camName}{camCountTag}  //  SECURITY FEED";
             }
 
+            if (_deadGuardBanner != null)
+            {
+                _deadGuardBanner.Visible = _isDeadGuardMode;
+                if (_isDeadGuardMode && _deadGuardBannerLabel != null)
+                {
+                    float rem = MatchManager.Instance != null && MatchManager.Instance.LocalRespawnRemaining > 0.01f
+                        ? MatchManager.Instance.LocalRespawnRemaining
+                        : _deadGuardFallbackRemaining;
+                    int sec = Mathf.Max(0, Mathf.CeilToInt(rem));
+                    _deadGuardBannerLabel.Text = $"[ GUARD DOWN — OVERWATCH ]   RESPAWNING IN {sec:00}s";
+                }
+            }
+
             HackableDoor door = GetControlledDoor();
             if (_statusLabel != null)
             {
@@ -398,19 +548,50 @@ namespace Gameplay.Environment
             if (_controlsLabel != null)
             {
                 bool hasDoor = door != null;
+                string exitPart = _isDeadGuardMode ? "[Esc] Pause" : "[E]/[Esc] Exit";
                 if (cams.Count > 1)
                 {
                     _controlsLabel.Text = hasDoor
-                        ? "[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] Pan  |  [Q] Door  |  [E]/[Esc] Exit"
-                        : "[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] Pan  |  [E]/[Esc] Exit";
+                        ? $"[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] Pan  |  [Q] Door  |  {exitPart}"
+                        : $"[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] Pan  |  {exitPart}";
                 }
                 else
                 {
                     _controlsLabel.Text = hasDoor
-                        ? "[Click Map] Cam/Door  |  [A]/[D] Pan  |  [Q] Door  |  [E]/[Esc] Exit"
-                        : "[Click Map] Cam/Door  |  [A]/[D] Pan  |  [E]/[Esc] Exit";
+                        ? $"[Click Map] Cam/Door  |  [A]/[D] Pan  |  [Q] Door  |  {exitPart}"
+                        : $"[Click Map] Cam/Door  |  [A]/[D] Pan  |  {exitPart}";
                 }
             }
+        }
+
+        private bool EnterDeadGuardMonitor(PlayerCharacter deadGuard, float respawnDuration)
+        {
+            ExitAllLocalFeeds(restorePlayerControl: false);
+
+            var activeCam = GetActiveCamera();
+            var subCam = activeCam?.GetSubCamera();
+            if (activeCam == null || subCam == null) return false;
+
+            _interactingPlayer = deadGuard;
+            _playerCamera = deadGuard.GetNodeOrNull<Camera3D>("CameraPivot/Camera3D");
+            _isDeadGuardMode = true;
+            _deadGuardFallbackRemaining = Mathf.Max(0f, respawnDuration);
+            _isViewingCamera = true;
+            _feedElapsed = 0f;
+            subCam.Current = true;
+            activeCam.IsManuallyControlled = true;
+
+            deadGuard.IsLocked = true;
+            deadGuard.SetHudVisible(false);
+
+            if (_overlayLayer != null) _overlayLayer.Visible = true;
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+            _mapWidget?.RefreshLayout(GetTree().CurrentScene, this);
+            _mapWidget?.UpdateLiveState(GetAllCameras(), _activeCamIndex, GetControlledDoor());
+            PlayTerminalSfx(entering: true);
+            RefreshStaticFlags();
+            UpdateOverlayHud();
+            return true;
         }
 
         private void ViewFeed()
@@ -423,6 +604,7 @@ namespace Gameplay.Environment
             _playerCamera = _interactingPlayer.GetNodeOrNull<Camera3D>("CameraPivot/Camera3D");
             if (_playerCamera == null) return;
 
+            _isDeadGuardMode = false;
             _isViewingCamera = true;
             _feedElapsed = 0f;
             subCam.Current = true;
@@ -436,6 +618,7 @@ namespace Gameplay.Environment
             _mapWidget?.RefreshLayout(GetTree().CurrentScene, this);
             _mapWidget?.UpdateLiveState(GetAllCameras(), _activeCamIndex, GetControlledDoor());
             PlayTerminalSfx(entering: true);
+            RefreshStaticFlags();
             UpdateOverlayHud();
 
             if (_label != null)
@@ -445,9 +628,13 @@ namespace Gameplay.Environment
             }
         }
 
-        private void ExitFeed()
+        private void ExitFeed(bool restorePlayerControl)
         {
+            bool wasDeadMode = _isDeadGuardMode;
             _isViewingCamera = false;
+            _isDeadGuardMode = false;
+            _deadGuardFallbackRemaining = 0f;
+            if (_deadGuardBanner != null) _deadGuardBanner.Visible = false;
             PlayTerminalSfx(entering: false);
 
             var cams = GetAllCameras();
@@ -458,18 +645,26 @@ namespace Gameplay.Environment
 
             if (_overlayLayer != null) _overlayLayer.Visible = false;
 
-            if (_playerCamera != null && IsInstanceValid(_playerCamera))
+            if (restorePlayerControl)
             {
-                _playerCamera.Current = true;
+                if (_playerCamera != null && IsInstanceValid(_playerCamera))
+                {
+                    _playerCamera.Current = true;
+                }
+
+                if (_interactingPlayer != null && IsInstanceValid(_interactingPlayer))
+                {
+                    if (!MatchManager.IsInputFrozen && !PauseMenu.IsOpen)
+                    {
+                        _interactingPlayer.IsLocked = false;
+                        Input.MouseMode = Input.MouseModeEnum.Captured;
+                    }
+                    _interactingPlayer.SetHudVisible(true);
+                }
             }
 
-            if (_interactingPlayer != null && IsInstanceValid(_interactingPlayer))
-            {
-                _interactingPlayer.IsLocked = false;
-                _interactingPlayer.SetHudVisible(true);
-            }
-
-            Input.MouseMode = Input.MouseModeEnum.Captured;
+            if (wasDeadMode) _interactingPlayer = null;
+            RefreshStaticFlags();
             UpdateTerminalLabel();
         }
     }
