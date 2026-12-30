@@ -22,7 +22,7 @@ namespace Gameplay.Match
 
         private const float Phase2RoomLightScale = 0.55f;
 
-        [Export] public float Phase1Duration = 120f;
+        [Export] public float Phase1Duration = 180f;
         [Export] public float GuardSecureDuration = 10f;
         [Export] public float BaseGuardRespawnTime = 4f;
         [Export] public float GuardRespawnScalePerMinute = 4f;
@@ -130,6 +130,13 @@ namespace Gameplay.Match
         {
             if (node is Light3D light)
             {
+                if (light is OmniLight3D omni && omni.ShadowEnabled)
+                {
+                    omni.OmniShadowMode = OmniLight3D.ShadowMode.DualParaboloid;
+                    omni.DistanceFadeEnabled = true;
+                    omni.DistanceFadeBegin = 22f;
+                    omni.DistanceFadeShadow = 16f;
+                }
                 _phase2Lights.Add((light, light.LightEnergy));
             }
             foreach (Node child in node.GetChildren())

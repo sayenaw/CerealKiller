@@ -89,6 +89,8 @@ Open `res://Scenes/AssetShowcase.tscn` to browse the Poly Haven library.
 - **CC0 1.0** — [OpenGameArt: Footsteps (Leather, Cloth, Armor)](https://opengameart.org/content/footsteps-leather-cloth-armor) (`step_lth*` → `walk_01..04.ogg` & `land.ogg`, `step_metal*` → `run_01..04.ogg`, `step_cloth*` → `crouch_01..02.ogg` & `jump.ogg`).
 
 ### Factory Ambient Audio (`res://Assets/Audio/Ambient/`)
+- `factory_generator_loop.mp3` — **CC0 1.0** — [OpenGameArt: Generator (loop)](https://opengameart.org/content/generator-loop)
+- `factory_machinery_loop.wav` — **CC0 1.0** — [OpenGameArt: Steamboat Engine Sound](https://opengameart.org/content/steamboat-engine-sound)
 - `factory_phase2.ogg` — **CC0 1.0** — [OpenGameArt: Factory Ambiance](https://opengameart.org/content/factory-ambiance)
 - `factory_shutdown.wav` & `Candidates/ambient_machine1.wav`, `ambient_machine2.wav`, `fan_1.wav`, `Electric noise.wav` — **CC-BY** — [OpenGameArt: 12 Ambient Machine Sounds](https://opengameart.org/content/12-ambient-machine-sounds) (credit original author)
 - `Candidates/dark_factory.ogg` — **CC-BY** — [OpenGameArt: Dark Factory](https://opengameart.org/content/dark-factory) (credit original author)
