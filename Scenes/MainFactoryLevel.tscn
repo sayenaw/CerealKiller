@@ -1233,6 +1233,9 @@ transform = Transform3D(-8.742278e-08, 0, -2, 0, 2, 0, 2, 0, -8.742278e-08, 24.3
 [node name="ceiling-lamp2" parent="Geometry/LevelCSG" unique_id=1483380715 instance=ExtResource("58_dahs2")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.102386, 5.3647656, -3.5677376)
 
+[node name="ceiling-lamp3" parent="Geometry/LevelCSG" unique_id=1276384179 instance=ExtResource("58_dahs2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.202568, 5.3647656, 1.2921906)
+
 [node name="cork-board2" parent="Geometry/LevelCSG" unique_id=1512290199 instance=ExtResource("59_58d8e")]
 transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 21.576593, 2.2816117, -7.3451433)
 
@@ -1270,7 +1273,7 @@ shadow_normal_bias = 0.15
 [node name="Phase2FactoryLights" type="Node3D" parent="Lights" unique_id=1810874103]
 
 [node name="CeilingLight_North" type="OmniLight3D" parent="Lights/Phase2FactoryLights" unique_id=1555367830]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.043413, 5.87522, -51.57187)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.518446, 3.2211, -47.360558)
 light_color = Color(1, 0.72, 0.34, 1)
 light_energy = 1.05
 shadow_enabled = true
@@ -1279,7 +1282,7 @@ shadow_normal_bias = 0.12
 omni_range = 22.0
 
 [node name="CeilingLight_GuardRoom" type="OmniLight3D" parent="Lights/Phase2FactoryLights" unique_id=1870908613]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.7161255, 5.85, -51.271267)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.73301, 5.85, -50.595047)
 light_color = Color(1, 0.74, 0.36, 1)
 light_energy = 0.95
 shadow_enabled = true
@@ -1290,7 +1293,7 @@ omni_range = 10.086383
 [node name="NightAccentLights" type="Node3D" parent="Lights" unique_id=688015603]
 
 [node name="NightLight_Cereal" type="OmniLight3D" parent="Lights/NightAccentLights" unique_id=2021774776]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, 12)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.91829467, 5.166602, 6.960513)
 light_color = Color(1, 0.65, 0.28, 1)
 light_energy = 0.45
 shadow_enabled = true
@@ -1327,7 +1330,7 @@ mesh = SubResource("CylinderMesh_CerealSpotBeam")
 surface_material_override/0 = SubResource("ShaderMaterial_CerealSpotBeam")
 
 [node name="NightLight_GuardRoom" type="OmniLight3D" parent="Lights/NightAccentLights" unique_id=1835389707]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.958267, 5.301381, -16)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.73596, 5.850755, -20.340801)
 light_color = Color(1, 0.68, 0.32, 1)
 light_energy = 0.38
 shadow_enabled = true
@@ -1336,7 +1339,7 @@ shadow_normal_bias = 0.12
 omni_range = 14.0
 
 [node name="NightLight_GuardRoom2" type="OmniLight3D" parent="Lights/NightAccentLights" unique_id=239266131]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5306778, 5.301381, -16)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5306778, 5.301381, -20.039234)
 light_color = Color(1, 0.68, 0.32, 1)
 light_energy = 0.38
 shadow_enabled = true
@@ -1372,7 +1375,7 @@ shadow_normal_bias = 0.12
 omni_range = 14.0
 
 [node name="NightLight_GuardRoom12" type="OmniLight3D" parent="Lights/NightAccentLights" unique_id=1301941094]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.522161, 5.301381, 2.311804)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.074333, 5.301381, -3.5872056)
 light_color = Color(1, 0.68, 0.32, 1)
 light_energy = 0.38
 shadow_enabled = true
@@ -1503,13 +1506,13 @@ ExtraCameras = [NodePath("../SecurityCamera2")]
 LinkedDoor = NodePath("../HackableDoor1")
 
 [node name="TransporterA" parent="Gameplay" unique_id=1247146020 node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("1_transporter")]
-transform = Transform3D(1, 0, 0, 0, 1.2, 0, 0, 0, 1, -28.196405, 0.43951654, -14.895789)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1.2, 0, -1, 0, -4.371139e-08, -28.196405, 0.43951654, -14.895789)
 TargetTransporter = NodePath("../TransporterB")
 ReceivePoint = NodePath("ReceivePoint")
 StationName = "Transporter A"
 
 [node name="TransporterB" parent="Gameplay" unique_id=988923778 node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("1_transporter")]
-transform = Transform3D(0.88, 0, 0, 0, 1.1, 0, 0, 0, 0.88, 8.745513, 6.6300144, -12.496057)
+transform = Transform3D(-3.8466023e-08, 0, 0.88, 0, 1.1, 0, -0.88, 0, -3.8466023e-08, 8.745513, 6.6300144, -12.496057)
 TargetTransporter = NodePath("../TransporterA")
 ReceivePoint = NodePath("ReceivePoint")
 StationName = "Transporter B"
