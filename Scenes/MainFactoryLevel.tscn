@@ -247,8 +247,8 @@ size = Vector3(1, 7.659668, 18.070705)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_West16" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=2019405889]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.562904, 10.571172, -27.864918)
-size = Vector3(4.739258, 7.659668, 19.40818)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.562904, 10.571172, -28.608088)
+size = Vector3(4.739258, 7.659668, 20.89452)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_West14" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1563318292]
@@ -309,11 +309,6 @@ material = ExtResource("12_wall_cream")
 [node name="OuterWall_South9" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=137098710]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85021305, 10.35172, -25.428215)
 size = Vector3(14.708, 7.46, 0.2)
-material = ExtResource("12_wall_cream")
-
-[node name="OuterWall_South15" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=976105180]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.447248, 10.859269, -37.070168)
-size = Vector3(8.023646, 7.4598236, 1.1723633)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_South16" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1791500417]
@@ -1112,6 +1107,18 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.6, -23.321772, 5.653399, -40.9
 [node name="Yellow_01_Spawn2" parent="Geometry/LevelCSG" unique_id=674864197 instance=ExtResource("55_128pe")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5287333, 5.653399, 20.515444)
 
+[node name="metal-barrel4" parent="Geometry/LevelCSG" unique_id=1543309187 instance=ExtResource("81_ltdwi")]
+transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, -0.9190165, 6.6586065, -38.52461)
+
+[node name="electrical-cabinet2" parent="Geometry/LevelCSG" unique_id=1904154926 instance=ExtResource("80_ta1u0")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -2.4148135, 6.6783953, -38.383198)
+
+[node name="cargo-net9" parent="Geometry/LevelCSG" unique_id=802835893 instance=ExtResource("43_dahs2")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -2.5880637, 6.6586065, -26.417076)
+
+[node name="storage-box2" parent="Geometry/LevelCSG" unique_id=922194234 instance=ExtResource("93_dcio2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9581948, 6.6586065, -26.144125)
+
 [node name="GuardRoomFloorAccent" type="CSGBox3D" parent="Geometry" unique_id=868445534]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.47723556, 0.51, -46.86927)
 size = Vector3(17.884766, 0.04, 14.471893)
@@ -1406,10 +1413,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7947898, 0.5078943, -8.7317
 [node name="factory-quality-scanner-gate2" parent="." unique_id=513428196 instance=ExtResource("63_5tf05")]
 transform = Transform3D(2.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 10.919268, 0.5078943, -21.794163)
 
-[node name="electrical-cabinet2" parent="." unique_id=1904154926 instance=ExtResource("80_ta1u0")]
+[node name="electrical-cabinet2" parent="." unique_id=1224623144 instance=ExtResource("80_ta1u0")]
 transform = Transform3D(1.788732e-08, 0, -1.5, 0, 1.5, 0, 1.5, 0, 1.788732e-08, -0.6389451, 0.5078945, -25.365814)
 
-[node name="metal-barrel2" parent="." unique_id=1543309187 instance=ExtResource("81_ltdwi")]
+[node name="metal-barrel2" parent="." unique_id=856064186 instance=ExtResource("81_ltdwi")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.777092, 6.6586065, -18.535107)
 
 [node name="metal-crate2" parent="." unique_id=743616545 instance=ExtResource("82_c5hso")]
@@ -1448,7 +1455,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.76004, 0.43798733, -49.752
 [node name="steam-engine2" parent="." unique_id=511230066 instance=ExtResource("92_h4011")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.738596, 6.6586075, -28.946068)
 
-[node name="storage-box2" parent="." unique_id=922194234 instance=ExtResource("93_dcio2")]
+[node name="storage-box2" parent="." unique_id=1828003061 instance=ExtResource("93_dcio2")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.602158, 6.6586065, -20.49465)
 
 [node name="storage-box3" parent="." unique_id=1268738349 instance=ExtResource("93_dcio2")]
@@ -1462,3 +1469,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.111023, 6.6586065, -18.784
 
 [node name="welding-machine2" parent="." unique_id=621188208 instance=ExtResource("96_ahgdh")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.418825, 6.6586065, -15.987848)
+
+[node name="storage-box4" parent="." unique_id=1237095919 instance=ExtResource("93_dcio2")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -5.3394446, 6.662655, -26.211512)
+
+[node name="storage-box5" parent="." unique_id=811669427 instance=ExtResource("93_dcio2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.3394446, 6.662655, -27.416521)
+
+[node name="Barrel_A2" parent="." unique_id=950491875 instance=ExtResource("25_barrel")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, -6.932928, 7.0274243, -26.104713)
