@@ -507,8 +507,8 @@ namespace Gameplay.Testing
                     if (hd < bestHoriz) { bestHoriz = hd; bestVert = vd; }
                 }
 
-                // GuardSpawn markers sit ~2.5m above the upper deck floor, so gravity drops Guards down to Y=6.66 on spawn
-                float maxVertDrop = pc.Team == TeamRole.Guard ? 3.2f : 1.0f;
+                // Both Kid and Guard spawn markers now sit directly on their floor levels
+                float maxVertDrop = 1.0f;
                 AssertTrue(distFromOrigin > 5.0f && bestHoriz < 1.3f && bestVert < maxVertDrop,
                     $"{label} Peer {pc.Name} ({pc.Team}) at valid spawn (pos={pc.GlobalPosition}, horiz={bestHoriz:F2}m, vert={bestVert:F2}m, from0={distFromOrigin:F2}m)");
                 AssertTrue(!pc.IsLocked, $"{label} Peer {pc.Name} ({pc.Team}) is unlocked (IsLocked=false)");
@@ -727,7 +727,19 @@ namespace Gameplay.Testing
                 $"Client synced OpeningCutscene -> Countdown -> Playing (cut={sawCut}, cd={sawCd})");
 
             await WaitPhysicsFrames(10);
+            AssertTrue(Multiplayer.GetPeers().Length == expectedPlayers - 1,
+                $"Client sees all {expectedPlayers - 1} other peers in mesh (got {Multiplayer.GetPeers().Length})");
             VerifyAllPlayersSpawnedAndUnlocked(MatchManager.Instance, "ClientR1");
+            bool allPeersSynced = true;
+            foreach (Node ch in MatchManager.Instance.PlayersContainer.GetChildren())
+            {
+                if (ch is PlayerCharacter p && (!p.HasSyncedTransform || p.SyncedSpawnEpoch < 1))
+                {
+                    allPeersSynced = false;
+                    GD.PrintErr($"  Unsynced peer {p.Name}: hasXform={p.HasSyncedTransform}, epoch={p.SyncedSpawnEpoch}");
+                }
+            }
+            AssertTrue(allPeersSynced, $"All {expectedPlayers} players synced transforms on client");
             AssertTrue(Artifact.ActiveInstance != null && Artifact.ActiveInstance.Freeze,
                 "Client CerealArtifact physics proxy stays frozen (Host authoritative)");
             var localPc = MatchManager.Instance.PlayersContainer.GetNodeOrNull<PlayerCharacter>(nm.LocalPeerId.ToString());

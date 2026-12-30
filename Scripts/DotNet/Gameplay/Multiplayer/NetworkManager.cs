@@ -72,6 +72,8 @@ namespace Gameplay.Multiplayer
         private PackedScene _playerScene;
         private readonly Dictionary<long, TeamRole> _peerTeams = new();
         private readonly List<LobbyPlayerInfo> _lobbyRoster = new();
+        private readonly HashSet<long> _arenaReadyPeers = new();
+        private bool _lobbyPlayersSpawned = false;
         private bool _hooksAttached = false;
         private bool _cliHandled = false;
         private string _pendingAutoTestArg = "";
@@ -734,6 +736,8 @@ namespace Gameplay.Multiplayer
             FlowMode = SessionFlowMode.LobbyMatch;
             GameSessionConfig.IsLobbyMatch = true;
             IncludeDummiesInMatch = false;
+            _arenaReadyPeers.Clear();
+            _lobbyPlayersSpawned = false;
             _activeLevelPath = LobbySelectedMapPath;
 
             BroadcastLobbyRoster();
@@ -755,6 +759,8 @@ namespace Gameplay.Multiplayer
             FlowMode = SessionFlowMode.LobbyMatch;
             GameSessionConfig.IsLobbyMatch = true;
             IncludeDummiesInMatch = false;
+            _arenaReadyPeers.Clear();
+            _lobbyPlayersSpawned = false;
             _activeLevelPath = levelPath;
             GameSessionConfig.SelectedLevelPath = levelPath;
             GetTree().ChangeSceneToFile(levelPath);
@@ -818,6 +824,8 @@ namespace Gameplay.Multiplayer
             ResetSeriesStats();
             FlowMode = SessionFlowMode.LobbyWait;
             GameSessionConfig.IsLobbyMatch = true;
+            _arenaReadyPeers.Clear();
+            _lobbyPlayersSpawned = false;
             Input.MouseMode = Input.MouseModeEnum.Visible;
 
             // Remove replicated player nodes before changing scene to prevent stale MultiplayerSynchronizer errors
@@ -1182,6 +1190,8 @@ namespace Gameplay.Multiplayer
         {
             _peerTeams.Clear();
             _lobbyRoster.Clear();
+            _arenaReadyPeers.Clear();
+            _lobbyPlayersSpawned = false;
             _lobbyRegisteredOnConnect = false;
             ResetSeriesStats();
             FlowMode = SessionFlowMode.None;
@@ -1267,6 +1277,7 @@ namespace Gameplay.Multiplayer
         {
             GD.Print($"[NetworkManager] Peer disconnected: {id}");
             _peerTeams.Remove(id);
+            _arenaReadyPeers.Remove(id);
 
             bool wasInRoster = false;
             for (int i = _lobbyRoster.Count - 1; i >= 0; i--)
@@ -1296,6 +1307,10 @@ namespace Gameplay.Multiplayer
                 if (FlowMode == SessionFlowMode.LobbyMatch)
                 {
                     BroadcastLobbyRoster();
+                    if (!_lobbyPlayersSpawned)
+                    {
+                        TrySpawnAllLobbyPlayers(GetPlayersContainer());
+                    }
                     MatchManager.Instance?.CallDeferred(nameof(MatchManager.OnLobbyPeerDisconnected), id);
                 }
             }
@@ -1351,9 +1366,8 @@ namespace Gameplay.Multiplayer
                 ApplyDummiesVisibility(IncludeDummiesInMatch);
                 if (FlowMode == SessionFlowMode.LobbyMatch)
                 {
-                    var hostInfo = GetLobbyPlayer(1);
-                    TeamRole hostTeam = hostInfo?.AssignedTeam ?? TeamRole.Kid;
-                    SpawnPlayerForPeer(playersContainer, 1, hostTeam);
+                    _arenaReadyPeers.Add(1L);
+                    TrySpawnAllLobbyPlayers(playersContainer);
                 }
                 else
                 {
@@ -1399,8 +1413,48 @@ namespace Gameplay.Multiplayer
             // Sync dummies enabled/disabled flag to joining client
             RpcId(senderId, nameof(RpcSetDummiesEnabled), IncludeDummiesInMatch);
 
+            if (FlowMode == SessionFlowMode.LobbyMatch)
+            {
+                _arenaReadyPeers.Add(senderId);
+                if (!_lobbyPlayersSpawned)
+                {
+                    TrySpawnAllLobbyPlayers(playersContainer);
+                }
+                else
+                {
+                    // Late fallback if barrier already released on timeout
+                    SpawnPlayerForPeer(playersContainer, senderId, assignedTeam);
+                }
+                return;
+            }
+
             // Spawn joining client player under Players (replicated by MultiplayerSpawner)
             SpawnPlayerForPeer(playersContainer, senderId, assignedTeam);
+        }
+
+        private void TrySpawnAllLobbyPlayers(Node3D playersContainer)
+        {
+            if (_lobbyPlayersSpawned || playersContainer == null) return;
+            if (_arenaReadyPeers.Count < _lobbyRoster.Count) return;
+            ForceSpawnReadyLobbyPlayers();
+        }
+
+        public void ForceSpawnReadyLobbyPlayers()
+        {
+            if (!Multiplayer.IsServer() || FlowMode != SessionFlowMode.LobbyMatch || _lobbyPlayersSpawned) return;
+            var playersContainer = GetPlayersContainer();
+            if (playersContainer == null) return;
+
+            _lobbyPlayersSpawned = true;
+            var ordered = new List<long>(_arenaReadyPeers);
+            ordered.Sort();
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                long pid = ordered[i];
+                var info = GetLobbyPlayer(pid);
+                TeamRole team = info?.AssignedTeam ?? (pid == 1L ? TeamRole.Kid : TeamRole.Guard);
+                SpawnPlayerForPeer(playersContainer, pid, team);
+            }
         }
 
         public void RequestPlayerSnapshot(int targetPeerId)

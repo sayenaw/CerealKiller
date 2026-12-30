@@ -32,6 +32,7 @@ namespace Gameplay.Multiplayer.Steam
         private readonly Dictionary<int, SteamConnection> _peerIdToConnection = new();
         private readonly Dictionary<uint, int> _connIdToPeerId = new();
         private readonly Queue<SteamPacket> _incomingPackets = new();
+        private readonly Queue<SteamPacket> _preConnectPackets = new();
 
         private readonly List<CerealSteamSocketManager.ConnectedEvent> _tmpHostConnected = new();
         private readonly List<CerealSteamSocketManager.DisconnectedEvent> _tmpHostDisconnected = new();
@@ -194,7 +195,7 @@ namespace Gameplay.Multiplayer.Steam
         {
             if (_socketManager == null) return;
 
-            _socketManager.Receive(64, true);
+            _socketManager.Receive(256, true);
 
             _tmpHostConnected.Clear();
             _tmpHostDisconnected.Clear();
@@ -253,9 +254,11 @@ namespace Gameplay.Multiplayer.Steam
                     _peerIdToConnection[clientPeerId] = pending;
                     _connIdToPeerId[ev.ConnectionId] = clientPeerId;
                     GD.Print($"[SteamMultiplayerPeer] Handshake complete: peer {clientPeerId} ({pending.RemoteSteamId}). Sending ServerAck.");
-                    EmitSignal(SignalName.PeerConnected, clientPeerId);
+                    // Send ServerAck BEFORE emitting PeerConnected so SceneMultiplayer's SYS_COMMAND_ADD_PEER packets
+                    // never race ahead of the handshake acknowledgment on the joining client!
                     pending.Send(SteamWireCodec.EncodeServerAck(HostPeerId), SendType.Reliable | SendType.NoNagle);
                     pending.Flush();
+                    EmitSignal(SignalName.PeerConnected, clientPeerId);
                 }
             }
 
@@ -279,7 +282,7 @@ namespace Gameplay.Multiplayer.Steam
             if (_connectionManager == null) return;
 
             double nowSec = Time.GetTicksMsec() / 1000.0;
-            _connectionManager.Receive(64, true);
+            _connectionManager.Receive(128, true);
 
             _tmpClientMessages.Clear();
             _connectionManager.DrainEvents(out bool connected, out bool disconnected, _tmpClientMessages);
@@ -312,6 +315,14 @@ namespace Gameplay.Multiplayer.Steam
                         _connectionStatus = ConnectionStatus.Connected;
                         GD.Print($"[SteamMultiplayerPeer] ServerAck received! Connected as PeerId={_uniqueId}.");
                         EmitSignal(SignalName.PeerConnected, HostPeerId);
+                        while (_preConnectPackets.Count > 0)
+                        {
+                            _incomingPackets.Enqueue(_preConnectPackets.Dequeue());
+                        }
+                    }
+                    else if (SteamWireCodec.TryDecodeData(ev.Data, out int preCh, out TransferModeEnum preMode, out byte[] prePayload))
+                    {
+                        _preConnectPackets.Enqueue(new SteamPacket(prePayload, HostPeerId, preCh, preMode));
                     }
                     continue;
                 }
@@ -399,6 +410,7 @@ namespace Gameplay.Multiplayer.Steam
             _peerIdToConnection.Clear();
             _connIdToPeerId.Clear();
             _incomingPackets.Clear();
+            _preConnectPackets.Clear();
             _connectionStatus = ConnectionStatus.Disconnected;
         }
 

@@ -1304,6 +1304,7 @@ namespace Gameplay.Match
                         int expected = NetworkManager.Instance?.LobbyRoster.Count ?? 1;
                         if (_spawnedLobbyPeers.Count >= expected || _spawnWaitTimer >= 8.0f)
                         {
+                            if (_spawnWaitTimer >= 8.0f) NetworkManager.Instance?.ForceSpawnReadyLobbyPlayers();
                             BeginServerOpeningCutscene();
                         }
                     }
@@ -1343,6 +1344,7 @@ namespace Gameplay.Match
                         int expected = NetworkManager.Instance?.LobbyRoster.Count ?? 1;
                         if (_spawnedLobbyPeers.Count >= expected || _spawnWaitTimer >= 8.0f)
                         {
+                            if (_spawnWaitTimer >= 8.0f) NetworkManager.Instance?.ForceSpawnReadyLobbyPlayers();
                             BeginServerPreRoundCountdown(swappedThisRound: false);
                         }
                     }
