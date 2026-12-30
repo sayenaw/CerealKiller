@@ -399,6 +399,9 @@ namespace Gameplay.Multiplayer
                 return Error.CantCreate;
             }
 
+            SetStatus("Warming up Steam Relay network...");
+            await Steam.EnsureRelayReadyAsync(3.5f);
+
             var peer = new SteamMultiplayerPeer();
             Error err = peer.CreateHost(Steam.LocalSteamId);
             if (err != Error.Ok)
@@ -462,6 +465,14 @@ namespace Gameplay.Multiplayer
             Steamworks.SteamId hostSteamId = lobby.Value.Owner.Id;
             if (hostSteamId.Value == 0)
             {
+                string rawHostId = lobby.Value.GetData("host_steam_id");
+                if (ulong.TryParse(rawHostId, out ulong parsedHostId) && parsedHostId > 0)
+                {
+                    hostSteamId = (Steamworks.SteamId)parsedHostId;
+                }
+            }
+            if (hostSteamId.Value == 0)
+            {
                 Steam.LeaveLobby();
                 SetStatus("Could not determine lobby host Steam ID.");
                 EmitSignal(SignalName.ConnectionFailed, LastStatus);
@@ -474,6 +485,9 @@ namespace Gameplay.Multiplayer
                 LobbySelectedMapPath = mapPath;
                 GameSessionConfig.SelectedLevelPath = mapPath;
             }
+
+            SetStatus("Warming up Steam Relay network...");
+            await Steam.EnsureRelayReadyAsync(3.5f);
 
             var peer = new SteamMultiplayerPeer();
             Error err = peer.CreateClient(Steam.LocalSteamId, hostSteamId);
@@ -815,11 +829,30 @@ namespace Gameplay.Multiplayer
             SeriesSquadAIsKids = true;
         }
 
+        public void RequestLobbyRosterResync()
+        {
+            if (!IsOnline || Multiplayer.IsServer() || FlowMode != SessionFlowMode.LobbyWait) return;
+            RpcId(1, nameof(RpcLobbyRegisterPlayer), GetLocalDisplayName());
+        }
+
         [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false)]
         public void RpcLobbyRegisterPlayer(string displayName)
         {
             if (!Multiplayer.IsServer()) return;
             long senderId = Multiplayer.GetRemoteSenderId();
+
+            string cleanName = string.IsNullOrWhiteSpace(displayName) ? $"Player {_lobbyRoster.Count + 1}" : displayName.Trim();
+            if (cleanName.Length > 20) cleanName = cleanName.Substring(0, 20);
+
+            var existing = GetLobbyPlayer(senderId);
+            if (existing != null)
+            {
+                // Idempotent resync — never reject an already-registered peer even when lobby is full!
+                existing.DisplayName = cleanName;
+                RpcId(senderId, nameof(RpcSyncLobbyMap), LobbySelectedMapPath);
+                BroadcastLobbyRoster();
+                return;
+            }
 
             if (FlowMode != SessionFlowMode.LobbyWait || _lobbyRoster.Count >= MaxLobbyPlayers)
             {
@@ -828,26 +861,15 @@ namespace Gameplay.Multiplayer
                 return;
             }
 
-            string cleanName = string.IsNullOrWhiteSpace(displayName) ? $"Player {_lobbyRoster.Count + 1}" : displayName.Trim();
-            if (cleanName.Length > 20) cleanName = cleanName.Substring(0, 20);
-
-            var existing = GetLobbyPlayer(senderId);
-            if (existing != null)
+            _lobbyRoster.Add(new LobbyPlayerInfo
             {
-                existing.DisplayName = cleanName;
-            }
-            else
-            {
-                _lobbyRoster.Add(new LobbyPlayerInfo
-                {
-                    PeerId = senderId,
-                    DisplayName = cleanName,
-                    KidVariant = PickFirstAvailableSkin(senderId, true),
-                    GuardVariant = PickFirstAvailableSkin(senderId, false),
-                    SquadId = _lobbyRoster.Count % 2,
-                    AssignedTeam = TeamRole.Kid
-                });
-            }
+                PeerId = senderId,
+                DisplayName = cleanName,
+                KidVariant = PickFirstAvailableSkin(senderId, true),
+                GuardVariant = PickFirstAvailableSkin(senderId, false),
+                SquadId = _lobbyRoster.Count % 2,
+                AssignedTeam = TeamRole.Kid
+            });
 
             RpcId(senderId, nameof(RpcSyncLobbyMap), LobbySelectedMapPath);
             BroadcastLobbyRoster();
@@ -1061,6 +1083,9 @@ namespace Gameplay.Multiplayer
                 EmitSignal(SignalName.ConnectionFailed, LastStatus);
                 return Error.CantCreate;
             }
+
+            SetStatus("Warming up Steam Relay network...");
+            await Steam.EnsureRelayReadyAsync(3.5f);
 
             var peer = new SteamMultiplayerPeer();
             Error err = peer.CreateHost(Steam.LocalSteamId);

@@ -26,6 +26,8 @@ namespace Gameplay.UI
         private Button _inviteBtn;
         private Button _copyIdBtn;
         private Button _launchSecondBtn;
+        private SteamInvitePopup _invitePopup;
+        private float _resyncTimer = 0f;
 
         private LobbyModelStage _modelStage;
         private Button _girlBtn;
@@ -52,6 +54,9 @@ namespace Gameplay.UI
 
             BuildUi();
 
+            _invitePopup = new SteamInvitePopup { Name = "SteamInvitePopup" };
+            AddChild(_invitePopup);
+
             if (NetworkManager.Instance != null)
             {
                 NetworkManager.Instance.LobbyRosterUpdated += RefreshLobbyUi;
@@ -60,6 +65,22 @@ namespace Gameplay.UI
             }
 
             RefreshLobbyUi();
+            if (NetworkManager.Instance != null && !NetworkManager.Instance.IsHost && NetworkManager.Instance.LobbyRoster.Count == 0)
+            {
+                NetworkManager.Instance.RequestLobbyRosterResync();
+            }
+        }
+
+        public override void _Process(double delta)
+        {
+            var nm = NetworkManager.Instance;
+            if (nm == null || nm.IsHost || nm.LobbyRoster.Count > 0 || !nm.IsOnline) return;
+            _resyncTimer += (float)delta;
+            if (_resyncTimer >= 1.0f)
+            {
+                _resyncTimer = 0f;
+                nm.RequestLobbyRosterResync();
+            }
         }
 
         public override void _ExitTree()
@@ -142,7 +163,7 @@ namespace Gameplay.UI
             header.AddChild(_lanInfoLabel);
 
             _inviteBtn = CreateButton("Invite Friend", AccentSky, Colors.White, new Vector2(138f, 38f), 16);
-            _inviteBtn.Pressed += () => NetworkManager.Instance?.Steam?.OpenInviteOverlay();
+            _inviteBtn.Pressed += () => _invitePopup?.Open();
             header.AddChild(_inviteBtn);
 
             _copyIdBtn = CreateButton("Copy Lobby ID", SoftOat, TextCocoa, new Vector2(138f, 38f), 15);
@@ -181,8 +202,12 @@ namespace Gameplay.UI
             body.AddThemeConstantOverride("separation", 22);
             rootVBox.AddChild(body);
 
-            // Left Column: Live 3D Stage + Kid/Guard Skin Pickers (no duplicates!)
-            var leftCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            // Left Column: Live 3D Stage + Kid/Guard Skin Pickers (responsive flex)
+            var leftCol = new VBoxContainer
+            {
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsStretchRatio = 1.15f
+            };
             leftCol.AddThemeConstantOverride("separation", 12);
             body.AddChild(leftCol);
 
@@ -259,8 +284,13 @@ namespace Gameplay.UI
             _abrooBtn.Pressed += () => NetworkManager.Instance?.RequestSelectSkin(isKidSkin: false, variant: 1);
             guardBtns.AddChild(_abrooBtn);
 
-            // Right Column: Roster + Rules + Map Picker + Start Button
-            var rightCol = new VBoxContainer { CustomMinimumSize = new Vector2(465f, 0f) };
+            // Right Column: Roster + Rules + Map + Start Button (responsive flex)
+            var rightCol = new VBoxContainer
+            {
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsStretchRatio = 0.85f,
+                CustomMinimumSize = new Vector2(440f, 0f)
+            };
             rightCol.AddThemeConstantOverride("separation", 12);
             body.AddChild(rightCol);
 
@@ -359,10 +389,18 @@ namespace Gameplay.UI
             _lanInfoLabel.Text = isSteam ? $"Steam Lobby: {nm.ActiveSteamLobbyId}" : $"LAN Port: {nm.LastPort}";
 
             bool readyCount = roster.Count >= NetworkManager.MinLobbyPlayers;
-            _playerCountBadge.Text = readyCount
-                ? $"{roster.Count} / {NetworkManager.MaxLobbyPlayers} Players  ·  Ready to Start!"
-                : $"{roster.Count} / {NetworkManager.MaxLobbyPlayers} Players  ·  Need at least {NetworkManager.MinLobbyPlayers}";
-            _playerCountBadge.Modulate = readyCount ? new Color(0.18f, 0.56f, 0.30f) : AccentHoney;
+            if (!isHost && roster.Count == 0)
+            {
+                _playerCountBadge.Text = "Connecting / syncing players from Host...";
+                _playerCountBadge.Modulate = AccentSky;
+            }
+            else
+            {
+                _playerCountBadge.Text = readyCount
+                    ? $"{roster.Count} / {NetworkManager.MaxLobbyPlayers} Players  ·  Ready to Start!"
+                    : $"{roster.Count} / {NetworkManager.MaxLobbyPlayers} Players  ·  Need at least {NetworkManager.MinLobbyPlayers}";
+                _playerCountBadge.Modulate = readyCount ? new Color(0.18f, 0.56f, 0.30f) : AccentHoney;
+            }
 
             // Update 3D preview & skin picker buttons with duplicate gray-out
             LobbyPlayerInfo me = nm.GetLobbyPlayer(myId);

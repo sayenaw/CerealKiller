@@ -6,27 +6,96 @@ using Steamworks.Data;
 
 namespace Gameplay.Multiplayer.Steam
 {
-    public static class SteamHandshakeCodec
+    public enum SteamFrameKind : byte
     {
-        public const uint Magic = 0x53544D50u; // "STMP"
-        public const int PacketLength = 8;
+        Invalid = 0,
+        ClientHello = 0x01,
+        ServerAck = 0x02,
+        GodotData = 0x03
+    }
 
-        public static byte[] Encode(int peerId)
+    /// <summary>
+    /// Framed wire codec so ALL Godot RPCs, channels, and transfer modes ride cleanly over
+    /// SteamNetworkingSockets lane 0 (avoids InvalidParam errors when ConfigureConnectionLanes isn't set).
+    /// </summary>
+    public static class SteamWireCodec
+    {
+        private const byte TagS = (byte)'S';
+        private const byte TagT = (byte)'T';
+        private const byte TagM = (byte)'M';
+        public const int ControlLength = 8;
+        public const int DataHeaderLength = 3;
+
+        public static byte[] EncodeClientHello(int clientPeerId)
         {
-            var bytes = new byte[PacketLength];
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0, 4), Magic);
-            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4, 4), peerId);
+            var bytes = new byte[ControlLength];
+            bytes[0] = (byte)SteamFrameKind.ClientHello;
+            bytes[1] = TagS;
+            bytes[2] = TagT;
+            bytes[3] = TagM;
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4, 4), clientPeerId);
             return bytes;
         }
 
-        public static bool TryDecode(byte[] data, out int peerId)
+        public static byte[] EncodeServerAck(int hostPeerId)
         {
+            var bytes = new byte[ControlLength];
+            bytes[0] = (byte)SteamFrameKind.ServerAck;
+            bytes[1] = TagS;
+            bytes[2] = TagT;
+            bytes[3] = TagM;
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4, 4), hostPeerId);
+            return bytes;
+        }
+
+        public static byte[] EncodeData(int channel, MultiplayerPeer.TransferModeEnum mode, byte[] payload)
+        {
+            int len = payload?.Length ?? 0;
+            var bytes = new byte[DataHeaderLength + len];
+            bytes[0] = (byte)SteamFrameKind.GodotData;
+            bytes[1] = (byte)Math.Clamp(channel, 0, 255);
+            bytes[2] = (byte)mode;
+            if (len > 0)
+            {
+                Buffer.BlockCopy(payload, 0, bytes, DataHeaderLength, len);
+            }
+            return bytes;
+        }
+
+        public static bool TryDecodeControl(byte[] data, out SteamFrameKind kind, out int peerId)
+        {
+            kind = SteamFrameKind.Invalid;
             peerId = 0;
-            if (data == null || data.Length != PacketLength) return false;
-            uint magic = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(0, 4));
-            if (magic != Magic) return false;
+            if (data == null || data.Length != ControlLength) return false;
+            if (data[1] != TagS || data[2] != TagT || data[3] != TagM) return false;
+            byte k = data[0];
+            if (k != (byte)SteamFrameKind.ClientHello && k != (byte)SteamFrameKind.ServerAck) return false;
+            kind = (SteamFrameKind)k;
             peerId = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4, 4));
             return peerId > 0;
+        }
+
+        public static bool TryDecodeData(byte[] data, out int channel, out MultiplayerPeer.TransferModeEnum mode, out byte[] payload)
+        {
+            channel = 0;
+            mode = MultiplayerPeer.TransferModeEnum.Reliable;
+            payload = Array.Empty<byte>();
+            if (data == null || data.Length < DataHeaderLength) return false;
+            if (data[0] != (byte)SteamFrameKind.GodotData) return false;
+
+            channel = data[1];
+            byte rawMode = data[2];
+            mode = rawMode <= (byte)MultiplayerPeer.TransferModeEnum.Reliable
+                ? (MultiplayerPeer.TransferModeEnum)rawMode
+                : MultiplayerPeer.TransferModeEnum.Reliable;
+
+            int payloadLen = data.Length - DataHeaderLength;
+            if (payloadLen > 0)
+            {
+                payload = new byte[payloadLen];
+                Buffer.BlockCopy(data, DataHeaderLength, payload, 0, payloadLen);
+            }
+            return true;
         }
     }
 
@@ -35,8 +104,8 @@ namespace Gameplay.Multiplayer.Steam
         public static SendType ToSteamSendType(MultiplayerPeer.TransferModeEnum mode)
         {
             return mode == MultiplayerPeer.TransferModeEnum.Reliable
-                ? SendType.Reliable
-                : SendType.Unreliable;
+                ? (SendType.Reliable | SendType.NoNagle)
+                : (SendType.Unreliable | SendType.NoNagle);
         }
     }
 
@@ -70,11 +139,25 @@ namespace Gameplay.Multiplayer.Steam
             PeerId = peerId;
         }
 
-        public Result Send(byte[] data, SendType sendType, int channel = 0)
+        public Result Send(byte[] framedData, SendType sendType)
         {
-            if (data == null || data.Length == 0) return Result.InvalidParam;
-            ushort lane = (ushort)Math.Clamp(channel, 0, ushort.MaxValue);
-            return Connection.SendMessage(data, 0, data.Length, sendType, lane);
+            if (framedData == null || framedData.Length == 0) return Result.InvalidParam;
+            // Always send over Steam lane 0; Godot's channel & mode are encoded in the SteamWireCodec header!
+            Result res = Connection.SendMessage(framedData, 0, framedData.Length, sendType, 0);
+            if (res != Result.OK)
+            {
+                GD.PushWarning($"[SteamConnection] SendMessage failed ({res}) to peer={PeerId} steamId={RemoteSteamId} bytes={framedData.Length}.");
+            }
+            return res;
+        }
+
+        public void Flush()
+        {
+            try
+            {
+                Connection.Flush();
+            }
+            catch { }
         }
 
         public void Close(int reason = 0, string debug = "Closed")

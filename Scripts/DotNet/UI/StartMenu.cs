@@ -133,6 +133,7 @@ namespace Gameplay.UI
             var leftCol = new VBoxContainer
             {
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsStretchRatio = 0.92f,
                 Alignment = BoxContainer.AlignmentMode.Center
             };
             leftCol.AddThemeConstantOverride("separation", 12);
@@ -172,7 +173,7 @@ namespace Gameplay.UI
             subtitle.AddThemeFontSizeOverride("font_size", 16);
             leftCol.AddChild(subtitle);
 
-            var nameBox = new VBoxContainer { CustomMinimumSize = new Vector2(372f, 0f), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+            var nameBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             nameBox.AddThemeConstantOverride("separation", 4);
             leftCol.AddChild(nameBox);
 
@@ -189,8 +190,7 @@ namespace Gameplay.UI
 
             var btnStack = new VBoxContainer
             {
-                CustomMinimumSize = new Vector2(372f, 0f),
-                SizeFlagsHorizontal = SizeFlags.ShrinkBegin
+                SizeFlagsHorizontal = SizeFlags.ExpandFill
             };
             btnStack.AddThemeConstantOverride("separation", 10);
             leftCol.AddChild(btnStack);
@@ -280,10 +280,12 @@ namespace Gameplay.UI
             quitBtn.Pressed += () => GetTree().Quit();
             btnStack.AddChild(quitBtn);
 
-            // --- Right Column: Create / Join Lobby Card (visible by default!) ---
+            // --- Right Column: Create / Join Lobby Card (responsive flex!) ---
             var rightCol = new VBoxContainer
             {
-                CustomMinimumSize = new Vector2(540f, 0f),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsStretchRatio = 1.08f,
+                CustomMinimumSize = new Vector2(520f, 0f),
                 Alignment = BoxContainer.AlignmentMode.Center
             };
             columns.AddChild(rightCol);
@@ -499,7 +501,8 @@ namespace Gameplay.UI
 
             var scroll = new ScrollContainer
             {
-                CustomMinimumSize = new Vector2(490f, 480f),
+                CustomMinimumSize = new Vector2(490f, 500f),
+                SizeFlagsVertical = SizeFlags.ExpandFill,
                 HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
             };
             panel.AddChild(scroll);
@@ -571,7 +574,8 @@ namespace Gameplay.UI
 
             var scroll = new ScrollContainer
             {
-                CustomMinimumSize = new Vector2(490f, 490f),
+                CustomMinimumSize = new Vector2(490f, 500f),
+                SizeFlagsVertical = SizeFlags.ExpandFill,
                 HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
             };
             panel.AddChild(scroll);
@@ -758,11 +762,14 @@ namespace Gameplay.UI
             {
                 Text = text,
                 PlaceholderText = placeholder,
-                CustomMinimumSize = new Vector2(0f, 38f)
+                CustomMinimumSize = new Vector2(0f, 44f),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill
             };
             if (_bodyFont != null) le.AddThemeFontOverride("font", _bodyFont);
+            le.AddThemeFontSizeOverride("font_size", 16);
             le.AddThemeColorOverride("font_color", TextCocoa);
-            var style = new StyleBoxFlat
+            le.AddThemeColorOverride("font_placeholder_color", TextMocha.Lightened(0.18f));
+            var normal = new StyleBoxFlat
             {
                 BgColor = BgCream,
                 BorderColor = BorderCaramel,
@@ -774,10 +781,13 @@ namespace Gameplay.UI
                 CornerRadiusBottomRight = 10,
                 CornerRadiusTopLeft = 10,
                 CornerRadiusTopRight = 10,
-                ContentMarginLeft = 12,
-                ContentMarginRight = 12
+                ContentMarginLeft = 14,
+                ContentMarginRight = 14
             };
-            le.AddThemeStyleboxOverride("normal", style);
+            var focus = (StyleBoxFlat)normal.Duplicate();
+            focus.BorderColor = AccentHoney;
+            le.AddThemeStyleboxOverride("normal", normal);
+            le.AddThemeStyleboxOverride("focus", focus);
             return le;
         }
 

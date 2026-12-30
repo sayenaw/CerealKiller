@@ -1,4 +1,3 @@
-using Godot;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -59,16 +58,22 @@ namespace Gameplay.Multiplayer.Steam
                 connection.Close(false, 0, "Server is not accepting new connections.");
                 return;
             }
+
+            // CRITICAL: call base so Facepunch tracks the connection inside Connecting/Connected sets
+            base.OnConnecting(connection, info);
             connection.Accept();
         }
 
         public override void OnConnected(Connection connection, ConnectionInfo info)
         {
+            // CRITICAL: base.OnConnected adds the connection to SocketManager.Connected, which Receive() polls!
+            base.OnConnected(connection, info);
             _connected.Enqueue(new ConnectedEvent(connection, info.Identity.SteamId));
         }
 
         public override void OnDisconnected(Connection connection, ConnectionInfo info)
         {
+            base.OnDisconnected(connection, info);
             _disconnected.Enqueue(new DisconnectedEvent(connection.Id, info.Identity.SteamId));
         }
 
@@ -110,16 +115,18 @@ namespace Gameplay.Multiplayer.Steam
 
         public override void OnConnecting(ConnectionInfo info)
         {
-            // Wait for OnConnected.
+            base.OnConnecting(info);
         }
 
         public override void OnConnected(ConnectionInfo info)
         {
+            base.OnConnected(info);
             _connectedPending = true;
         }
 
         public override void OnDisconnected(ConnectionInfo info)
         {
+            base.OnDisconnected(info);
             _disconnectedPending = true;
         }
 

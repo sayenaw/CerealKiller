@@ -329,8 +329,41 @@ namespace Gameplay.Testing
             level.AddChild(lbInst);
             await WaitFrames(2);
             bool hasCandyLb = FindFirstOfType<CerealCandyBackdrop>(lbInst) != null;
+            bool hasInvitePopup = FindFirstOfType<SteamInvitePopup>(lbInst) != null;
             lbInst?.QueueFree();
-            AssertTrue(hasCandyLb, "MultiplayerLobby has CerealCandyBackdrop");
+            AssertTrue(hasCandyLb && hasInvitePopup, $"MultiplayerLobby has CerealCandyBackdrop & SteamInvitePopup (candy={hasCandyLb}, invite={hasInvitePopup})");
+
+            // 13b. SteamWireCodec round-trip (Hello, Ack & GodotData across channels & transfer modes)
+            byte[] helloFrame = Gameplay.Multiplayer.Steam.SteamWireCodec.EncodeClientHello(123456);
+            bool helloOk = Gameplay.Multiplayer.Steam.SteamWireCodec.TryDecodeControl(helloFrame, out var hKind, out int hId)
+                && hKind == Gameplay.Multiplayer.Steam.SteamFrameKind.ClientHello && hId == 123456;
+            byte[] ackFrame = Gameplay.Multiplayer.Steam.SteamWireCodec.EncodeServerAck(1);
+            bool ackOk = Gameplay.Multiplayer.Steam.SteamWireCodec.TryDecodeControl(ackFrame, out var aKind, out int aId)
+                && aKind == Gameplay.Multiplayer.Steam.SteamFrameKind.ServerAck && aId == 1;
+            bool dataOk = true;
+            byte[] samplePayload = { 10, 20, 30, 40, 255 };
+            foreach (int ch in new[] { 0, 1, 2, 15 })
+            {
+                foreach (MultiplayerPeer.TransferModeEnum mode in new[] {
+                    MultiplayerPeer.TransferModeEnum.Reliable,
+                    MultiplayerPeer.TransferModeEnum.Unreliable,
+                    MultiplayerPeer.TransferModeEnum.UnreliableOrdered })
+                {
+                    byte[] df = Gameplay.Multiplayer.Steam.SteamWireCodec.EncodeData(ch, mode, samplePayload);
+                    if (!Gameplay.Multiplayer.Steam.SteamWireCodec.TryDecodeData(df, out int outCh, out var outMode, out byte[] outData)
+                        || outCh != ch || outMode != mode || outData.Length != samplePayload.Length || outData[4] != 255)
+                    {
+                        dataOk = false;
+                    }
+                }
+            }
+            AssertTrue(helloOk && ackOk && dataOk, $"SteamWireCodec round-trip valid (hello={helloOk}, ack={ackOk}, data={dataOk})");
+
+            // 13c. Responsive fullscreen UI stretch configuration
+            string stretchMode = ProjectSettings.GetSetting("display/window/stretch/mode", "").AsString();
+            string stretchAspect = ProjectSettings.GetSetting("display/window/stretch/aspect", "").AsString();
+            AssertTrue(stretchMode == "canvas_items" && stretchAspect == "expand",
+                $"Fullscreen stretch config responsive (mode={stretchMode}, aspect={stretchAspect})");
 
             // 14. SpectatorCamera & Dead Guard CRT overwatch
             var spec = SpectatorCameraController.Instance;
