@@ -61,8 +61,43 @@
 [ext_resource type="PackedScene" uid="uid://dm4bbdg5ghooh" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-sorting-machine.glb" id="35_fup37"]
 [ext_resource type="PackedScene" uid="uid://cr3ac2oriv1p0" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-stamping-press.glb" id="36_40e41"]
 [ext_resource type="PackedScene" uid="uid://c0sxlwhvx1pbh" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-status-light-tower.glb" id="37_x0im0"]
+[ext_resource type="PackedScene" uid="uid://jylml8ifjyoa" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/barrel-stack.glb" id="38_islx4"]
+[ext_resource type="PackedScene" uid="uid://dpgiocgdmluta" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/battery-bank.glb" id="39_ue7pk"]
+[ext_resource type="PackedScene" uid="uid://dy7mj3bd5mw6g" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/blast-furnace.glb" id="40_u4qsn"]
+[ext_resource type="PackedScene" uid="uid://brqtx62wi3v3m" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/boiler.glb" id="41_128pe"]
+[ext_resource type="PackedScene" uid="uid://o012ex82ldw" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/cable-spool.glb" id="42_ugmhs"]
+[ext_resource type="PackedScene" uid="uid://7tfbpyyme3c" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/cargo-net.glb" id="43_dahs2"]
+[ext_resource type="PackedScene" uid="uid://dknndmrun456" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/catwalk-segment.glb" id="44_58d8e"]
+[ext_resource type="PackedScene" uid="uid://tveyw1w2pl0s" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/cnc-machine.glb" id="45_e0uaa"]
+[ext_resource type="PackedScene" uid="uid://xxe732njwhi1" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/electrical-transformer.glb" id="46_deg8y"]
 [ext_resource type="PackedScene" uid="uid://dux00lx4me0fw" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-safety-rail-segment.glb" id="46_vuuw0"]
+[ext_resource type="PackedScene" uid="uid://67f0vwjkw7fx" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/hopper.glb" id="47_dpnuv"]
+[ext_resource type="PackedScene" uid="uid://csnieak2rh7ff" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/hydraulic-press.glb" id="48_fp3om"]
+[ext_resource type="PackedScene" uid="uid://bla05o8dqeu6s" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/industrial-control-panel.glb" id="49_4rbyq"]
+[ext_resource type="PackedScene" uid="uid://bxcuc2g7xisb" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/industrial-fan.glb" id="50_woktl"]
+[ext_resource type="PackedScene" uid="uid://bbas2h22sogpf" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/industrial-stairs.glb" id="51_1sdqt"]
+[ext_resource type="PackedScene" uid="uid://70d3isptlo32" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/lathe-machine.glb" id="52_gey6b"]
+[ext_resource type="PackedScene" uid="uid://b5t0kofqsalqj" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/loading-dock.glb" id="53_mngy0"]
+[ext_resource type="PackedScene" path="res://Scenes/GuidePipes/GuidePipe_Berry.tscn" id="54_u4qsn"]
+[ext_resource type="PackedScene" path="res://Scenes/GuidePipes/GuidePipe_Yellow.tscn" id="55_128pe"]
 [ext_resource type="PackedScene" uid="uid://b4pyyt0jvhe8v" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-quality-scanner-gate.glb" id="63_5tf05"]
+[ext_resource type="PackedScene" uid="uid://cnptpql2n1o1r" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/electrical-cabinet.glb" id="80_ta1u0"]
+[ext_resource type="PackedScene" uid="uid://bww2garr3byvv" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/metal-barrel.glb" id="81_ltdwi"]
+[ext_resource type="PackedScene" uid="uid://304qspgbjn1r" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/metal-crate.glb" id="82_c5hso"]
+[ext_resource type="PackedScene" uid="uid://c22pfrnonrilp" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/mining-helmet.glb" id="83_6wa2j"]
+[ext_resource type="PackedScene" uid="uid://ul7hvi3iocmo" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/oil-drum.glb" id="84_2nw3o"]
+[ext_resource type="PackedScene" uid="uid://bjkbwut1hvkg8" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/overhead-crane.glb" id="85_xwf4b"]
+[ext_resource type="PackedScene" uid="uid://bmgdpg6mktoj0" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/pipe-elbow.glb" id="86_abd1u"]
+[ext_resource type="PackedScene" uid="uid://d4jfyjfxrlwrc" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/pipe-junction.glb" id="87_wrtme"]
+[ext_resource type="PackedScene" uid="uid://dsles6sb6mmri" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/pipe-segment.glb" id="88_x4dpo"]
+[ext_resource type="PackedScene" uid="uid://bxxdutadoinc7" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/pipe-valve.glb" id="89_xxbcw"]
+[ext_resource type="PackedScene" uid="uid://ce5q60pvmcj40" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/roller-shutter-door.glb" id="90_wfg4e"]
+[ext_resource type="PackedScene" uid="uid://bsc5o3mngjj73" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/silo.glb" id="91_ncdhx"]
+[ext_resource type="PackedScene" uid="uid://b410xdkcx2bpb" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/steam-engine.glb" id="92_h4011"]
+[ext_resource type="PackedScene" uid="uid://cxquwln208qgp" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/storage-box.glb" id="93_dcio2"]
+[ext_resource type="PackedScene" uid="uid://bx75fyh2gwrsp" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/transformer-box.glb" id="94_lwoks"]
+[ext_resource type="PackedScene" uid="uid://dhlmdthgcdwio" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/water-pump.glb" id="95_jw6qj"]
+[ext_resource type="PackedScene" uid="uid://b7vq66hcvdl0q" path="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/welding-machine.glb" id="96_ahgdh"]
 
 [sub_resource type="Environment" id="Environment_NoGI"]
 background_mode = 1
@@ -104,8 +139,8 @@ size = Vector3(60, 0.5, 80.036865)
 material = ExtResource("15_ceil_sky")
 
 [node name="Ceiling_Main3" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1030117068]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.9135284, 13.975391, -21.385262)
-size = Vector3(47.974037, 0.5, 39.93068)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.68296814, 13.975391, -21.385262)
+size = Vector3(62.435158, 0.5, 39.93068)
 material = ExtResource("15_ceil_sky")
 
 [node name="Ceiling_Main2" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=934381011]
@@ -116,6 +151,11 @@ material = ExtResource("15_ceil_sky")
 [node name="OuterWall_North" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1081610664]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, -52.25318)
 size = Vector3(60, 8, 1)
+material = ExtResource("12_wall_cream")
+
+[node name="OuterWall_North2" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1640595844]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.535416, 10.223516, -33.865574)
+size = Vector3(12.929169, 7.5283203, 1.5686722)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_South" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=2050350242]
@@ -129,8 +169,8 @@ size = Vector3(27.02948, 8.41394, 1)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_South10" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1058190831]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.967156, 4.5587044, -39.415718)
-size = Vector3(21.67184, 8.122131, 1.508667)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.967156, 7.446804, -39.60064)
+size = Vector3(21.67184, 13.898331, 1.1388245)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_South7" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=105470211]
@@ -144,8 +184,8 @@ size = Vector3(27.02948, 9.481873, 1)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_West" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=44503384]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 4.5, -14.16333)
-size = Vector3(1, 8, 78.32666)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 7.337433, -14.16333)
+size = Vector3(1, 13.674866, 78.32666)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_West2" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1254136562]
@@ -204,8 +244,8 @@ size = Vector3(1, 7.659668, 18.070705)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_West16" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=2019405889]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.693275, 10.571172, -28.558167)
-size = Vector3(1, 7.659668, 18.02168)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.562904, 10.571172, -28.558167)
+size = Vector3(4.739258, 7.659668, 18.02168)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_West14" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1563318292]
@@ -274,8 +314,8 @@ size = Vector3(8.023646, 7.4598236, 1.1723633)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_South16" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1791500417]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.522005, 10.321131, -19.20453)
-size = Vector3(4.7530775, 7.4598236, 1.1723633)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.957272, 10.321131, -17.818932)
+size = Vector3(21.62361, 7.4598236, 1.1723633)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_South3" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=2092419850]
@@ -508,6 +548,11 @@ size = Vector3(0.3, 2.5, 2.5)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.591745, 2.244162, -42.48562)
 operation = 2
 size = Vector3(1.351939, 3.467627, 4.4628572)
+
+[node name="DoorCutout_GuardRoom4" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1121276544]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.341549, 6.565179, -25.292343)
+operation = 2
+size = Vector3(12.815126, 1.061383, 15.143912)
 
 [node name="Root Scene3" parent="Geometry/LevelCSG" unique_id=2068666877 instance=ExtResource("7_ri3xa")]
 transform = Transform3D(-1.1276312, 0, 0.4104242, 0, 1.2, 0, -0.4104242, 0, -1.1276312, 2.6927047, 6.641079, -25.023657)
@@ -842,6 +887,132 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.00291, 6.433291, -29.13167
 [node name="factory-status-light-tower2" parent="Geometry/LevelCSG" unique_id=2046910686 instance=ExtResource("37_x0im0")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.4616013, 6.4549956, -36.74556)
 
+[node name="barrel-stack2" parent="Geometry/LevelCSG" unique_id=308742060 instance=ExtResource("38_islx4")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -5.1233263, 0.507895, -28.20252)
+
+[node name="battery-bank2" parent="Geometry/LevelCSG" unique_id=883957162 instance=ExtResource("39_ue7pk")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -4.088664, 0.5078945, -32.05008)
+
+[node name="blast-furnace2" parent="Geometry/LevelCSG" unique_id=1572492766 instance=ExtResource("40_u4qsn")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -24.088554, 0.2010529, -24.276926)
+
+[node name="boiler2" parent="Geometry/LevelCSG" unique_id=1194553647 instance=ExtResource("41_128pe")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -8.330796, 0.5078945, -19.372921)
+
+[node name="cable-spool2" parent="Geometry/LevelCSG" unique_id=2033893767 instance=ExtResource("42_ugmhs")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -27.950481, 0.50789404, -11.299602)
+
+[node name="cargo-net2" parent="Geometry/LevelCSG" unique_id=1397320355 instance=ExtResource("43_dahs2")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -21.551807, 0.5078945, -9.757473)
+
+[node name="catwalk-segment2" parent="Geometry/LevelCSG" unique_id=1991886074 instance=ExtResource("44_58d8e")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.690258, 0.5078945, -21.556726)
+
+[node name="cnc-machine2" parent="Geometry/LevelCSG" unique_id=1826034734 instance=ExtResource("45_e0uaa")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -17.520313, 0.5078943, -13.72049)
+
+[node name="electrical-transformer2" parent="Geometry/LevelCSG" unique_id=286824135 instance=ExtResource("46_deg8y")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.035189, 0.5078944, -30.57462)
+
+[node name="hopper2" parent="Geometry/LevelCSG" unique_id=1365237989 instance=ExtResource("47_dpnuv")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.8902445, 0.507895, -35.18593)
+
+[node name="hydraulic-press2" parent="Geometry/LevelCSG" unique_id=3353541 instance=ExtResource("48_fp3om")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.377071, 0.507895, -35.393875)
+
+[node name="industrial-control-panel2" parent="Geometry/LevelCSG" unique_id=1763012359 instance=ExtResource("49_4rbyq")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.367592, 0.5078945, -31.813164)
+
+[node name="industrial-fan2" parent="Geometry/LevelCSG" unique_id=1855289800 instance=ExtResource("50_woktl")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.303875, 0.5078945, -44.22144)
+
+[node name="industrial-stairs2" parent="Geometry/LevelCSG" unique_id=1684552214 instance=ExtResource("51_1sdqt")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.724582, 0.5078943, -18.641514)
+
+[node name="lathe-machine2" parent="Geometry/LevelCSG" unique_id=1995295393 instance=ExtResource("52_gey6b")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.937737, 0.5078945, -18.01453)
+
+[node name="loading-dock2" parent="Geometry/LevelCSG" unique_id=2135716632 instance=ExtResource("53_mngy0")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.371893, 0.50789475, -49.170746)
+
+[node name="Berry_01_Spawn" parent="Geometry/LevelCSG" unique_id=1120153636 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1735551, 5.587245, 20.458918)
+
+[node name="Berry_01_Spawn2" parent="Geometry/LevelCSG" unique_id=1196099915 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1735551, 5.587245, 12.549042)
+
+[node name="Berry_01_Spawn3" parent="Geometry/LevelCSG" unique_id=790842185 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1735551, 5.587245, 4.726045)
+
+[node name="Berry_01_Spawn4" parent="Geometry/LevelCSG" unique_id=1353112921 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 5.048967, 5.587245, 0.6182041)
+
+[node name="Berry_01_Spawn5" parent="Geometry/LevelCSG" unique_id=101072721 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.994017, 5.587245, -3.4416032)
+
+[node name="Berry_01_Spawn6" parent="Geometry/LevelCSG" unique_id=952013844 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.994017, 5.587245, -11.333273)
+
+[node name="Berry_01_Spawn7" parent="Geometry/LevelCSG" unique_id=712871075 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.994017, 5.587245, -19.1639)
+
+[node name="Berry_01_Spawn8" parent="Geometry/LevelCSG" unique_id=1784509084 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.994017, 5.587245, -26.956884)
+
+[node name="Berry_01_Spawn9" parent="Geometry/LevelCSG" unique_id=1156723266 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.994017, 5.587245, -34.762764)
+
+[node name="Berry_01_Spawn10" parent="Geometry/LevelCSG" unique_id=1280111820 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 13.0578785, 5.587245, -38.507603)
+
+[node name="Berry_01_Spawn11" parent="Geometry/LevelCSG" unique_id=160665623 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.993584, 5.587245, -42.43126)
+
+[node name="Berry_01_Spawn12" parent="Geometry/LevelCSG" unique_id=1898896350 instance=ExtResource("54_u4qsn")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 12.999312, 5.587245, -46.647846)
+
+[node name="Yellow_01_Spawn" parent="Geometry/LevelCSG" unique_id=1628991778 instance=ExtResource("55_128pe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.544572, 5.653399, 12.642239)
+
+[node name="Yellow_01_Spawn3" parent="Geometry/LevelCSG" unique_id=1445170640 instance=ExtResource("55_128pe")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -8.487022, 5.653399, 8.835372)
+
+[node name="Yellow_01_Spawn4" parent="Geometry/LevelCSG" unique_id=1511574163 instance=ExtResource("55_128pe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.320934, 5.653399, 4.846587)
+
+[node name="Yellow_01_Spawn5" parent="Geometry/LevelCSG" unique_id=1897612234 instance=ExtResource("55_128pe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.320934, 5.653399, -2.9770947)
+
+[node name="Yellow_01_Spawn6" parent="Geometry/LevelCSG" unique_id=43246046 instance=ExtResource("55_128pe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.320934, 5.653399, -10.776987)
+
+[node name="Yellow_01_Spawn7" parent="Geometry/LevelCSG" unique_id=1415955807 instance=ExtResource("55_128pe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.320934, 5.653399, -18.56511)
+
+[node name="Yellow_01_Spawn8" parent="Geometry/LevelCSG" unique_id=1747483336 instance=ExtResource("55_128pe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.320934, 5.653399, -26.435751)
+
+[node name="Yellow_01_Spawn9" parent="Geometry/LevelCSG" unique_id=1249652417 instance=ExtResource("55_128pe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.320934, 5.653399, -34.2911)
+
+[node name="Yellow_01_Spawn10" parent="Geometry/LevelCSG" unique_id=392132875 instance=ExtResource("55_128pe")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -16.39726, 5.653399, -38.31453)
+
+[node name="Yellow_01_Spawn13" parent="Geometry/LevelCSG" unique_id=1861088308 instance=ExtResource("55_128pe")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -19.36808, 5.653399, -43.15389)
+
+[node name="Yellow_01_Spawn14" parent="Geometry/LevelCSG" unique_id=13633594 instance=ExtResource("55_128pe")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -11.561173, 5.653399, -43.15389)
+
+[node name="Yellow_01_Spawn11" parent="Geometry/LevelCSG" unique_id=57665259 instance=ExtResource("55_128pe")]
+transform = Transform3D(-4.371139e-08, 0, 0.4, 0, 1, 0, -1, 0, -1.7484556e-08, -21.891382, 5.653399, -38.31453)
+
+[node name="Yellow_01_Spawn12" parent="Geometry/LevelCSG" unique_id=1479564831 instance=ExtResource("55_128pe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.6, -23.321772, 5.653399, -40.901184)
+
+[node name="Yellow_01_Spawn2" parent="Geometry/LevelCSG" unique_id=674864197 instance=ExtResource("55_128pe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5287333, 5.653399, 20.515444)
+
 [node name="GuardRoomFloorAccent" type="CSGBox3D" parent="Geometry" unique_id=868445534]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.47723556, 0.51, -46.86927)
 size = Vector3(17.884766, 0.04, 14.471893)
@@ -960,7 +1131,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.535706, 0.5, -39.429794)
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -21.532856, 0.5, -42.50216)
 
 [node name="SecurityCamera1" parent="Gameplay" unique_id=1375395030 node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("3_camera")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.189272, 4.9453516, -8.85698)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.271141, 4.9453516, -8.85698)
 LinkedDoor = NodePath("../HackableDoor1")
 CameraName = "CAM-01 MAIN"
 
@@ -1120,3 +1291,57 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7947898, 0.5078943, -8.7317
 
 [node name="factory-quality-scanner-gate2" parent="." unique_id=513428196 instance=ExtResource("63_5tf05")]
 transform = Transform3D(2.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 10.919268, 0.5078943, -21.794163)
+
+[node name="electrical-cabinet2" parent="." unique_id=1904154926 instance=ExtResource("80_ta1u0")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -11.187723, 0.5078945, -29.968613)
+
+[node name="metal-barrel2" parent="." unique_id=1543309187 instance=ExtResource("81_ltdwi")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.777092, 6.6586065, -18.535107)
+
+[node name="metal-crate2" parent="." unique_id=743616545 instance=ExtResource("82_c5hso")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.649244, 6.658606, -22.191692)
+
+[node name="mining-helmet2" parent="." unique_id=1913467848 instance=ExtResource("83_6wa2j")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.936329, 6.658607, -19.64524)
+
+[node name="oil-drum2" parent="." unique_id=2060454245 instance=ExtResource("84_2nw3o")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.024532, 6.658606, -24.227167)
+
+[node name="overhead-crane2" parent="." unique_id=176113658 instance=ExtResource("85_xwf4b")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.5, 0.75632095, 0.5078945, -42.145226)
+
+[node name="pipe-elbow2" parent="." unique_id=1602331263 instance=ExtResource("86_abd1u")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.81022, 6.658607, -21.820673)
+
+[node name="pipe-junction2" parent="." unique_id=149318473 instance=ExtResource("87_wrtme")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.3663225, 6.658607, -22.381218)
+
+[node name="pipe-segment2" parent="." unique_id=1389360445 instance=ExtResource("88_x4dpo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.816772, 6.6586065, -22.697536)
+
+[node name="pipe-valve2" parent="." unique_id=604146736 instance=ExtResource("89_xxbcw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.22088, 6.6586065, -19.473179)
+
+[node name="roller-shutter-door2" parent="." unique_id=1710353772 instance=ExtResource("90_wfg4e")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.899041, 0.5078943, -51.54267)
+
+[node name="roller-shutter-door3" parent="." unique_id=1003493714 instance=ExtResource("90_wfg4e")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.735444, 0.5078943, -51.54267)
+
+[node name="silo2" parent="." unique_id=67229132 instance=ExtResource("91_ncdhx")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.76004, 0.43798733, -49.75232)
+
+[node name="steam-engine2" parent="." unique_id=511230066 instance=ExtResource("92_h4011")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.738596, 6.6586075, -28.946068)
+
+[node name="storage-box2" parent="." unique_id=922194234 instance=ExtResource("93_dcio2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.602158, 6.6586065, -27.08334)
+
+[node name="transformer-box2" parent="." unique_id=390657333 instance=ExtResource("94_lwoks")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8989944, 0.507895, -14.889995)
+
+[node name="water-pump2" parent="." unique_id=1941250773 instance=ExtResource("95_jw6qj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.111023, 6.6586065, -18.784386)
+
+[node name="welding-machine2" parent="." unique_id=621188208 instance=ExtResource("96_ahgdh")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.418825, 6.6586065, -15.987848)
