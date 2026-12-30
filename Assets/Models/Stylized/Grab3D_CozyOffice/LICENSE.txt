@@ -1,0 +1,52 @@
+Grab3D: free 3D models (https://grab3d.com)
+
+LICENSE: CC0 1.0 Universal (Public Domain Dedication)
+All models in this archive are dedicated to the public domain. You may copy, modify,
+distribute and use them, even for commercial purposes, without asking permission
+and without attribution.
+Legal code: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Downloaded: 2026-12-30
+Included files:
+- Rainbow Bookends: bookend/bookend.glb  (https://grab3d.com/models/props/bookend/)
+- School Lockers: school-locker/school-locker.glb  (https://grab3d.com/models/furniture/school-locker/)
+- Binder Shelf: binder-shelf/binder-shelf.glb  (https://grab3d.com/models/furniture/binder-shelf/)
+- Ceiling Lamp: ceiling-lamp/ceiling-lamp.glb  (https://grab3d.com/models/furniture/ceiling-lamp/)
+- Cork Board: cork-board/cork-board.glb  (https://grab3d.com/models/furniture/cork-board/)
+- Desk Lamp: desk-lamp/desk-lamp.glb  (https://grab3d.com/models/furniture/desk-lamp/)
+- Document Tray: document-tray/document-tray.glb  (https://grab3d.com/models/props/document-tray/)
+- Drawer Unit: drawer-unit/drawer-unit.glb  (https://grab3d.com/models/furniture/drawer-unit/)
+- Filing Cabinet: filing-cabinet/filing-cabinet.glb  (https://grab3d.com/models/furniture/filing-cabinet/)
+- Floor Lamp: floor-lamp/floor-lamp.glb  (https://grab3d.com/models/furniture/floor-lamp/)
+- Monstera Plant: monstera-plant/monstera-plant.glb  (https://grab3d.com/models/nature/monstera-plant/)
+- Office Divider: office-divider/office-divider.glb  (https://grab3d.com/models/furniture/office-divider/)
+- Office Safe: office-safe/office-safe.glb  (https://grab3d.com/models/props/office-safe/)
+- Paper Shredder: paper-shredder/paper-shredder.glb  (https://grab3d.com/models/electronics/paper-shredder/)
+- Server Rack: server-rack/server-rack.glb  (https://grab3d.com/models/electronics/server-rack/)
+- Wall Clock: wall-clock/wall-clock.glb  (https://grab3d.com/models/furniture/wall-clock/)
+- Water Cooler: water-cooler/water-cooler.glb  (https://grab3d.com/models/electronics/water-cooler/)
+- Whiteboard: whiteboard/whiteboard.glb  (https://grab3d.com/models/furniture/whiteboard/)
+
+ORIGIN / AI DISCLOSURE
+Procedural (built with Blender scripts, no AI model produced the geometry or textures directly).
+The generator scripts were written with the help of an AI coding assistant:
+- Rainbow Bookends (bookend)
+- School Lockers (school-locker)
+- Binder Shelf (binder-shelf)
+- Ceiling Lamp (ceiling-lamp)
+- Cork Board (cork-board)
+- Desk Lamp (desk-lamp)
+- Document Tray (document-tray)
+- Drawer Unit (drawer-unit)
+- Filing Cabinet (filing-cabinet)
+- Floor Lamp (floor-lamp)
+- Monstera Plant (monstera-plant)
+- Office Divider (office-divider)
+- Office Safe (office-safe)
+- Paper Shredder (paper-shredder)
+- Server Rack (server-rack)
+- Wall Clock (wall-clock)
+- Water Cooler (water-cooler)
+- Whiteboard (whiteboard)
+
+Details per model: https://grab3d.com/dl/<slug>/LICENSE.txt and https://grab3d.com/dl/<slug>/manifest.json

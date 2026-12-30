@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/HideSpot.cs" id="1_script"]
 [ext_resource type="Material" path="res://Assets/Materials/Colorful/ColorfulPlastic_Blue.tres" id="2_blue"]
@@ -41,15 +41,46 @@ proximity_fade_distance = 0.2
 
 [sub_resource type="QuadMesh" id="QuadMesh_Smoke"]
 material = SubResource("StandardMaterial3D_Smoke")
-size = Vector2(0.85, 0.85)
+size = Vector2(0.92, 0.92)
 
 [sub_resource type="Curve" id="Curve_SmokeScale"]
-_data = [Vector2(0, 0.72), 0.0, 0.0, 0, 0, Vector2(0.45, 0.95), 0.0, 0.0, 0, 0, Vector2(1, 1.15), 0.0, 0.0, 0, 0]
+_data = [Vector2(0, 0.85), 0.0, 0.0, 0, 0, Vector2(0.45, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 1.18), 0.0, 0.0, 0, 0]
 point_count = 3
 
 [sub_resource type="Gradient" id="Gradient_SmokeColor"]
-offsets = PackedFloat32Array(0, 0.06, 0.24, 0.56, 0.84, 1)
-colors = PackedColorArray(0.92, 0.96, 1, 0.22, 0.94, 0.97, 1, 0.82, 0.9, 0.94, 0.98, 0.56, 0.84, 0.88, 0.95, 0.2, 0.8, 0.85, 0.92, 0.05, 0.78, 0.84, 0.92, 0)
+offsets = PackedFloat32Array(0, 0.08, 0.28, 0.56, 0.84, 1)
+colors = PackedColorArray(0.92, 0.96, 1, 0.48, 0.94, 0.97, 1, 0.92, 0.9, 0.94, 0.98, 0.62, 0.84, 0.88, 0.95, 0.24, 0.8, 0.85, 0.92, 0.06, 0.78, 0.84, 0.92, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_SmokeBase"]
+transparency = 1
+shading_mode = 2
+depth_draw_mode = 2
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.90, 0.94, 0.98, 1)
+albedo_texture = ExtResource("4_smoke_tex")
+roughness = 1.0
+emission_enabled = true
+emission = Color(0.50, 0.60, 0.74, 1)
+emission_energy_multiplier = 0.18
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+proximity_fade_enabled = true
+proximity_fade_distance = 0.15
+
+[sub_resource type="QuadMesh" id="QuadMesh_SmokeBase"]
+material = SubResource("StandardMaterial3D_SmokeBase")
+size = Vector2(1.45, 1.45)
+
+[sub_resource type="Curve" id="Curve_SmokeBaseScale"]
+_data = [Vector2(0, 0.90), 0.0, 0.0, 0, 0, Vector2(0.42, 1.18), 0.0, 0.0, 0, 0, Vector2(1, 0.72), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_SmokeBaseColor"]
+offsets = PackedFloat32Array(0, 0.15, 0.55, 0.84, 1)
+colors = PackedColorArray(0.90, 0.94, 0.99, 0.58, 0.93, 0.96, 1, 0.96, 0.88, 0.92, 0.97, 0.84, 0.82, 0.87, 0.94, 0.35, 0.78, 0.84, 0.92, 0)
 
 [node name="HideSpot" type="Area3D"]
 script = ExtResource("1_script")
@@ -90,6 +121,32 @@ distance_fade_begin = 16.0
 distance_fade_shadow = 12.0
 omni_range = 3.5
 omni_shadow_mode = 0
+
+[node name="GroundSmokeBase" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0)
+emitting = true
+amount = 180
+lifetime = 1.65
+preprocess = 1.8
+lifetime_randomness = 0.25
+mesh = SubResource("QuadMesh_SmokeBase")
+emission_shape = 3
+emission_box_extents = Vector3(1.12, 0.28, 1.12)
+direction = Vector3(0, 1, 0)
+spread = 42.0
+gravity = Vector3(0, 0.05, 0)
+initial_velocity_min = 0.16
+initial_velocity_max = 0.45
+angular_velocity_min = -28.0
+angular_velocity_max = 28.0
+damping_min = 0.18
+damping_max = 0.32
+angle_min = -180.0
+angle_max = 180.0
+scale_amount_min = 0.85
+scale_amount_max = 1.28
+scale_amount_curve = SubResource("Curve_SmokeBaseScale")
+color_ramp = SubResource("Gradient_SmokeBaseColor")
 
 [node name="GroundSmoke" type="CPUParticles3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)

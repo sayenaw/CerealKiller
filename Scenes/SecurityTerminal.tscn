@@ -44,10 +44,18 @@ transform = Transform3D(0.58, 0, 0, 0, 0.58, 0, 0, 0, 0.58, 0.76, 0.78, -0.22)
 transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0.8, 0.78, 0.32)
 
 [node name="ScreenGlow" type="OmniLight3D" parent="Visuals"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0.25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.32, 0.28)
 light_color = Color(0.32, 0.96, 0.72, 1)
-light_energy = 1.6
-omni_range = 5.0
+light_energy = 0.95
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 0.18
+distance_fade_enabled = true
+distance_fade_begin = 14.0
+distance_fade_shadow = 10.0
+omni_range = 3.1
+omni_attenuation = 1.5
+omni_shadow_mode = 0
 
 [node name="Area3D" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0.65)

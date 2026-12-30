@@ -87,8 +87,14 @@ mesh = SubResource("CylinderMesh_PipeSide")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 light_color = Color(0.25, 0.9, 1, 1)
 light_energy = 0.45
-omni_range = 3.8
-shadow_enabled = false
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 0.18
+distance_fade_enabled = true
+distance_fade_begin = 14.0
+distance_fade_shadow = 10.0
+omni_range = 3.2
+omni_shadow_mode = 0
 
 [node name="SolidCollider" type="StaticBody3D" parent="."]
 

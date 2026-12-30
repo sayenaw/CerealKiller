@@ -24,7 +24,12 @@ namespace Gameplay.Testing
             CombatParry = 9,
             Idle = 10,
             Damaged = 11,
-            HoldingCereal = 12
+            HoldingCereal = 12,
+            HoldingCerealWalk = 13,
+            HoldingCerealRun = 14,
+            HoldingCerealCrouchIdle = 15,
+            HoldingCerealCrouchSneak = 16,
+            HoldingCerealJump = 17
         }
 
         [Export] public TeamRole Team { get; set; } = TeamRole.Guard;
@@ -122,21 +127,27 @@ namespace Gameplay.Testing
                 _health.Died += OnDied;
             }
 
-            if (ShowcaseMode == ShowcaseAnimMode.Throwing || ShowcaseMode == ShowcaseAnimMode.HoldingCereal)
+            bool isHoldShowcase = ShowcaseMode is ShowcaseAnimMode.HoldingCereal
+                or ShowcaseAnimMode.HoldingCerealWalk
+                or ShowcaseAnimMode.HoldingCerealRun
+                or ShowcaseAnimMode.HoldingCerealCrouchIdle
+                or ShowcaseAnimMode.HoldingCerealCrouchSneak
+                or ShowcaseAnimMode.HoldingCerealJump;
+            if (ShowcaseMode == ShowcaseAnimMode.Throwing || isHoldShowcase)
             {
                 var boxScene = ResourceLoader.Load<PackedScene>("res://Scenes/CerealBoxVisual.tscn");
                 if (boxScene != null)
                 {
                     _showcaseBoxVisual = boxScene.Instantiate<Node3D>();
                     _showcaseBoxVisual.Name = "ShowcaseCerealProp";
-                    _showcaseBoxVisual.Scale = Vector3.One * (ShowcaseMode == ShowcaseAnimMode.HoldingCereal
-                        ? (Team == TeamRole.Kid ? 0.78f : 0.92f)
-                        : 0.85f);
-                    if (ShowcaseMode == ShowcaseAnimMode.HoldingCereal)
+                    _showcaseBoxVisual.Scale = Vector3.One * (isHoldShowcase
+                        ? (Team == TeamRole.Kid ? 0.94f : 1.12f)
+                        : 0.88f);
+                    if (isHoldShowcase)
                     {
                         _showcaseBoxVisual.Position = Team == TeamRole.Kid
-                            ? new Vector3(0f, 0.78f, -0.30f)
-                            : new Vector3(0f, 1.18f, -0.40f);
+                            ? new Vector3(0f, 0.82f, -0.34f)
+                            : new Vector3(0f, 1.24f, -0.44f);
                     }
                     AddChild(_showcaseBoxVisual);
                 }
@@ -314,7 +325,12 @@ namespace Gameplay.Testing
                         ShowcaseAnimMode.CombatParry => "[SHOWCASE]\nCombat & Parry\n(Light / Heavy / Parry)",
                         ShowcaseAnimMode.Idle => "[SHOWCASE]\nIdle\n(Relaxed Stance)",
                         ShowcaseAnimMode.Damaged => "[SHOWCASE]\nDamaged\n(Hit Stagger)",
-                        ShowcaseAnimMode.HoldingCereal => "[SHOWCASE]\nHolding Cereal\n(Two-Hand Carry)",
+                        ShowcaseAnimMode.HoldingCereal => "[SHOWCASE]\nHolding Cereal\n(Idle Carry)",
+                        ShowcaseAnimMode.HoldingCerealWalk => "[SHOWCASE]\nHolding Cereal\n(Walk / Jog)",
+                        ShowcaseAnimMode.HoldingCerealRun => "[SHOWCASE]\nHolding Cereal\n(Sprint)",
+                        ShowcaseAnimMode.HoldingCerealCrouchIdle => "[SHOWCASE]\nHolding Cereal\n(Crouch Idle)",
+                        ShowcaseAnimMode.HoldingCerealCrouchSneak => "[SHOWCASE]\nHolding Cereal\n(Crouch Sneak)",
+                        ShowcaseAnimMode.HoldingCerealJump => "[SHOWCASE]\nHolding Cereal\n(Jump)",
                         _ => "[SHOWCASE]"
                     };
                 }
@@ -627,32 +643,28 @@ namespace Gameplay.Testing
                     break;
 
                 case ShowcaseAnimMode.HoldingCereal:
+                case ShowcaseAnimMode.HoldingCerealWalk:
+                case ShowcaseAnimMode.HoldingCerealRun:
+                case ShowcaseAnimMode.HoldingCerealCrouchIdle:
+                case ShowcaseAnimMode.HoldingCerealCrouchSneak:
+                case ShowcaseAnimMode.HoldingCerealJump:
                     hasArt = true;
-                    simSpeed = 0f;
-                    if (_showcaseBoxVisual != null)
-                    {
-                        _showcaseBoxVisual.Visible = true;
-                        float s = Team == TeamRole.Kid ? 0.72f : 0.86f;
-                        if (_humanoidVisual != null && _humanoidVisual.TryGetHeldCerealGlobalTransform(out Transform3D hx))
-                        {
-                            _showcaseBoxVisual.GlobalTransform = new Transform3D(hx.Basis.Scaled(Vector3.One * s), hx.Origin);
-                        }
-                        else
-                        {
-                            _showcaseBoxVisual.Position = Team == TeamRole.Kid
-                                ? new Vector3(0f, 0.78f, -0.30f)
-                                : new Vector3(0f, 1.18f, -0.40f);
-                        }
-                    }
+                    if (ShowcaseMode == ShowcaseAnimMode.HoldingCerealWalk) simSpeed = 3.0f;
+                    else if (ShowcaseMode == ShowcaseAnimMode.HoldingCerealRun) { simSpeed = 6.2f; isSprint = true; }
+                    else if (ShowcaseMode == ShowcaseAnimMode.HoldingCerealCrouchIdle) isCrouch = true;
+                    else if (ShowcaseMode == ShowcaseAnimMode.HoldingCerealCrouchSneak) { simSpeed = 2.1f; isCrouch = true; }
+                    else if (ShowcaseMode == ShowcaseAnimMode.HoldingCerealJump) onFloor = IsOnFloor();
+                    UpdateShowcaseHeldBox();
                     break;
             }
 
             _humanoidVisual?.SetActionState(isPointing, hasArt, pitch, _combat);
-            if (ShowcaseMode == ShowcaseAnimMode.CrouchIdle)
+            if (ShowcaseMode == ShowcaseAnimMode.CrouchIdle || ShowcaseMode == ShowcaseAnimMode.HoldingCerealCrouchIdle)
             {
-                _humanoidVisual?.PlayForcedLoop("Sneak2");
+                // Play true stationary crouch idle ('SneakIdle') — NOT 'Sneak2' which is a crouch-walk!
+                _humanoidVisual?.PlayForcedLoop("SneakIdle");
             }
-            else if (ShowcaseMode == ShowcaseAnimMode.CrouchSneak)
+            else if (ShowcaseMode == ShowcaseAnimMode.CrouchSneak || ShowcaseMode == ShowcaseAnimMode.HoldingCerealCrouchSneak)
             {
                 _humanoidVisual?.UpdateAnimation(simSpeed, true, true, false, _combat, false);
             }
@@ -660,7 +672,28 @@ namespace Gameplay.Testing
             {
                 _humanoidVisual?.UpdateAnimation(simSpeed, onFloor, isCrouch, isSprint, _combat, false);
             }
+            if (hasArt && ShowcaseMode != ShowcaseAnimMode.Throwing)
+            {
+                UpdateShowcaseHeldBox();
+            }
             UpdateModeLabel();
+        }
+
+        private void UpdateShowcaseHeldBox()
+        {
+            if (_showcaseBoxVisual == null) return;
+            _showcaseBoxVisual.Visible = true;
+            float s = Team == TeamRole.Kid ? 0.94f : 1.12f;
+            if (_humanoidVisual != null && _humanoidVisual.TryGetHeldCerealGlobalTransform(out Transform3D hx))
+            {
+                _showcaseBoxVisual.GlobalTransform = new Transform3D(hx.Basis.Scaled(Vector3.One * s), hx.Origin);
+            }
+            else
+            {
+                _showcaseBoxVisual.Position = Team == TeamRole.Kid
+                    ? new Vector3(0f, 0.82f, -0.34f)
+                    : new Vector3(0f, 1.24f, -0.44f);
+            }
         }
 
         public override void _PhysicsProcess(double delta)
@@ -761,7 +794,7 @@ namespace Gameplay.Testing
             if (!IsOnFloor()) vel.Y += GetGravity().Y * 2.0f * dt;
             else if (vel.Y < 0f) vel.Y = 0f;
 
-            if (ShowcaseMode == ShowcaseAnimMode.Jump)
+            if (ShowcaseMode is ShowcaseAnimMode.Jump or ShowcaseAnimMode.HoldingCerealJump)
             {
                 if (IsOnFloor() && _showcasePhaseTimer >= 1.65f)
                 {
@@ -771,10 +804,13 @@ namespace Gameplay.Testing
                 vel.X = 0f;
                 vel.Z = 0f;
             }
-            else if (ShowcaseMode is ShowcaseAnimMode.Walk or ShowcaseAnimMode.Run or ShowcaseAnimMode.CrouchSneak)
+            else if (ShowcaseMode is ShowcaseAnimMode.Walk or ShowcaseAnimMode.Run or ShowcaseAnimMode.CrouchSneak
+                or ShowcaseAnimMode.HoldingCerealWalk or ShowcaseAnimMode.HoldingCerealRun or ShowcaseAnimMode.HoldingCerealCrouchSneak)
             {
-                float halfLen = ShowcaseMode == ShowcaseAnimMode.Run ? 2.3f : 1.55f;
-                float speed = ShowcaseMode == ShowcaseAnimMode.Run ? 6.2f : (ShowcaseMode == ShowcaseAnimMode.Walk ? 3.0f : 2.1f);
+                bool isRun = ShowcaseMode is ShowcaseAnimMode.Run or ShowcaseAnimMode.HoldingCerealRun;
+                bool isWalk = ShowcaseMode is ShowcaseAnimMode.Walk or ShowcaseAnimMode.HoldingCerealWalk;
+                float halfLen = isRun ? 2.3f : 1.55f;
+                float speed = isRun ? 6.2f : (isWalk ? 3.0f : 2.1f);
                 float period = (halfLen * 2f) / speed;
                 float u = (_showcaseTime % (period * 2f)) / period;
                 float zOffset = u <= 1f ? Mathf.Lerp(-halfLen, halfLen, u) : Mathf.Lerp(halfLen, -halfLen, u - 1f);

@@ -37,13 +37,31 @@
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Stairs_Open.glb" id="m_29"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Stairs_Closed.glb" id="m_30"]
 [ext_resource type="PackedScene" path="res://Assets/Models/Stylized/PolyPizza_BuildingKit/Corrugated_Iron_Sheet.glb" id="m_31"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/school-locker.glb" id="off_1"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/binder-shelf.glb" id="off_2"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/bookend.glb" id="off_3"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/ceiling-lamp.glb" id="off_4"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/cork-board.glb" id="off_5"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/desk-lamp.glb" id="off_6"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/document-tray.glb" id="off_7"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/drawer-unit.glb" id="off_8"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/filing-cabinet.glb" id="off_9"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/floor-lamp.glb" id="off_10"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/monstera-plant.glb" id="off_11"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/office-divider.glb" id="off_12"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/office-safe.glb" id="off_13"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/paper-shredder.glb" id="off_14"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/server-rack.glb" id="off_15"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/wall-clock.glb" id="off_16"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/water-cooler.glb" id="off_17"]
+[ext_resource type="PackedScene" path="res://Assets/Models/Stylized/Grab3D_CozyOffice/whiteboard.glb" id="off_18"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_Floor"]
 albedo_color = Color(0.28, 0.3, 0.35, 1)
 
 [sub_resource type="PlaneMesh" id="Mesh_Floor"]
 material = SubResource("Mat_Floor")
-size = Vector2(60, 40)
+size = Vector2(92, 56)
 
 [node name="NewAssetsPalette" type="Node3D"]
 
@@ -56,7 +74,7 @@ font_size = 64
 modulate = Color(1, 0.95, 0.4, 1)
 
 [node name="Floor" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, 10)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, 16)
 mesh = SubResource("Mesh_Floor")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
@@ -404,4 +422,176 @@ transform = Transform3D(1.000, 0, 0, 0, 1.000, 0, 0, 0, 1.000, 0, 2.8, 0)
 billboard = 1
 font = ExtResource("font_chewy")
 text = "Corrugated_Iron_Sheet"
+font_size = 32
+
+[node name="Grab3D_CozyOffice" type="Node3D" parent="."]
+
+[node name="RowTitle" type="Label3D" parent="Grab3D_CozyOffice"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 2.0, 33.0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "Grab3D Cozy Office (18 Props + Locker)"
+font_size = 56
+modulate = Color(1, 0.92, 0.3, 1)
+
+[node name="school_locker" parent="Grab3D_CozyOffice" instance=ExtResource("off_1")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 0.0, 0, 33.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/school_locker"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.4, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "school-locker"
+font_size = 32
+
+[node name="binder_shelf" parent="Grab3D_CozyOffice" instance=ExtResource("off_2")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 3.6, 0, 33.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/binder_shelf"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.4, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "binder-shelf"
+font_size = 32
+
+[node name="bookend" parent="Grab3D_CozyOffice" instance=ExtResource("off_3")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 7.2, 0, 33.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/bookend"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 1.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "bookend"
+font_size = 32
+
+[node name="ceiling_lamp" parent="Grab3D_CozyOffice" instance=ExtResource("off_4")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 10.8, 2.2, 33.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/ceiling_lamp"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 1.2, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "ceiling-lamp"
+font_size = 32
+
+[node name="cork_board" parent="Grab3D_CozyOffice" instance=ExtResource("off_5")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 14.4, 0, 33.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/cork_board"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.2, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "cork-board"
+font_size = 32
+
+[node name="desk_lamp" parent="Grab3D_CozyOffice" instance=ExtResource("off_6")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 18.0, 0, 33.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/desk_lamp"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 1.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "desk-lamp"
+font_size = 32
+
+[node name="document_tray" parent="Grab3D_CozyOffice" instance=ExtResource("off_7")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 21.6, 0, 33.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/document_tray"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 1.8, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "document-tray"
+font_size = 32
+
+[node name="drawer_unit" parent="Grab3D_CozyOffice" instance=ExtResource("off_8")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 25.2, 0, 33.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/drawer_unit"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.0, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "drawer-unit"
+font_size = 32
+
+[node name="filing_cabinet" parent="Grab3D_CozyOffice" instance=ExtResource("off_9")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 28.8, 0, 33.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/filing_cabinet"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.4, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "filing-cabinet"
+font_size = 32
+
+[node name="floor_lamp" parent="Grab3D_CozyOffice" instance=ExtResource("off_10")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 0.0, 0, 38.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/floor_lamp"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.6, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "floor-lamp"
+font_size = 32
+
+[node name="monstera_plant" parent="Grab3D_CozyOffice" instance=ExtResource("off_11")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 3.6, 0, 38.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/monstera_plant"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.2, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "monstera-plant"
+font_size = 32
+
+[node name="office_divider" parent="Grab3D_CozyOffice" instance=ExtResource("off_12")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 7.2, 0, 38.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/office_divider"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.4, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "office-divider"
+font_size = 32
+
+[node name="office_safe" parent="Grab3D_CozyOffice" instance=ExtResource("off_13")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 10.8, 0, 38.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/office_safe"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.2, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "office-safe"
+font_size = 32
+
+[node name="paper_shredder" parent="Grab3D_CozyOffice" instance=ExtResource("off_14")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 14.4, 0, 38.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/paper_shredder"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.0, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "paper-shredder"
+font_size = 32
+
+[node name="server_rack" parent="Grab3D_CozyOffice" instance=ExtResource("off_15")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 18.0, 0, 38.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/server_rack"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.6, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "server-rack"
+font_size = 32
+
+[node name="wall_clock" parent="Grab3D_CozyOffice" instance=ExtResource("off_16")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 21.6, 1.4, 38.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/wall_clock"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 1.2, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "wall-clock"
+font_size = 32
+
+[node name="water_cooler" parent="Grab3D_CozyOffice" instance=ExtResource("off_17")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 25.2, 0, 38.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/water_cooler"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.4, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "water-cooler"
+font_size = 32
+
+[node name="whiteboard" parent="Grab3D_CozyOffice" instance=ExtResource("off_18")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 28.8, 0, 38.0)
+[node name="Label" type="Label3D" parent="Grab3D_CozyOffice/whiteboard"]
+transform = Transform3D(0.91, 0, 0, 0, 0.91, 0, 0, 0, 0.91, 0, 2.6, 0)
+billboard = 1
+font = ExtResource("font_chewy")
+text = "whiteboard"
 font_size = 32
