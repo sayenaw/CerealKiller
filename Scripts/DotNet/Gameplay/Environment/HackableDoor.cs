@@ -267,7 +267,7 @@ namespace Gameplay.Environment
         private void UpdateIndicators()
         {
             Color color;
-            float energy = 2.5f;
+            float energy = 1.0f;
             string labelText;
 
             switch (CurrentState)
@@ -280,7 +280,7 @@ namespace Gameplay.Environment
                 case DoorState.CycleActive when IsClosed && _cycleTimer <= WarningThreshold:
                     color = new Color(1.0f, 0.85f, 0.08f);
                     float pulse = 0.7f + 0.3f * Mathf.Sin(Time.GetTicksMsec() * 0.012f);
-                    energy = 3.2f * pulse;
+                    energy = 1.35f * pulse;
                     labelText = $"[ OPENING SOON: {Mathf.CeilToInt(_cycleTimer)}s ]";
                     break;
 
@@ -297,7 +297,7 @@ namespace Gameplay.Environment
                 case DoorState.Cooldown:
                 default:
                     color = new Color(0.35f, 0.5f, 0.7f);
-                    energy = 1.4f;
+                    energy = 0.65f;
                     labelText = $"[ OPEN - COOLDOWN: {Mathf.CeilToInt(_cooldownTimer)}s ]";
                     break;
             }
@@ -318,7 +318,7 @@ namespace Gameplay.Environment
             if (_omniLight != null)
             {
                 _omniLight.LightColor = color;
-                _omniLight.LightEnergy = energy * 0.40f;
+                _omniLight.LightEnergy = energy * 0.22f;
             }
         }
     }

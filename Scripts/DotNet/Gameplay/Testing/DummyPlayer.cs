@@ -23,7 +23,8 @@ namespace Gameplay.Testing
             Throwing = 8,
             CombatParry = 9,
             Idle = 10,
-            Damaged = 11
+            Damaged = 11,
+            HoldingCereal = 12
         }
 
         [Export] public TeamRole Team { get; set; } = TeamRole.Guard;
@@ -121,14 +122,22 @@ namespace Gameplay.Testing
                 _health.Died += OnDied;
             }
 
-            if (ShowcaseMode == ShowcaseAnimMode.Throwing)
+            if (ShowcaseMode == ShowcaseAnimMode.Throwing || ShowcaseMode == ShowcaseAnimMode.HoldingCereal)
             {
                 var boxScene = ResourceLoader.Load<PackedScene>("res://Scenes/CerealBoxVisual.tscn");
                 if (boxScene != null)
                 {
                     _showcaseBoxVisual = boxScene.Instantiate<Node3D>();
                     _showcaseBoxVisual.Name = "ShowcaseCerealProp";
-                    _showcaseBoxVisual.Scale = Vector3.One * 0.85f;
+                    _showcaseBoxVisual.Scale = Vector3.One * (ShowcaseMode == ShowcaseAnimMode.HoldingCereal
+                        ? (Team == TeamRole.Kid ? 0.78f : 0.92f)
+                        : 0.85f);
+                    if (ShowcaseMode == ShowcaseAnimMode.HoldingCereal)
+                    {
+                        _showcaseBoxVisual.Position = Team == TeamRole.Kid
+                            ? new Vector3(0f, 0.78f, -0.30f)
+                            : new Vector3(0f, 1.18f, -0.40f);
+                    }
                     AddChild(_showcaseBoxVisual);
                 }
             }
@@ -305,6 +314,7 @@ namespace Gameplay.Testing
                         ShowcaseAnimMode.CombatParry => "[SHOWCASE]\nCombat & Parry\n(Light / Heavy / Parry)",
                         ShowcaseAnimMode.Idle => "[SHOWCASE]\nIdle\n(Relaxed Stance)",
                         ShowcaseAnimMode.Damaged => "[SHOWCASE]\nDamaged\n(Hit Stagger)",
+                        ShowcaseAnimMode.HoldingCereal => "[SHOWCASE]\nHolding Cereal\n(Two-Hand Carry)",
                         _ => "[SHOWCASE]"
                     };
                 }
@@ -613,6 +623,18 @@ namespace Gameplay.Testing
                     {
                         _showcasePhaseTimer = 0f;
                         _combat.ApplyStun(1.2f);
+                    }
+                    break;
+
+                case ShowcaseAnimMode.HoldingCereal:
+                    hasArt = true;
+                    simSpeed = 0f;
+                    if (_showcaseBoxVisual != null)
+                    {
+                        _showcaseBoxVisual.Visible = true;
+                        _showcaseBoxVisual.Position = Team == TeamRole.Kid
+                            ? new Vector3(0f, 0.78f, -0.30f)
+                            : new Vector3(0f, 1.18f, -0.40f);
                     }
                     break;
             }

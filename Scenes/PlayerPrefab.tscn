@@ -96,9 +96,10 @@ spot_angle_attenuation = 0.65
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.6)
 
 [node name="HoldPoint" type="Marker3D" parent="CameraPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, -0.32, -0.75)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.31, -0.34)
 
 [node name="HeldCerealVisual" parent="CameraPivot/HoldPoint" instance=ExtResource("8_cerealvis")]
+transform = Transform3D(0.76, 0, 0, 0, 0.75, 0.12, 0, -0.12, 0.75, 0, 0, 0)
 visible = false
 
 [node name="MeleeHitbox" type="ShapeCast3D" parent="CameraPivot"]

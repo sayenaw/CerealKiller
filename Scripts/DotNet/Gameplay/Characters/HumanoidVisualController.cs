@@ -596,11 +596,11 @@ namespace Gameplay.Characters
                 ApplyAxisTwist(_boneHead, _headLocalRight, p * 0.35f);
             }
 
-            // Carrying cereal third-person arm lift
-            if (_hasArtifact && !_wasDead && _parryBlend < 0.1f && (_lastMelee == null || !_lastMelee.IsWindingUp))
+            // Carrying cereal third-person two-hand arm lift when NOT playing the real "Cereal grab" clip
+            if (_hasArtifact && !_wasDead && _currentAnim != "Cereal grab" && _parryBlend < 0.1f && (_lastMelee == null || !_lastMelee.IsWindingUp))
             {
-                ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(0.75f, -0.15f, 0.12f)), 0.65f);
-                ApplyBlendedBoneRot(_boneForearmR, Quaternion.FromEuler(new Vector3(0.65f, 0f, -0.2f)), 0.65f);
+                RaiseArmForwardToHold(_boneUpperArmL, new Vector3(-0.24f, -0.05f, 0.96f), 0.82f);
+                RaiseArmForwardToHold(_boneUpperArmR, new Vector3(0.24f, -0.05f, 0.96f), 0.82f);
             }
 
             // Third-person Right-Click pointing gesture using skeleton-space arm aim & negative-X palm curl
@@ -625,6 +625,29 @@ namespace Gameplay.Characters
                 SetBoneRestWithOffset(_boneMid2R, new Vector3(-0.45f, 0f, 0f), 0.75f);
                 SetBoneRestWithOffset(_boneMid3R, new Vector3(-0.30f, 0f, 0f), 0.75f);
             }
+        }
+
+        private void RaiseArmForwardToHold(int boneIdx, Vector3 skeletonAimDir, float weight)
+        {
+            if (boneIdx < 0 || _skeleton == null) return;
+            float w = Mathf.Clamp(weight, 0f, 1f);
+            if (w <= 0.0001f) return;
+
+            Transform3D curGlobal = _skeleton.GetBoneGlobalPose(boneIdx);
+            Vector3 curDir = (curGlobal.Basis.Orthonormalized() * Vector3.Up).Normalized();
+            Vector3 aimDir = skeletonAimDir.Normalized();
+            Quaternion deltaGlobal = new Quaternion(curDir, aimDir).Normalized();
+
+            int parentIdx = _skeleton.GetBoneParent(boneIdx);
+            Basis parentGlobal = parentIdx >= 0
+                ? _skeleton.GetBoneGlobalPose(parentIdx).Basis.Orthonormalized()
+                : Basis.Identity;
+            Basis desiredGlobal = (new Basis(deltaGlobal) * curGlobal.Basis.Orthonormalized()).Orthonormalized();
+            Basis desiredLocal = (parentGlobal.Inverse() * desiredGlobal).Orthonormalized();
+
+            Quaternion curLocal = _skeleton.GetBonePoseRotation(boneIdx).Normalized();
+            Quaternion targetLocal = desiredLocal.GetRotationQuaternion().Normalized();
+            _skeleton.SetBonePoseRotation(boneIdx, curLocal.Slerp(targetLocal, w).Normalized());
         }
 
         private void RaiseArmForwardToPoint(int boneIdx, float weight, float pitchRad)
@@ -802,6 +825,11 @@ namespace Gameplay.Characters
                 isOneShot = justLeftFloor;
                 holdAtEnd = true;
                 blend = 0.04;
+            }
+            else if (_hasArtifact && horizontalSpeed < 0.25f && isOnFloor && !_isCrouching && HasAnimation("Cereal grab"))
+            {
+                targetAnim = "Cereal grab";
+                holdAtEnd = true;
             }
             else if (_isCrouching)
             {

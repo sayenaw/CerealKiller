@@ -17,6 +17,13 @@ namespace Gameplay.Characters
         private MeshInstance3D _armsMeshInst;
         private readonly List<ArtistMaterialSlot> _matSlots = new();
 
+        private Node3D _parryRingRoot;
+        private MeshInstance3D _parryShield;
+        private MeshInstance3D _parryAccent;
+        private StandardMaterial3D _shieldMat;
+        private StandardMaterial3D _shieldAccentMat;
+
+        private int _boneUpperArmL = -1;
         private int _boneUpperArmR = -1;
         private int _boneForearmR = -1;
         private int _boneHandR = -1;
@@ -57,6 +64,55 @@ namespace Gameplay.Characters
         {
             _armsRoot = new Node3D { Name = "RiggedArmsRoot" };
             AddChild(_armsRoot);
+
+            _parryRingRoot = new Node3D
+            {
+                Name = "ParryRingRoot",
+                Position = new Vector3(0f, -0.04f, -0.60f),
+                Visible = false
+            };
+            AddChild(_parryRingRoot);
+
+            _shieldMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.32f, 0.86f, 1.0f, 0.30f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                EmissionEnabled = true,
+                Emission = new Color(0.32f, 0.86f, 1.0f),
+                EmissionEnergyMultiplier = 1.15f,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled
+            };
+            _shieldAccentMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.38f, 0.90f, 1.0f, 0.14f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                EmissionEnabled = true,
+                Emission = new Color(0.38f, 0.90f, 1.0f),
+                EmissionEnergyMultiplier = 0.95f,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled
+            };
+
+            _parryShield = new MeshInstance3D
+            {
+                Name = "ParryShieldRing",
+                Mesh = new TorusMesh { InnerRadius = 0.245f, OuterRadius = 0.264f, Rings = 48, RingSegments = 16 },
+                MaterialOverride = _shieldMat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Rotation = new Vector3(Mathf.Pi * 0.5f, 0f, 0f)
+            };
+            _parryRingRoot.AddChild(_parryShield);
+
+            _parryAccent = new MeshInstance3D
+            {
+                Name = "ParryShieldAccent",
+                Mesh = new TorusMesh { InnerRadius = 0.282f, OuterRadius = 0.290f, Rings = 48, RingSegments = 12 },
+                MaterialOverride = _shieldAccentMat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Rotation = new Vector3(Mathf.Pi * 0.5f, 0f, 0f)
+            };
+            _parryRingRoot.AddChild(_parryAccent);
         }
 
         public void Bind(PlayerCharacter owner, MeleeCombat melee)
@@ -179,6 +235,7 @@ namespace Gameplay.Characters
 
             if (_skeleton != null)
             {
+                _boneUpperArmL = _skeleton.FindBone("arm_stretch.l");
                 _boneUpperArmR = _skeleton.FindBone("arm_stretch.r");
                 _boneForearmR = _skeleton.FindBone("forearm_stretch.r");
                 _boneHandR = _skeleton.FindBone("hand.r");
@@ -294,9 +351,16 @@ namespace Gameplay.Characters
                 targetPos.Y -= 0.05f;
             }
 
-            if (_owner.HasArtifact && !isParrying && !isWindingUp)
+            if (_owner.HasArtifact && !isParrying && !isWindingUp && _heavyTimer <= 0f && _lightTimer <= 0f)
             {
-                targetPos += new Vector3(0.0f, 0.06f, -0.04f);
+                if (HasAnim("Cereal grab"))
+                {
+                    targetPos += new Vector3(0.0f, -0.05f, -0.18f);
+                }
+                else
+                {
+                    targetPos += new Vector3(0.0f, -0.06f, -0.06f);
+                }
             }
 
             Color tintColor = _baseColor;
@@ -388,10 +452,15 @@ namespace Gameplay.Characters
                 _animPlayer.Advance(dt * animSpeed);
             }
 
-            // Apply Right-Click pointing overlay on the REAL rigged arm & index finger (world-aligned toward -Z)
+            // Apply Right-Click pointing or Guard two-hand hold overlay AFTER Advance()
             if (_skeleton != null)
             {
-                if (_pointBlend > 0.001f)
+                if (_owner.HasArtifact && !HasAnim("Cereal grab") && !isParrying && !isWindingUp && !isStunned && _heavyTimer <= 0f && _lightTimer <= 0f)
+                {
+                    RaiseArmToward(_boneUpperArmL, new Vector3(-0.28f, -0.10f, 0.95f), 0.85f);
+                    RaiseArmToward(_boneUpperArmR, new Vector3(0.28f, -0.10f, 0.95f), 0.85f);
+                }
+                else if (_pointBlend > 0.001f)
                 {
                     RaiseArmForwardToPoint(_boneUpperArmR, _pointBlend);
                     SetBoneTowardRest(_boneForearmR, _pointBlend);
@@ -432,19 +501,55 @@ namespace Gameplay.Characters
                     slot.Material.EmissionEnergyMultiplier = emissionBoost;
                 }
             }
+
+            bool showRing = _parryBlend > 0.08f || _parrySuccessTimer > 0f;
+            if (_parryRingRoot != null && _shieldMat != null && _shieldAccentMat != null)
+            {
+                _parryRingRoot.Visible = showRing;
+                if (showRing)
+                {
+                    bool successFlash = _parrySuccessTimer > 0f;
+                    if (successFlash)
+                    {
+                        float u = 1f - (_parrySuccessTimer / 0.34f);
+                        float fade = 1f - u;
+                        float s = Mathf.Lerp(1.0f, 1.26f, u);
+                        _parryRingRoot.Scale = Vector3.One * s;
+                        _shieldMat.AlbedoColor = new Color(1.0f, 0.90f, 0.42f, 0.32f * fade);
+                        _shieldMat.Emission = new Color(1.0f, 0.88f, 0.38f);
+                        _shieldAccentMat.AlbedoColor = new Color(1.0f, 0.92f, 0.55f, 0.16f * fade);
+                        _shieldAccentMat.Emission = new Color(1.0f, 0.90f, 0.45f);
+                    }
+                    else
+                    {
+                        float breath = 1.0f + 0.02f * Mathf.Sin(Time.GetTicksMsec() * 0.006f);
+                        float s = Mathf.Lerp(0.84f, 1.0f, _parryBlend) * breath;
+                        _parryRingRoot.Scale = Vector3.One * s;
+                        _parryRingRoot.RotateZ(dt * 0.4f);
+                        _shieldMat.AlbedoColor = new Color(0.32f, 0.86f, 1.0f, 0.30f * _parryBlend);
+                        _shieldMat.Emission = new Color(0.32f, 0.86f, 1.0f);
+                        _shieldAccentMat.AlbedoColor = new Color(0.38f, 0.90f, 1.0f, 0.14f * _parryBlend);
+                        _shieldAccentMat.Emission = new Color(0.38f, 0.90f, 1.0f);
+                    }
+                }
+            }
         }
 
         private void RaiseArmForwardToPoint(int boneIdx, float weight)
+        {
+            RaiseArmToward(boneIdx, new Vector3(0.14f, 0.22f, 0.965f), weight);
+        }
+
+        private void RaiseArmToward(int boneIdx, Vector3 skeletonAimDir, float weight)
         {
             if (boneIdx < 0 || _skeleton == null) return;
             float w = Mathf.Clamp(weight, 0f, 1f);
             if (w <= 0.0001f) return;
 
             // ArmsModel is rotated 180° around Y inside CameraPivot, so skeleton +Z faces CameraPivot -Z (straight forward!)
-            // and skeleton +X faces CameraPivot -X (slightly inward toward crosshair for the right arm).
             Transform3D curGlobal = _skeleton.GetBoneGlobalPose(boneIdx);
             Vector3 curDir = (curGlobal.Basis.Orthonormalized() * Vector3.Up).Normalized();
-            Vector3 aimDir = new Vector3(0.14f, 0.22f, 0.965f).Normalized();
+            Vector3 aimDir = skeletonAimDir.Normalized();
             Quaternion deltaGlobal = new Quaternion(curDir, aimDir).Normalized();
 
             int parentIdx = _skeleton.GetBoneParent(boneIdx);

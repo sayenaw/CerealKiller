@@ -28,6 +28,8 @@ namespace Gameplay.UI
         private Button _testArenaBtn;
         private Button _mainFactoryBtn;
         private Button _backupFactoryBtn;
+        private Button _kidShowcaseBtn;
+        private Button _guardShowcaseBtn;
         private PanelContainer _howToPanel;
         private PanelContainer _multiplayerPanel;
         private SettingsPanel _settingsPanel;
@@ -102,8 +104,8 @@ namespace Gameplay.UI
             margin.SetAnchorsPreset(LayoutPreset.FullRect);
             margin.AddThemeConstantOverride("margin_left", 60);
             margin.AddThemeConstantOverride("margin_right", 52);
-            margin.AddThemeConstantOverride("margin_top", 28);
-            margin.AddThemeConstantOverride("margin_bottom", 28);
+            margin.AddThemeConstantOverride("margin_top", 20);
+            margin.AddThemeConstantOverride("margin_bottom", 20);
             AddChild(margin);
 
             var columns = new HBoxContainer();
@@ -116,7 +118,7 @@ namespace Gameplay.UI
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 Alignment = BoxContainer.AlignmentMode.Center
             };
-            leftCol.AddThemeConstantOverride("separation", 9);
+            leftCol.AddThemeConstantOverride("separation", 7);
             columns.AddChild(leftCol);
 
             var tag = new Label
@@ -226,7 +228,7 @@ namespace Gameplay.UI
             mapRow.AddThemeConstantOverride("separation", 8);
             leftCol.AddChild(mapRow);
 
-            _testArenaBtn = CreateButton("Test Arena", SoftOat, TextCocoa, new Vector2(120f, 40f), 17);
+            _testArenaBtn = CreateButton("Test Arena", SoftOat, TextCocoa, new Vector2(120f, 36f), 16);
             _testArenaBtn.Pressed += () =>
             {
                 GameSessionConfig.SelectedLevelPath = "res://Scenes/MechanicsTestArena.tscn";
@@ -234,7 +236,7 @@ namespace Gameplay.UI
             };
             mapRow.AddChild(_testArenaBtn);
 
-            _mainFactoryBtn = CreateButton("Main Factory", SoftOat, TextCocoa, new Vector2(128f, 40f), 17);
+            _mainFactoryBtn = CreateButton("Main Factory", SoftOat, TextCocoa, new Vector2(128f, 36f), 16);
             _mainFactoryBtn.Pressed += () =>
             {
                 GameSessionConfig.SelectedLevelPath = "res://Scenes/MainFactoryLevel.tscn";
@@ -242,7 +244,7 @@ namespace Gameplay.UI
             };
             mapRow.AddChild(_mainFactoryBtn);
 
-            _backupFactoryBtn = CreateButton("Factory (Backup)", SoftOat, TextCocoa, new Vector2(138f, 40f), 15);
+            _backupFactoryBtn = CreateButton("Factory (Backup)", SoftOat, TextCocoa, new Vector2(138f, 36f), 15);
             _backupFactoryBtn.Pressed += () =>
             {
                 GameSessionConfig.SelectedLevelPath = "res://Scenes/MainFactoryLevel_Enhanced.tscn";
@@ -250,15 +252,35 @@ namespace Gameplay.UI
             };
             mapRow.AddChild(_backupFactoryBtn);
 
+            var showcaseRow = new HBoxContainer();
+            showcaseRow.AddThemeConstantOverride("separation", 8);
+            leftCol.AddChild(showcaseRow);
+
+            _kidShowcaseBtn = CreateButton("Kid Animations", SoftOat, TextCocoa, new Vector2(197f, 34f), 15);
+            _kidShowcaseBtn.Pressed += () =>
+            {
+                GameSessionConfig.SelectedLevelPath = "res://Scenes/ShowcaseKidsArena.tscn";
+                RefreshMapButtons();
+            };
+            showcaseRow.AddChild(_kidShowcaseBtn);
+
+            _guardShowcaseBtn = CreateButton("Guard Animations", SoftOat, TextCocoa, new Vector2(197f, 34f), 15);
+            _guardShowcaseBtn.Pressed += () =>
+            {
+                GameSessionConfig.SelectedLevelPath = "res://Scenes/ShowcaseGuardsArena.tscn";
+                RefreshMapButtons();
+            };
+            showcaseRow.AddChild(_guardShowcaseBtn);
+
             var btnStack = new VBoxContainer
             {
                 CustomMinimumSize = new Vector2(372f, 0f),
                 SizeFlagsHorizontal = SizeFlags.ShrinkBegin
             };
-            btnStack.AddThemeConstantOverride("separation", 10);
+            btnStack.AddThemeConstantOverride("separation", 8);
             leftCol.AddChild(btnStack);
 
-            var playBtn = CreateButton("Play Solo", AccentHoney, Colors.White, new Vector2(0f, 44f), 22);
+            var playBtn = CreateButton("Play Solo", AccentHoney, Colors.White, new Vector2(0f, 42f), 21);
             playBtn.Pressed += () =>
             {
                 if (NetworkManager.Instance != null) NetworkManager.Instance.StartSolo();
@@ -266,7 +288,7 @@ namespace Gameplay.UI
             };
             btnStack.AddChild(playBtn);
 
-            var mpBtn = CreateButton("Co-op / Online Play", AccentSky, Colors.White, new Vector2(0f, 42f), 20);
+            var mpBtn = CreateButton("Co-op / Online Play", AccentSky, Colors.White, new Vector2(0f, 40f), 19);
             mpBtn.Pressed += () =>
             {
                 bool show = !_multiplayerPanel.Visible;
@@ -285,7 +307,7 @@ namespace Gameplay.UI
             };
             btnStack.AddChild(mpBtn);
 
-            var howBtn = CreateButton("How To Play", SoftOat, TextCocoa, new Vector2(0f, 38f), 18);
+            var howBtn = CreateButton("How To Play", SoftOat, TextCocoa, new Vector2(0f, 36f), 17);
             howBtn.Pressed += () =>
             {
                 bool show = !_howToPanel.Visible;
@@ -298,7 +320,7 @@ namespace Gameplay.UI
             };
             btnStack.AddChild(howBtn);
 
-            var settingsBtn = CreateButton("Settings", SoftOat, TextCocoa, new Vector2(0f, 36f), 18);
+            var settingsBtn = CreateButton("Settings", SoftOat, TextCocoa, new Vector2(0f, 34f), 17);
             settingsBtn.Pressed += () =>
             {
                 bool show = !_settingsPanel.Visible;
@@ -315,7 +337,7 @@ namespace Gameplay.UI
             };
             btnStack.AddChild(settingsBtn);
 
-            var quitBtn = CreateButton("Quit", SoftOat, TextMocha, new Vector2(0f, 36f), 17);
+            var quitBtn = CreateButton("Quit", SoftOat, TextMocha, new Vector2(0f, 34f), 16);
             quitBtn.Pressed += () => GetTree().Quit();
             btnStack.AddChild(quitBtn);
 
@@ -897,9 +919,13 @@ namespace Gameplay.UI
             string p = GameSessionConfig.SelectedLevelPath ?? "";
             bool isBackup = p.Contains("MainFactoryLevel_Enhanced");
             bool isMain = !isBackup && p.Contains("MainFactoryLevel");
-            ApplyButtonStyle(_testArenaBtn, SoftOat, !isMain && !isBackup);
+            bool isKidShow = p.Contains("ShowcaseKidsArena");
+            bool isGuardShow = p.Contains("ShowcaseGuardsArena");
+            ApplyButtonStyle(_testArenaBtn, SoftOat, !isMain && !isBackup && !isKidShow && !isGuardShow);
             ApplyButtonStyle(_mainFactoryBtn, SoftOat, isMain);
             if (_backupFactoryBtn != null) ApplyButtonStyle(_backupFactoryBtn, SoftOat, isBackup);
+            if (_kidShowcaseBtn != null) ApplyButtonStyle(_kidShowcaseBtn, SoftOat, isKidShow);
+            if (_guardShowcaseBtn != null) ApplyButtonStyle(_guardShowcaseBtn, SoftOat, isGuardShow);
         }
     }
 }

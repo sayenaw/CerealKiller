@@ -80,7 +80,7 @@ namespace Gameplay.Teams
             crouchSpeed: 2.4f,
             jumpVelocity: 7.3f,
             maxStamina: 85f,
-            staminaRegenRate: 17f,
+            staminaRegenRate: 11f,
             sprintStaminaDrain: 20f,
             lightDamage: 8f,
             heavyDamage: 25f
@@ -98,7 +98,7 @@ namespace Gameplay.Teams
             crouchSpeed: 1.9f,
             jumpVelocity: 6.7f,
             maxStamina: 145f,
-            staminaRegenRate: 14f,
+            staminaRegenRate: 9.5f,
             sprintStaminaDrain: 15f,
             lightDamage: 15f,
             heavyDamage: 45f

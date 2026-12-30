@@ -236,8 +236,8 @@ namespace Gameplay.Items
 
 			float t = Mathf.Clamp((impactSpeed - 0.85f) / 10f, 0f, 1f);
 			_impactAudio.Stream = _impactClips[_rng.Next(_impactClips.Count)];
-			_impactAudio.VolumeDb = Mathf.Lerp(-20f, -7f, t);
-			_impactAudio.PitchScale = 0.90f + (float)_rng.NextDouble() * 0.22f;
+			_impactAudio.VolumeDb = Mathf.Lerp(-16f, -5f, t);
+			_impactAudio.PitchScale = 1.02f + (float)_rng.NextDouble() * 0.16f;
 			_impactAudio.Play();
 		}
 
