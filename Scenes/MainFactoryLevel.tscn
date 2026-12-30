@@ -1259,7 +1259,7 @@ LinkedDoor = NodePath("../HackableDoor2")
 CameraName = "CAM-02 GUARD"
 
 [node name="SecurityCamera6" parent="Gameplay" unique_id=1033452815 node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("3_camera")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 15.9886875, 10.659808, -38.656628)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 28.472971, 10.659808, -25.691067)
 LinkedDoor = NodePath("../HackableDoor2")
 CameraName = "CAM-02 GUARD"
 
