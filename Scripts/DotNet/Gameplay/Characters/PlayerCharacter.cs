@@ -924,7 +924,7 @@ namespace Gameplay.Characters
                 if (HasArtifact && _heldCerealVisual != null && _heldCerealVisual.Visible
                     && _humanoidVisual != null && _humanoidVisual.TryGetHeldCerealGlobalTransform(out Transform3D hx))
                 {
-                    float s = Team == TeamRole.Kid ? 0.72f : 0.86f;
+                    float s = Team == TeamRole.Kid ? 0.94f : 1.12f;
                     _heldCerealVisual.GlobalTransform = new Transform3D(hx.Basis.Scaled(Vector3.One * s), hx.Origin);
                 }
             }

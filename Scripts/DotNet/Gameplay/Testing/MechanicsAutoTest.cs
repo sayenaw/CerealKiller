@@ -504,6 +504,7 @@ namespace Gameplay.Testing
             var skScene = ResourceLoader.Load<PackedScene>("res://Scenes/ShowcaseKidsArena.tscn");
             var skInst = skScene?.Instantiate();
             int kidShowcaseCount = 0;
+            int kidHoldModes = 0;
             bool kidHasHoldCereal = false;
             var skNode = skInst?.GetNodeOrNull("KidAnimationShowcase");
             if (skNode != null)
@@ -514,6 +515,8 @@ namespace Gameplay.Testing
                     {
                         kidShowcaseCount++;
                         if (sd.ShowcaseMode == DummyPlayer.ShowcaseAnimMode.HoldingCereal) kidHasHoldCereal = true;
+                        if (sd.ShowcaseMode >= DummyPlayer.ShowcaseAnimMode.HoldingCereal && sd.ShowcaseMode <= DummyPlayer.ShowcaseAnimMode.HoldingCerealJump)
+                            kidHoldModes++;
                     }
                 }
             }
@@ -522,6 +525,7 @@ namespace Gameplay.Testing
             var sgScene = ResourceLoader.Load<PackedScene>("res://Scenes/ShowcaseGuardsArena.tscn");
             var sgInst = sgScene?.Instantiate();
             int guardShowcaseCount = 0;
+            int guardHoldModes = 0;
             bool guardHasHoldCereal = false;
             var sgNode = sgInst?.GetNodeOrNull("GuardAnimationShowcase");
             if (sgNode != null)
@@ -532,12 +536,15 @@ namespace Gameplay.Testing
                     {
                         guardShowcaseCount++;
                         if (sd.ShowcaseMode == DummyPlayer.ShowcaseAnimMode.HoldingCereal) guardHasHoldCereal = true;
+                        if (sd.ShowcaseMode >= DummyPlayer.ShowcaseAnimMode.HoldingCereal && sd.ShowcaseMode <= DummyPlayer.ShowcaseAnimMode.HoldingCerealJump)
+                            guardHoldModes++;
                     }
                 }
             }
             sgInst?.Free();
-            AssertTrue(kidShowcaseCount == 11 && kidHasHoldCereal && guardShowcaseCount == 9 && guardHasHoldCereal,
-                $"Separate showcase arenas valid (Kids={kidShowcaseCount}/11 hold={kidHasHoldCereal}, Guards={guardShowcaseCount}/9 hold={guardHasHoldCereal})");
+            AssertTrue(kidShowcaseCount == 16 && kidHasHoldCereal && kidHoldModes == 6
+                && guardShowcaseCount == 12 && guardHasHoldCereal && guardHoldModes == 4,
+                $"Separate showcase arenas valid (Kids={kidShowcaseCount}/16 hold={kidHoldModes}, Guards={guardShowcaseCount}/12 hold={guardHoldModes})");
 
             // 24b. Elegant FP-only parry ring + FPS-only stun effect present; 3P stays ring-free; Parry/Jump non-looping
             AssertTrue(kidHands != null && kidHands.GetNodeOrNull("ParryRingRoot/ParryShieldRing") != null
@@ -731,6 +738,89 @@ namespace Gameplay.Testing
             AssertTrue(!player.IsDead && !SecurityTerminal.IsAnyDeadGuardMonitorActive, "Respawning Guard exits remote SecurityTerminal monitor cleanly");
             match.RequestRestartRound();
             await WaitFrames(2);
+
+            // 29. New Cozy Office assets (incl. school-locker.glb), cel shading, jet-black eyes/outline, dense base smoke & shadowed terminal/transporter lights
+            string[] officeGlbs = {
+                "school-locker.glb", "binder-shelf.glb", "bookend.glb", "ceiling-lamp.glb",
+                "cork-board.glb", "desk-lamp.glb", "document-tray.glb", "drawer-unit.glb",
+                "filing-cabinet.glb", "floor-lamp.glb", "monstera-plant.glb", "office-divider.glb",
+                "office-safe.glb", "paper-shredder.glb", "server-rack.glb", "wall-clock.glb",
+                "water-cooler.glb", "whiteboard.glb"
+            };
+            bool allOfficeExist = true;
+            foreach (string fn in officeGlbs)
+            {
+                if (!FileAccess.FileExists("res://Assets/Models/Stylized/Grab3D_CozyOffice/" + fn))
+                {
+                    GD.PrintErr($"  Missing office GLB: {fn}");
+                    allOfficeExist = false;
+                }
+            }
+            AssertTrue(allOfficeExist, $"All {officeGlbs.Length} Grab3D Cozy Office GLBs (incl. school-locker.glb) installed");
+
+            AssertTrue(ResourceLoader.Exists("res://Scripts/Shaders/CelShading.gdshader")
+                && ResourceLoader.Exists("res://Scripts/Shaders/CelShadingFade.gdshader")
+                && ResourceLoader.Exists("res://Scripts/Shaders/CelOutline.gdshader"),
+                "Cel shading & outline shaders present");
+            AssertTrue(CelShadingApplier.LastConvertedCount > 0,
+                $"CelShadingApplier converted environment materials ({CelShadingApplier.LastConvertedCount})");
+
+            // Check Girl dummy has CelShading shader, CelOutline NextPass, and jet-black eyes ('Black' surface)
+            var girlMesh = FindFirstOfType<MeshInstance3D>(girlVisual);
+            bool girlCel = false, girlOutline = false, girlBlackEyes = false;
+            if (girlMesh?.Mesh != null)
+            {
+                for (int s = 0; s < girlMesh.Mesh.GetSurfaceCount(); s++)
+                {
+                    Material ov = girlMesh.GetSurfaceOverrideMaterial(s);
+                    if (ov is ShaderMaterial sm && sm.Shader != null && sm.Shader.ResourcePath.EndsWith("CelShading.gdshader"))
+                    {
+                        girlCel = true;
+                        if (sm.NextPass is ShaderMaterial om && om.Shader != null && om.Shader.ResourcePath.EndsWith("CelOutline.gdshader"))
+                            girlOutline = true;
+                    }
+                    else if (ov is StandardMaterial3D bm && bm.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded && bm.AlbedoColor.R < 0.05f)
+                    {
+                        girlBlackEyes = true;
+                    }
+                }
+            }
+            AssertTrue(girlCel && girlOutline && girlBlackEyes,
+                $"Girl uses CelShading + CelOutline + jet-black eyes (cel={girlCel}, outline={girlOutline}, black={girlBlackEyes})");
+
+            // Check Sibil dummy has jet-black Solidify outline + black eyes (NO double shader outline!)
+            var sibilMesh = FindFirstOfType<MeshInstance3D>(guardAggVis);
+            bool sibilBlack = false, sibilNoDoubleOutline = true;
+            if (sibilMesh?.Mesh != null)
+            {
+                for (int s = 0; s < sibilMesh.Mesh.GetSurfaceCount(); s++)
+                {
+                    Material ov = sibilMesh.GetSurfaceOverrideMaterial(s);
+                    if (ov is StandardMaterial3D bm && bm.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded && bm.AlbedoColor.R < 0.05f)
+                        sibilBlack = true;
+                    if (ov is ShaderMaterial sm && sm.NextPass != null)
+                        sibilNoDoubleOutline = false;
+                }
+            }
+            AssertTrue(sibilBlack && sibilNoDoubleOutline,
+                $"Sibil keeps baked black Solidify outline & eyes without double outline (black={sibilBlack}, single={sibilNoDoubleOutline})");
+
+            // Dense bottom smoke layer in HideSpot
+            var baseSmoke = arena.GetNodeOrNull<CpuParticles3D>("Environment/HideSpot/GroundSmokeBase");
+            AssertTrue(baseSmoke != null && baseSmoke.Amount >= 150,
+                $"HideSpot has dense GroundSmokeBase (amount={baseSmoke?.Amount ?? 0})");
+
+            // Terminal ScreenGlow & Transporter PortalLight shadow_enabled to block light leaks
+            var termGlow = term?.GetNodeOrNull<OmniLight3D>("Visuals/ScreenGlow");
+            var transGlow = transporterA?.GetNodeOrNull<OmniLight3D>("Visuals/PortalLight");
+            AssertTrue(termGlow != null && termGlow.ShadowEnabled && transGlow != null && transGlow.ShadowEnabled,
+                $"Terminal ScreenGlow (shadow={termGlow?.ShadowEnabled}) & Transporter PortalLight (shadow={transGlow?.ShadowEnabled}) block leaks");
+
+            // Stationary crouch idle uses SneakIdle (NOT Sneak2 walk!)
+            var testKidVis = kidDummy.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+            testKidVis?.UpdateAnimation(0f, isOnFloor: true, isCrouching: true, isSprinting: false, melee: null, isDead: false);
+            AssertTrue(testKidVis != null && testKidVis.CurrentAnimation == "SneakIdle",
+                $"Stationary crouch idle plays 'SneakIdle' (got '{testKidVis?.CurrentAnimation}')");
         }
 
         private async Task RunLobbyHostTests()

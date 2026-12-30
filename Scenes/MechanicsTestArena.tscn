@@ -449,25 +449,41 @@ omni_shadow_mode = 0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 6.2, -12)
 light_color = Color(0.92, 1, 0.92, 1)
 light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 0.18
 omni_range = 24.0
+omni_shadow_mode = 0
 
 [node name="FillGuard" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=569075266]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 5.5, -14)
 light_color = Color(1, 0.9, 0.72, 1)
 light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 0.18
 omni_range = 24.0
+omni_shadow_mode = 0
 
 [node name="FillSouthW" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=2099000101]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 6.2, 22)
 light_color = Color(1, 0.92, 0.78, 1)
 light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 0.18
 omni_range = 24.0
+omni_shadow_mode = 0
 
 [node name="FillSouthE" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=2099000102]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 6.2, 22)
 light_color = Color(1, 0.92, 0.78, 1)
 light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 0.18
 omni_range = 24.0
+omni_shadow_mode = 0
 
 [node name="TransporterA" parent="Environment" unique_id=159294621 node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("3_transporter")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.5, 10)

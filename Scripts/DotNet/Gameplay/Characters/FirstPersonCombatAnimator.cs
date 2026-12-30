@@ -296,7 +296,7 @@ namespace Gameplay.Characters
                 _armsMeshInst.MaterialOverride = null;
                 _armsMeshInst.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 _armsMeshInst.Layers = 1u;
-                _matSlots.AddRange(CharacterMeshFilter.ConvertArtistMaterials(_armsMeshInst, armsMesh));
+                _matSlots.AddRange(CharacterMeshFilter.ConvertArtistMaterials(_armsMeshInst, armsMesh, allowShaderOutline: false));
             }
 
             if (_skeleton != null)
@@ -556,16 +556,16 @@ namespace Gameplay.Characters
             _armsRoot.Position = _armsRoot.Position.Lerp(targetPos, lerpT);
             _armsRoot.Rotation = _armsRoot.Rotation.Lerp(targetRot, lerpT);
 
-            // Preserve real artist colors normally, blend combat feedback tints cleanly
+            // Preserve real artist colors (cel-shaded + jet-black details) normally, blend combat feedback tints cleanly
+            bool hasTint = tintAmount > 0.01f;
+            Shader opaqueCel = CharacterMeshFilter.OpaqueCelShader;
+            Shader fadeCel = CharacterMeshFilter.FadeCelShader;
             for (int i = 0; i < _matSlots.Count; i++)
             {
-                var slot = _matSlots[i];
-                Color c = tintAmount > 0.01f ? slot.OriginalAlbedo.Lerp(tintColor, tintAmount) : slot.OriginalAlbedo;
-                slot.Material.AlbedoColor = new Color(c.R, c.G, c.B, 1.0f);
-                if (slot.Material.EmissionEnabled)
+                _matSlots[i].ApplyAppearance(tintColor, hasTint, 1.0f, opaqueCel, fadeCel);
+                if (!hasTint && _matSlots[i].CelMaterial != null)
                 {
-                    slot.Material.Emission = tintAmount > 0.01f ? tintColor : slot.OriginalAlbedo;
-                    slot.Material.EmissionEnergyMultiplier = emissionBoost;
+                    _matSlots[i].CelMaterial.SetShaderParameter("emission_strength", emissionBoost);
                 }
             }
 

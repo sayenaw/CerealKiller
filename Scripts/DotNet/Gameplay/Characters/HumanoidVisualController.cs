@@ -34,6 +34,8 @@ namespace Gameplay.Characters
         private readonly List<MeshInstance3D> _meshes = new();
         private readonly List<ArrayMesh> _originalMeshes = new();
         private readonly List<List<ArtistMaterialSlot>> _materialSlots = new();
+        private readonly Dictionary<int, Quaternion> _cerealHoldUpperPose = new();
+        private float _carryBobTime = 0f;
 
         private AnimationPlayer _animPlayer;
         private Skeleton3D _skeleton;
@@ -156,15 +158,29 @@ namespace Gameplay.Characters
                 CharacterMeshFilter.EnsureGuardIdleAnimation(_animPlayer, _skeleton);
             }
 
-            // Convert artist GLB materials so real hair/skin/clothes/uniform colors display accurately
+            // Convert artist GLB materials to cel shading + jet-black eyes/outline fix
             for (int i = 0; i < _meshes.Count; i++)
             {
                 ArrayMesh srcMesh = _meshes[i].Mesh as ArrayMesh;
                 _originalMeshes.Add(srcMesh);
                 _meshes[i].MaterialOverride = null;
-                var slots = CharacterMeshFilter.ConvertArtistMaterials(_meshes[i], srcMesh);
+                var slots = CharacterMeshFilter.ConvertArtistMaterials(_meshes[i], srcMesh, allowShaderOutline: !_isLocalFpLowerBody);
                 _materialSlots.Add(slots);
             }
+
+            if (_animPlayer != null)
+            {
+                if (_animPlayer.HasAnimation("SneakIdle"))
+                {
+                    _animPlayer.GetAnimation("SneakIdle").LoopMode = Animation.LoopModeEnum.Linear;
+                }
+                if (_animPlayer.HasAnimation("Idle"))
+                {
+                    _animPlayer.GetAnimation("Idle").LoopMode = Animation.LoopModeEnum.Linear;
+                }
+            }
+
+            CacheCerealHoldUpperPose();
 
             if (_skeleton != null)
             {
@@ -295,6 +311,37 @@ namespace Gameplay.Characters
             ApplyTeamScale(targetStandHeight);
         }
 
+        private void CacheCerealHoldUpperPose()
+        {
+            _cerealHoldUpperPose.Clear();
+            if (_animPlayer == null || _skeleton == null || !_animPlayer.HasAnimation("Cereal grab")) return;
+            Animation grabAnim = _animPlayer.GetAnimation("Cereal grab");
+            if (grabAnim == null) return;
+
+            int trackCount = grabAnim.GetTrackCount();
+            for (int t = 0; t < trackCount; t++)
+            {
+                if (grabAnim.TrackGetType(t) != Animation.TrackType.Rotation3D) continue;
+                string boneName = grabAnim.TrackGetPath(t).GetConcatenatedSubNames().ToString();
+                if (string.IsNullOrEmpty(boneName)) continue;
+                string low = boneName.ToLowerInvariant();
+                bool isUpperCarry = low.Contains("shoulder.") || low.Contains("arm_stretch") || low.Contains("arm_twist")
+                    || low.Contains("forearm") || low.Contains("hand.")
+                    || low.Contains("middle") || low.Contains("ring") || low.Contains("pinky") || low.Contains("thumb");
+                if (!isUpperCarry) continue;
+
+                int boneIdx = _skeleton.FindBone(boneName);
+                if (boneIdx >= 0)
+                {
+                    Quaternion rot = grabAnim.RotationTrackInterpolate(t, 0.0);
+                    if (rot.LengthSquared() > 0.0001f)
+                    {
+                        _cerealHoldUpperPose[boneIdx] = rot.Normalized();
+                    }
+                }
+            }
+        }
+
         private void ApplyMeshFilterState()
         {
             for (int i = 0; i < _meshes.Count; i++)
@@ -316,7 +363,7 @@ namespace Gameplay.Characters
                     _meshes[i].CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                     if (i < _materialSlots.Count)
                     {
-                        _materialSlots[i] = CharacterMeshFilter.ConvertArtistMaterials(_meshes[i], filtered);
+                        _materialSlots[i] = CharacterMeshFilter.ConvertArtistMaterials(_meshes[i], filtered, allowShaderOutline: false);
                     }
                 }
                 else
@@ -324,7 +371,7 @@ namespace Gameplay.Characters
                     _meshes[i].Mesh = orig;
                     if (i < _materialSlots.Count)
                     {
-                        _materialSlots[i] = CharacterMeshFilter.ConvertArtistMaterials(_meshes[i], orig);
+                        _materialSlots[i] = CharacterMeshFilter.ConvertArtistMaterials(_meshes[i], orig, allowShaderOutline: true);
                     }
                 }
             }
@@ -503,6 +550,8 @@ namespace Gameplay.Characters
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off;
 
+            Shader opaqueCel = CharacterMeshFilter.OpaqueCelShader;
+            Shader fadeCel = CharacterMeshFilter.FadeCelShader;
             for (int i = 0; i < _meshes.Count; i++)
             {
                 _meshes[i].Visible = show;
@@ -512,18 +561,7 @@ namespace Gameplay.Characters
                 var slots = _materialSlots[i];
                 for (int s = 0; s < slots.Count; s++)
                 {
-                    StandardMaterial3D m = slots[s].Material;
-                    Color orig = slots[s].OriginalAlbedo;
-                    Color tinted = hasCombatTint ? orig.Lerp(color, 0.48f) : orig;
-                    m.Transparency = alpha < 0.995f
-                        ? BaseMaterial3D.TransparencyEnum.Alpha
-                        : BaseMaterial3D.TransparencyEnum.Disabled;
-                    m.AlbedoColor = new Color(tinted.R, tinted.G, tinted.B, alpha);
-                    if (m.EmissionEnabled)
-                    {
-                        m.Emission = hasCombatTint ? color : orig;
-                        m.EmissionEnergyMultiplier = hasCombatTint ? 0.32f : 0.06f;
-                    }
+                    slots[s].ApplyAppearance(color, hasCombatTint, alpha, opaqueCel, fadeCel);
                 }
             }
         }
@@ -600,13 +638,41 @@ namespace Gameplay.Characters
                 ApplyAxisTwist(_boneHead, _headLocalRight, p * 0.35f);
             }
 
-            // Carrying cereal third-person two-hand arm lift when NOT playing the real "Cereal grab" clip
-            if (_hasArtifact && !_wasDead && _currentAnim != "Cereal grab" && _parryBlend < 0.1f && (_lastMelee == null || !_lastMelee.IsWindingUp))
+            // Carrying cereal upper-body layer so EVERY locomotion state (Idle, Walk, Run, CrouchIdle, CrouchSneak, Jump) holds the box naturally!
+            bool combatBusy = _parryBlend >= 0.1f
+                || _heavyFollowThroughTimer > 0f
+                || _lightAnimTimer > 0f
+                || (_lastMelee != null && (_lastMelee.IsWindingUp || _lastMelee.IsLightAttacking || _lastMelee.IsStunned));
+            if (_hasArtifact && !_wasDead && !combatBusy)
             {
-                RaiseArmForwardToHold(_boneUpperArmL, new Vector3(-0.18f, -0.04f, 0.98f), 0.88f);
-                RaiseArmForwardToHold(_boneUpperArmR, new Vector3(0.18f, -0.04f, 0.98f), 0.88f);
-                SetBoneRestWithOffset(_boneForearmL, new Vector3(-0.12f, 0.18f, -0.15f), 0.72f);
-                SetBoneRestWithOffset(_boneForearmR, new Vector3(-0.12f, -0.18f, 0.15f), 0.72f);
+                _carryBobTime += dt * (_currentIsSprinting ? 12.0f : (_currentHorizSpeed > 0.25f ? 7.8f : 1.8f));
+                float bobPitch = (_currentHorizSpeed > 0.25f ? 0.055f : 0.015f) * Mathf.Sin(_carryBobTime);
+
+                if (_cerealHoldUpperPose.Count > 0)
+                {
+                    // Kids (Girl & Boy): blend exact artist-authored "Cereal grab" upper-body arm & finger rotations over ANY base clip!
+                    foreach (var kv in _cerealHoldUpperPose)
+                    {
+                        Quaternion cur = _skeleton.GetBonePoseRotation(kv.Key);
+                        cur = cur.LengthSquared() < 0.00001f ? Quaternion.Identity : cur.Normalized();
+                        _skeleton.SetBonePoseRotation(kv.Key, cur.Slerp(kv.Value, 0.94f).Normalized());
+                    }
+                    if (Mathf.Abs(bobPitch) > 0.001f)
+                    {
+                        ApplyBlendedBoneRot(_boneUpperArmL, Quaternion.FromEuler(new Vector3(bobPitch, 0f, 0f)), 0.7f);
+                        ApplyBlendedBoneRot(_boneUpperArmR, Quaternion.FromEuler(new Vector3(bobPitch, 0f, 0f)), 0.7f);
+                    }
+                }
+                else
+                {
+                    // Guards (Sibil & Abroo): flip X in 180°-rotated skeleton space so arms cup tightly INWARD around the box
+                    RaiseArmForwardToHold(_boneUpperArmL, new Vector3(-0.20f, -0.26f + bobPitch * 0.5f, 0.94f), 0.95f);
+                    RaiseArmForwardToHold(_boneUpperArmR, new Vector3(0.20f, -0.26f + bobPitch * 0.5f, 0.94f), 0.95f);
+                    RaiseArmForwardToHold(_boneForearmL, new Vector3(-0.42f, 0.14f, 0.90f), 0.95f);
+                    RaiseArmForwardToHold(_boneForearmR, new Vector3(0.42f, 0.14f, 0.90f), 0.95f);
+                    SetBoneRestWithOffset(_boneHandL, new Vector3(0f, -0.15f, 0.10f), 0.75f);
+                    SetBoneRestWithOffset(_boneHandR, new Vector3(0f, 0.15f, -0.10f), 0.75f);
+                }
             }
 
             // Third-person Right-Click pointing gesture using skeleton-space arm aim & negative-X palm curl
@@ -646,10 +712,16 @@ namespace Gameplay.Characters
             Vector3 rightWorld = _skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(rightIdx).Origin;
             Vector3 charForward = -GlobalTransform.Basis.Z.Normalized();
             Vector3 mid = (leftWorld + rightWorld) * 0.5f
-                + charForward * 0.03f
-                + Vector3.Up * (_activeTeam == TeamRole.Kid ? -0.02f : 0.01f);
+                + charForward * 0.055f
+                + Vector3.Up * (_activeTeam == TeamRole.Kid ? 0.02f : 0.03f);
 
-            Basis alignedBasis = GlobalTransform.Basis.Orthonormalized();
+            // Natural cradled tilt: tilted back slightly toward chest with subtle organic yaw/roll
+            float pitchDeg = 14f - (_currentIsSprinting ? 6f : 0f) - (_isCrouching ? 5f : 0f);
+            Basis tiltBasis = Basis.FromEuler(new Vector3(
+                Mathf.DegToRad(pitchDeg),
+                Mathf.DegToRad(7f),
+                Mathf.DegToRad(-5f)));
+            Basis alignedBasis = (GlobalTransform.Basis.Orthonormalized() * tiltBasis).Orthonormalized();
             worldXform = new Transform3D(alignedBasis, mid);
             return true;
         }
@@ -853,16 +925,11 @@ namespace Gameplay.Characters
                 holdAtEnd = true;
                 blend = 0.04;
             }
-            else if (_hasArtifact && horizontalSpeed < 0.25f && isOnFloor && !_isCrouching && HasAnimation("Cereal grab"))
-            {
-                targetAnim = "Cereal grab";
-                holdAtEnd = true;
-            }
             else if (_isCrouching)
             {
                 targetAnim = horizontalSpeed > 0.2f
                     ? PickAnim("Sneak", "Sneak2")
-                    : PickAnim("SneakIdle", "Sneak2", "Idle");
+                    : PickAnim("SneakIdle", "Idle");
             }
             else if (isSprinting && horizontalSpeed > 4.5f)
             {
@@ -874,7 +941,7 @@ namespace Gameplay.Characters
             }
             else
             {
-                targetAnim = PickAnim("Idle", "SneakIdle", "Sneak2", "Sneak");
+                targetAnim = PickAnim("Idle", "SneakIdle", "Sneak");
             }
 
             if (!string.IsNullOrEmpty(targetAnim))

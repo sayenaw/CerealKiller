@@ -121,6 +121,7 @@ namespace Gameplay.Match
             CollectSpawnPoints();
             CollectPhase2Lights();
             PropCollisionGenerator.EnsurePropCollisions(GetParent());
+            CelShadingApplier.ApplyToScene(GetParent());
 
             _ambientAudio = new FactoryAmbientAudio { Name = "FactoryAmbientAudio" };
             AddChild(_ambientAudio);
