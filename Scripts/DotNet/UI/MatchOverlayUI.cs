@@ -249,7 +249,7 @@ namespace Gameplay.UI
             else
             {
                 _titleLabel.Text = "GET THE CEREAL BACK!";
-                _goalLabel.Text = "Stop the intruders! Catch a thrown box mid-air, hold a dropped box for 10s, or eliminate all Kids!";
+                _goalLabel.Text = "Stop the intruders! Grab or intercept the cereal box and hold it for 10s, or eliminate all Kids!";
             }
 
             UpdateScoreboard(squadAScore, squadBScore, squadAIsKids, squadANames, squadBNames, candy);

@@ -269,6 +269,24 @@ namespace Gameplay.Testing
             await WaitFrames(3);
             AssertTrue(!player.HasArtifact && GetTree().GetNodesInGroup("Cereal").Count == 1, "Throw releases single box");
 
+            // 9b. Kid drops cereal on stun/parry
+            artifact.ResetToSpawn(player.GlobalPosition + Vector3.Up * 0.6f);
+            await WaitPhysicsFrames(4);
+            AssertTrue(player.HasArtifact, "Kid picked up box before stun-drop test");
+            pMelee.ApplyStun(0.5f);
+            AssertTrue(!player.HasArtifact && !artifact.IsCarried, "Kid drops cereal box when stunned/parried");
+            pMelee.ResetState();
+
+            // 9c. Guard catching airborne cereal starts 10s countdown (NOT instant win)
+            player.ApplyTeam(TeamRole.Guard);
+            artifact.Throw(player.GlobalPosition + Vector3.Up * 0.6f, Vector3.Up * 1.2f, null);
+            await WaitPhysicsFrames(5);
+            AssertTrue(artifact.IsCarried && player.HasArtifact && match.IsGuardSecuringCereal && match.State == MatchManager.MatchState.Playing,
+                $"Guard mid-air catch starts 10s countdown (state={match.State}, securing={match.IsGuardSecuringCereal})");
+            artifact.ResetToSpawn(artifactSpawn.GlobalPosition);
+            await WaitPhysicsFrames(2);
+            player.ApplyTeam(TeamRole.Kid);
+
             // 10. Transporter moves cereal without duplicating
             artifact.ResetToSpawn(transporterA.GlobalPosition + Vector3.Up * 0.8f);
             await WaitPhysicsFrames(3);
@@ -308,6 +326,18 @@ namespace Gameplay.Testing
             secCam.GlobalRotation = camSavedRot;
             secCam.IsManuallyControlled = false;
             player.GlobalPosition = savedPos;
+
+            // 12b. SecurityCamera stops scanning while viewed & resumes after exit
+            secCam.ResetPanAngle();
+            secCam.SetLocalViewerActive(true);
+            float yawLocked = secCam.CurrentYawDegrees;
+            await ToSignal(GetTree().CreateTimer(0.30f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(Mathf.Abs(secCam.CurrentYawDegrees - yawLocked) < 0.01f,
+                $"SecurityCamera holds steady while viewed (yaw {yawLocked:F2} -> {secCam.CurrentYawDegrees:F2})");
+            secCam.SetLocalViewerActive(false);
+            await ToSignal(GetTree().CreateTimer(0.30f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(Mathf.Abs(secCam.CurrentYawDegrees - yawLocked) > 0.35f,
+                $"SecurityCamera resumes scanning after exit (yaw {yawLocked:F2} -> {secCam.CurrentYawDegrees:F2})");
 
             // 13. StartMenu (candy backdrop + Credits), MultiplayerLobby (candy backdrop), IntroCutscene
             string mainSceneCfg = ProjectSettings.GetSetting("application/run/main_scene", "").AsString();
@@ -399,10 +429,12 @@ namespace Gameplay.Testing
             player.ApplyTeam(TeamRole.Guard);
             pHealth.TakeDamage(999f);
             await WaitFrames(3);
-            AssertTrue(player.IsDead && SecurityTerminal.IsAnyDeadGuardMonitorActive, "Dead Guard auto-enters CRT overwatch");
+            AssertTrue(player.IsDead && SecurityTerminal.IsAnyDeadGuardMonitorActive && player.HasActiveRagdoll && !pVis.Visible,
+                "Dead Guard spawns ragdoll, hides live mesh, and enters CRT overwatch");
             player.RespawnAt(savedPos);
             await WaitFrames(3);
-            AssertTrue(!player.IsDead && !SecurityTerminal.IsAnyDeadGuardMonitorActive, "Respawning Guard exits CRT overwatch");
+            AssertTrue(!player.IsDead && !SecurityTerminal.IsAnyDeadGuardMonitorActive && !player.HasActiveRagdoll && pVis.Visible,
+                "Respawning Guard removes ragdoll, restores live mesh, and exits CRT overwatch");
             AssertTrue(GameSettings.MasterVolume >= 0f, "GameSettings accessible");
 
             match.RequestRestartRound();
@@ -539,13 +571,28 @@ namespace Gameplay.Testing
             AssertTrue(clientPc.HasSyncedTransform && clientPc.SyncedSpawnEpoch >= 1,
                 $"Client synced spawn epoch={clientPc.SyncedSpawnEpoch}, hasXform={clientPc.HasSyncedTransform}");
 
-            // Test non-host cereal pickup in Round 1
+            // Test non-host cereal pickup in Round 1 (airborne throw for Guard verifies 10s timer instead of instant win)
             var artifact = Artifact.ActiveInstance;
             TeamRole clientR1Team = clientPc.Team;
-            artifact.ResetToSpawn(clientPc.GlobalPosition + Vector3.Up * 0.6f);
+            if (clientR1Team == TeamRole.Guard)
+            {
+                artifact.Throw(clientPc.GlobalPosition + Vector3.Up * 0.6f, Vector3.Up * 1.2f, hostPc);
+            }
+            else
+            {
+                artifact.ResetToSpawn(clientPc.GlobalPosition + Vector3.Up * 0.6f);
+            }
             await WaitPhysicsFrames(10);
-            AssertTrue(artifact.IsCarried && artifact.Carrier == clientPc && clientPc.HasArtifact,
-                $"R1 non-host ({clientR1Team}) Peer {clientId} picked up cereal box!");
+            AssertTrue(artifact.IsCarried && artifact.Carrier == clientPc && clientPc.HasArtifact && mm.State == MatchManager.MatchState.Playing
+                && (clientR1Team != TeamRole.Guard || mm.IsGuardSecuringCereal),
+                $"R1 non-host ({clientR1Team}) Peer {clientId} picked up cereal box (securing={mm.IsGuardSecuringCereal})!");
+            if (clientR1Team == TeamRole.Kid)
+            {
+                var cMelee = clientPc.GetNode<MeleeCombat>("MeleeCombat");
+                cMelee.ApplyStun(0.5f);
+                AssertTrue(!clientPc.HasArtifact && !artifact.IsCarried, "R1 Kid drops cereal when stunned/parried!");
+                cMelee.ResetState();
+            }
             artifact.ResetToSpawn(mm.ArtifactSpawnPoint.GlobalPosition);
             await WaitPhysicsFrames(4);
 
@@ -581,10 +628,25 @@ namespace Gameplay.Testing
 
             // Test non-host cereal pickup in Round 3 (OPPOSITE team after side swap!)
             TeamRole clientR3Team = clientPc.Team;
-            artifact.ResetToSpawn(clientPc.GlobalPosition + Vector3.Up * 0.6f);
+            if (clientR3Team == TeamRole.Guard)
+            {
+                artifact.Throw(clientPc.GlobalPosition + Vector3.Up * 0.6f, Vector3.Up * 1.2f, hostPc);
+            }
+            else
+            {
+                artifact.ResetToSpawn(clientPc.GlobalPosition + Vector3.Up * 0.6f);
+            }
             await WaitPhysicsFrames(10);
-            AssertTrue(clientR3Team != clientR1Team && artifact.IsCarried && artifact.Carrier == clientPc && clientPc.HasArtifact,
-                $"R3 non-host ({clientR3Team}) Peer {clientId} picked up cereal box after swap!");
+            AssertTrue(clientR3Team != clientR1Team && artifact.IsCarried && artifact.Carrier == clientPc && clientPc.HasArtifact
+                && mm.State == MatchManager.MatchState.Playing && (clientR3Team != TeamRole.Guard || mm.IsGuardSecuringCereal),
+                $"R3 non-host ({clientR3Team}) Peer {clientId} picked up cereal box after swap (securing={mm.IsGuardSecuringCereal})!");
+            if (clientR3Team == TeamRole.Kid)
+            {
+                var cMelee = clientPc.GetNode<MeleeCombat>("MeleeCombat");
+                cMelee.ApplyStun(0.5f);
+                AssertTrue(!clientPc.HasArtifact && !artifact.IsCarried, "R3 Kid drops cereal when stunned/parried!");
+                cMelee.ResetState();
+            }
             artifact.ResetToSpawn(mm.ArtifactSpawnPoint.GlobalPosition);
             await WaitPhysicsFrames(4);
 

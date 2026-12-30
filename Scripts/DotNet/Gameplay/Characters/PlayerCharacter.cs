@@ -47,6 +47,10 @@ namespace Gameplay.Characters
         public bool IsDead { get; private set; }
         public bool IsStunned => _melee != null && _melee.IsStunned;
         public Vector3 AssignedSpawnPosition { get; set; } = Vector3.Zero;
+        public Vector3 LastDamageImpulse { get; set; } = Vector3.Zero;
+        public bool HasActiveRagdoll => _activeRagdoll != null && IsInstanceValid(_activeRagdoll);
+
+        private CharacterRagdoll _activeRagdoll;
 
         private bool _hasAuthoritativeSpawn = false;
         private float _spawnFallbackTimer = 0f;
@@ -258,7 +262,17 @@ namespace Gameplay.Characters
 
         public override void _ExitTree()
         {
+            ClearActiveRagdoll();
             GameSettings.SettingsChanged -= ApplyUserSettings;
+        }
+
+        private void ClearActiveRagdoll()
+        {
+            if (_activeRagdoll != null && IsInstanceValid(_activeRagdoll))
+            {
+                _activeRagdoll.QueueFree();
+            }
+            _activeRagdoll = null;
         }
 
         private void ApplyUserSettings()
@@ -408,10 +422,10 @@ namespace Gameplay.Characters
         }
 
         [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
-        public void RpcSyncDeath()
+        public void RpcSyncDeath(Vector3 deathImpulse)
         {
             if (!IsServerSender()) return;
-            ApplyDeathVisuals();
+            ApplyDeathVisuals(deathImpulse);
         }
 
         public void SendFullStateToPeer(long peerId)
@@ -426,7 +440,7 @@ namespace Gameplay.Characters
             RpcId(peerId, nameof(RpcSetFlashlight), FlashlightOn);
             if (IsDead)
             {
-                RpcId(peerId, nameof(RpcSyncDeath));
+                RpcId(peerId, nameof(RpcSyncDeath), Vector3.Zero);
             }
             if (_serverSpawnEpoch > 0 && (MatchManager.IsInputFrozen || (peerId == GetMultiplayerAuthority() && SyncedSpawnEpoch < _serverSpawnEpoch)))
             {
@@ -479,6 +493,9 @@ namespace Gameplay.Characters
 
         public void ApplyTeam(TeamRole newTeam, bool teleportToSpawn = false)
         {
+            ClearActiveRagdoll();
+            if (_humanoidVisual != null) _humanoidVisual.Visible = true;
+
             if (Multiplayer.IsServer() && HasArtifact)
             {
                 CarriedArtifact.Drop(GlobalPosition + Vector3.Up * 0.8f, this);
@@ -616,9 +633,11 @@ namespace Gameplay.Characters
             _spawnFallbackTimer = 0f;
             _remoteSmoothSpeed = 0f;
 
+            ClearActiveRagdoll();
             IsDead = false;
             IsLocked = MatchManager.IsInputFrozen;
             IsHidden = false;
+            LastDamageImpulse = Vector3.Zero;
             _visibilityProgress = 1f;
             Velocity = Vector3.Zero;
             GlobalPosition = pos;
@@ -644,6 +663,7 @@ namespace Gameplay.Characters
                 _mesh.Visible = true;
                 _mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             }
+            if (_humanoidVisual != null) _humanoidVisual.Visible = true;
             _humanoidVisual?.ResetToAlive();
             _humanoidVisual?.SetAppearance(_baseTeamColor, 1f, true);
             if (IsMultiplayerAuthority())
@@ -736,13 +756,13 @@ namespace Gameplay.Characters
                 }
                 else
                 {
-                    _cerealStatusLabel.Text = "Cereal: GUARD (Catch mid-air to win, or grab dropped box for 10s!)";
+                    _cerealStatusLabel.Text = "Cereal: GUARD (Grab or intercept the box & hold for 10s to win!)";
                     _cerealStatusLabel.Modulate = new Color(0.45f, 0.78f, 1f);
                 }
             }
             else if (HasArtifact)
             {
-                _cerealStatusLabel.Text = "Cereal: CARRYING [Hold RMB to Throw / Bring to EXIT]";
+                _cerealStatusLabel.Text = "Cereal: CARRYING [Hold RMB to Throw / Bring to EXIT — Watch out for Heavy hits & Parries!]";
                 _cerealStatusLabel.Modulate = new Color(1f, 0.6f, 0.15f);
             }
             else
@@ -820,32 +840,43 @@ namespace Gameplay.Characters
                 CarriedArtifact.Drop(GlobalPosition + Vector3.Up * 0.9f, this);
             }
 
+            Vector3 impulse = LastDamageImpulse.LengthSquared() > 0.1f
+                ? LastDamageImpulse
+                : (GlobalTransform.Basis.Z * 2.4f + Vector3.Up * 1.6f);
+            LastDamageImpulse = Vector3.Zero;
+
             if (IsOnlinePeer)
             {
-                Rpc(nameof(RpcSyncDeath));
+                Rpc(nameof(RpcSyncDeath), impulse);
             }
             else
             {
-                ApplyDeathVisuals();
+                ApplyDeathVisuals(impulse);
             }
 
             MatchManager.Instance?.OnCharacterDied(this, wasCarrying);
         }
 
-        private void ApplyDeathVisuals()
+        private void ApplyDeathVisuals(Vector3 deathImpulse)
         {
+            bool alreadyDead = IsDead;
             IsDead = true;
             IsLocked = true;
             IsHidden = false;
             _throwing?.CancelCharging();
             _collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
             if (_mesh != null) _mesh.Visible = false;
-            _humanoidVisual?.UpdateAnimation(0f, true, false, false, _melee, isDead: true);
-            _humanoidVisual?.SetAppearance(_baseTeamColor.Darkened(0.25f), 1f, true);
+            if (_humanoidVisual != null) _humanoidVisual.Visible = false;
             if (_fpAnimator != null) _fpAnimator.Visible = false;
             if (_overheadLabel != null) _overheadLabel.Visible = false;
             if (_guardFlashlight != null) _guardFlashlight.Visible = false;
             RefreshHeldCerealVisual();
+
+            if (!alreadyDead && IsInsideTree())
+            {
+                ClearActiveRagdoll();
+                _activeRagdoll = CharacterRagdoll.SpawnForPlayer(this, deathImpulse);
+            }
         }
 
         public override void _Input(InputEvent @event)

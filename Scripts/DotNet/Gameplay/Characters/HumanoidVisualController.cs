@@ -572,6 +572,22 @@ namespace Gameplay.Characters
             }
         }
 
+        public Dictionary<int, Quaternion> CaptureBonePoseRotations()
+        {
+            var result = new Dictionary<int, Quaternion>();
+            if (_skeleton == null) return result;
+            int count = _skeleton.GetBoneCount();
+            for (int b = 0; b < count; b++)
+            {
+                Quaternion q = _skeleton.GetBonePoseRotation(b);
+                if (q.LengthSquared() >= 0.00001f)
+                {
+                    result[b] = q.Normalized();
+                }
+            }
+            return result;
+        }
+
         public void ResetToAlive()
         {
             _wasDead = false;

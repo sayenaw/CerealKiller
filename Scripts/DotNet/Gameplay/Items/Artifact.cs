@@ -318,25 +318,10 @@ namespace Gameplay.Items
 			if (player.HasArtifact || player.IsStunned) return;
 			if (player == _lastThrower && _throwerGraceTimer > 0f) return;
 
-			if (player.Team == TeamRole.Kid)
+			if (player.Team == TeamRole.Kid || player.Team == TeamRole.Guard)
 			{
+				// Guard catching mid-air or grabbing off the floor both start the 10s secure countdown (never instant win)
 				PickUp(player);
-			}
-			else if (player.Team == TeamRole.Guard)
-			{
-				if (_isAirborneThrow && player != _lastThrower)
-				{
-					_isAirborneThrow = false;
-					Freeze = true;
-					LinearVelocity = Vector3.Zero;
-					AngularVelocity = Vector3.Zero;
-					BroadcastArtifactState();
-					MatchManager.Instance?.OnGuardInterceptedArtifact(player);
-				}
-				else
-				{
-					PickUp(player);
-				}
 			}
 		}
 

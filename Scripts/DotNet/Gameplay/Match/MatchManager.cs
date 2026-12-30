@@ -764,6 +764,15 @@ namespace Gameplay.Match
             {
                 RpcId(peerId, nameof(RpcBeginRoundPlay));
             }
+
+            var cams = GetTree().GetNodesInGroup("SecurityCameras");
+            for (int i = 0; i < cams.Count; i++)
+            {
+                if (cams[i] is SecurityCamera sc && IsInstanceValid(sc))
+                {
+                    sc.SendStateToPeer(peerId);
+                }
+            }
         }
 
         [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
@@ -1082,6 +1091,7 @@ namespace Gameplay.Match
                 Artifact.ActiveInstance.ResetToSpawn(_defaultArtifactSpawn);
             }
             ResetDoorsRecursive(GetTree().Root);
+            ResetCamerasForNewRound();
 
             int kidSlot = 0;
             int guardSlot = 0;
@@ -1180,6 +1190,7 @@ namespace Gameplay.Match
                 }
 
                 ResetDoorsRecursive(GetTree().Root);
+                ResetCamerasForNewRound();
 
                 var dummies = GetTree().GetNodesInGroup("Dummies");
                 for (int i = 0; i < dummies.Count; i++)
@@ -1206,6 +1217,18 @@ namespace Gameplay.Match
             ApplyLightingInstant();
             UpdateGuardFlashlights();
             Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
+
+        private void ResetCamerasForNewRound()
+        {
+            var cams = GetTree().GetNodesInGroup("SecurityCameras");
+            for (int i = 0; i < cams.Count; i++)
+            {
+                if (cams[i] is SecurityCamera sc && IsInstanceValid(sc))
+                {
+                    sc.ResetViewers();
+                }
+            }
         }
 
         private static void ResetDoorsRecursive(Node node)
