@@ -21,6 +21,13 @@ namespace Gameplay.Characters
         [Export] public bool IsSprintPressed = false;
         [Export] public bool IsPointing { get; set; } = false;
         [Export] public bool FlashlightOn { get; set; } = false;
+        [Export] public Vector3 NetPosition { get; set; } = Vector3.Zero;
+        [Export] public float NetYaw { get; set; } = 0f;
+        [Export] public float NetCameraPitch { get; set; } = 0f;
+        [Export] public float SyncedHorizSpeed { get; set; } = 0f;
+        [Export] public bool SyncedIsOnFloor { get; set; } = true;
+        [Export] public bool HasSyncedTransform { get; set; } = false;
+        [Export] public int SyncedSpawnEpoch { get; set; } = 0;
         [Export] public Node3D HoldPoint;
         [Export] public float HideFadeDuration = 0.65f;
         [Export] public float GravityMultiplier = 2.0f;
@@ -39,6 +46,13 @@ namespace Gameplay.Characters
         public bool IsHidden { get; private set; }
         public bool IsDead { get; private set; }
         public bool IsStunned => _melee != null && _melee.IsStunned;
+        public Vector3 AssignedSpawnPosition { get; set; } = Vector3.Zero;
+
+        private bool _hasAuthoritativeSpawn = false;
+        private float _spawnFallbackTimer = 0f;
+        private int _serverSpawnEpoch = 0;
+        private int _expectedSpawnEpoch = 0;
+        private float _remoteSmoothSpeed = 0f;
 
         private float _walkSpeed = 4.4f;
         private float _sprintSpeed = 8.2f;
@@ -102,6 +116,7 @@ namespace Gameplay.Characters
         public override void _Ready()
         {
             AddToGroup("Players");
+            ProcessPriority = 60;
 
             // Allow smooth walking up steep invisible Stair ground ramps (~51°) without sliding back down
             FloorMaxAngle = Mathf.DegToRad(62f);
@@ -217,6 +232,23 @@ namespace Gameplay.Characters
             if (_melee != null) _melee.SuppressSpawnBroadcast = prevSuppress;
             UpdateCerealStatusLabel();
             UpdateOverheadLabel();
+
+            if (!IsOnlinePeer || (Multiplayer.IsServer() && IsMultiplayerAuthority()))
+            {
+                _hasAuthoritativeSpawn = true;
+                HasSyncedTransform = true;
+                NetPosition = GlobalPosition;
+                NetYaw = GlobalRotation.Y;
+                NetCameraPitch = _cameraPivot != null ? _cameraPivot.Rotation.X : 0f;
+                SyncedHorizSpeed = 0f;
+                SyncedIsOnFloor = true;
+                SyncedSpawnEpoch = _expectedSpawnEpoch;
+                if (AssignedSpawnPosition == Vector3.Zero) AssignedSpawnPosition = GlobalPosition;
+            }
+            else
+            {
+                _hasAuthoritativeSpawn = false;
+            }
 
             if (IsOnlinePeer && !Multiplayer.IsServer() && int.TryParse(Name, out int myPid))
             {
@@ -352,21 +384,27 @@ namespace Gameplay.Characters
 
         public void BroadcastRespawn(Vector3 pos)
         {
+            if (Multiplayer.IsServer())
+            {
+                _serverSpawnEpoch++;
+                AssignedSpawnPosition = pos;
+            }
+
             if (IsOnlinePeer && Multiplayer.IsServer())
             {
-                Rpc(nameof(RpcRespawnAt), pos);
+                Rpc(nameof(RpcRespawnAt), pos, _serverSpawnEpoch);
             }
             else
             {
-                RespawnAt(pos);
+                RespawnAt(pos, _serverSpawnEpoch);
             }
         }
 
         [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
-        public void RpcRespawnAt(Vector3 pos)
+        public void RpcRespawnAt(Vector3 pos, int epoch)
         {
             if (!IsServerSender()) return;
-            RespawnAt(pos);
+            RespawnAt(pos, epoch);
         }
 
         [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
@@ -389,6 +427,10 @@ namespace Gameplay.Characters
             if (IsDead)
             {
                 RpcId(peerId, nameof(RpcSyncDeath));
+            }
+            if (_serverSpawnEpoch > 0 && (MatchManager.IsInputFrozen || (peerId == GetMultiplayerAuthority() && SyncedSpawnEpoch < _serverSpawnEpoch)))
+            {
+                RpcId(peerId, nameof(RpcRespawnAt), AssignedSpawnPosition, _serverSpawnEpoch);
             }
         }
 
@@ -564,14 +606,31 @@ namespace Gameplay.Characters
             SetFlashlightActive(MatchManager.IsDarkPhase && Team == TeamRole.Guard && !IsDead);
         }
 
-        public void RespawnAt(Vector3 pos)
+        public void RespawnAt(Vector3 pos) => RespawnAt(pos, _expectedSpawnEpoch);
+
+        public void RespawnAt(Vector3 pos, int epoch)
         {
+            _expectedSpawnEpoch = Mathf.Max(_expectedSpawnEpoch, epoch);
+            AssignedSpawnPosition = pos;
+            _hasAuthoritativeSpawn = true;
+            _spawnFallbackTimer = 0f;
+            _remoteSmoothSpeed = 0f;
+
             IsDead = false;
             IsLocked = MatchManager.IsInputFrozen;
             IsHidden = false;
             _visibilityProgress = 1f;
             Velocity = Vector3.Zero;
             GlobalPosition = pos;
+            NetPosition = pos;
+            SyncedHorizSpeed = 0f;
+            SyncedIsOnFloor = true;
+            if (IsMultiplayerAuthority())
+            {
+                SyncedSpawnEpoch = _expectedSpawnEpoch;
+                HasSyncedTransform = true;
+            }
+            ResetPhysicsInterpolation();
 
             _healthSystem?.ResetHealth();
             CurrentStamina = MaxStamina;
@@ -824,9 +883,76 @@ namespace Gameplay.Characters
             CurrentStamina = Mathf.Clamp(CurrentStamina, 0f, MaxStamina);
         }
 
+        private void PublishSyncedNetworkState()
+        {
+            if (!_hasAuthoritativeSpawn) return;
+            NetPosition = GlobalPosition;
+            NetYaw = GlobalRotation.Y;
+            NetCameraPitch = _cameraPivot != null ? _cameraPivot.Rotation.X : 0f;
+            SyncedHorizSpeed = IsDead ? 0f : new Vector2(Velocity.X, Velocity.Z).Length();
+            SyncedIsOnFloor = IsDead || IsOnFloor();
+            SyncedSpawnEpoch = _expectedSpawnEpoch;
+            HasSyncedTransform = true;
+        }
+
+        public override void _Process(double delta)
+        {
+            if (!IsDead && !IsMultiplayerAuthority() && HasArtifact && _heldCerealVisual != null && _heldCerealVisual.Visible
+                && _humanoidVisual != null && _humanoidVisual.TryGetHeldCerealGlobalTransform(out Transform3D hx))
+            {
+                float s = Team == TeamRole.Kid ? 0.94f : 1.12f;
+                _heldCerealVisual.GlobalTransform = new Transform3D(hx.Basis.Scaled(Vector3.One * s), hx.Origin);
+            }
+        }
+
         public override void _PhysicsProcess(double delta)
         {
             float dt = (float)delta;
+
+            if (!IsMultiplayerAuthority())
+            {
+                if (HasSyncedTransform && SyncedSpawnEpoch >= _expectedSpawnEpoch)
+                {
+                    float dist = GlobalPosition.DistanceTo(NetPosition);
+                    if (dist > 4.5f)
+                    {
+                        GlobalPosition = NetPosition;
+                        Vector3 r = Rotation;
+                        r.Y = NetYaw;
+                        Rotation = r;
+                        if (_cameraPivot != null)
+                        {
+                            Vector3 cr = _cameraPivot.Rotation;
+                            cr.X = Mathf.Clamp(NetCameraPitch, -1.45f, 1.45f);
+                            _cameraPivot.Rotation = cr;
+                        }
+                        ResetPhysicsInterpolation();
+                    }
+                    else
+                    {
+                        float posAlpha = 1f - Mathf.Exp(-18f * dt);
+                        float rotAlpha = 1f - Mathf.Exp(-20f * dt);
+                        GlobalPosition = GlobalPosition.Lerp(NetPosition, posAlpha);
+                        Vector3 r = Rotation;
+                        r.Y = Mathf.LerpAngle(r.Y, NetYaw, rotAlpha);
+                        Rotation = r;
+                        if (_cameraPivot != null)
+                        {
+                            Vector3 cr = _cameraPivot.Rotation;
+                            cr.X = Mathf.LerpAngle(cr.X, Mathf.Clamp(NetCameraPitch, -1.45f, 1.45f), rotAlpha);
+                            _cameraPivot.Rotation = cr;
+                        }
+                    }
+
+                    float targetSpeed = IsDead ? 0f : SyncedHorizSpeed;
+                    _remoteSmoothSpeed = Mathf.Lerp(_remoteSmoothSpeed, targetSpeed, 1f - Mathf.Exp(-16f * dt));
+                    if (_remoteSmoothSpeed < 0.08f && targetSpeed < 0.08f) _remoteSmoothSpeed = 0f;
+                }
+                else
+                {
+                    _remoteSmoothSpeed = 0f;
+                }
+            }
 
             if (_lastAppliedVariant != CharacterVariant)
             {
@@ -893,21 +1019,25 @@ namespace Gameplay.Characters
                     _mat.AlbedoColor = new Color(combatColor.R, combatColor.G, combatColor.B, visAlpha);
                 }
 
-                float horizSpeed = IsMultiplayerAuthority()
+                float animHorizSpeed = IsMultiplayerAuthority()
                     ? new Vector2(Velocity.X, Velocity.Z).Length()
-                    : new Vector2(GlobalPosition.X - _lastVisualPos.X, GlobalPosition.Z - _lastVisualPos.Z).Length() / Mathf.Max(dt, 0.001f);
+                    : _remoteSmoothSpeed;
+                bool animOnFloor = IsMultiplayerAuthority()
+                    ? IsOnFloor()
+                    : (HasSyncedTransform && SyncedSpawnEpoch >= _expectedSpawnEpoch ? SyncedIsOnFloor : true);
                 _lastVisualPos = GlobalPosition;
 
                 _humanoidVisual?.SetAppearance(combatColor, IsMultiplayerAuthority() ? 1f : visAlpha, visible: true);
                 _humanoidVisual?.SetActionState(IsPointing, HasArtifact, _cameraPivot != null ? _cameraPivot.Rotation.X : 0f, _melee);
-                _humanoidVisual?.UpdateTorsoTurnInPlace(GlobalRotation.Y, horizSpeed, dt);
+                _humanoidVisual?.UpdateTorsoTurnInPlace(GlobalRotation.Y, animHorizSpeed, dt);
                 _humanoidVisual?.UpdateAnimation(
-                    horizSpeed,
-                    IsMultiplayerAuthority() ? IsOnFloor() : true,
+                    animHorizSpeed,
+                    animOnFloor,
                     IsCrouchPressed,
                     IsSprintPressed,
                     _melee,
-                    isDead: false);
+                    isDead: false,
+                    dtOverride: dt);
             }
 
             if (!IsDead && !IsMultiplayerAuthority())
@@ -921,30 +1051,43 @@ namespace Gameplay.Characters
                 }
                 UpdateOverheadLabel(visAlpha);
                 RefreshHeldCerealVisual(visAlpha);
-                if (HasArtifact && _heldCerealVisual != null && _heldCerealVisual.Visible
-                    && _humanoidVisual != null && _humanoidVisual.TryGetHeldCerealGlobalTransform(out Transform3D hx))
-                {
-                    float s = Team == TeamRole.Kid ? 0.94f : 1.12f;
-                    _heldCerealVisual.GlobalTransform = new Transform3D(hx.Basis.Scaled(Vector3.One * s), hx.Origin);
-                }
             }
 
             if (!IsMultiplayerAuthority()) return;
 
+            if (IsOnlinePeer && !Multiplayer.IsServer() && !_hasAuthoritativeSpawn)
+            {
+                _spawnFallbackTimer += dt;
+                if (_spawnFallbackTimer < 3.5f) return;
+                _hasAuthoritativeSpawn = true;
+                HasSyncedTransform = true;
+                NetPosition = GlobalPosition;
+            }
+
             UpdateCombatStatusLabel();
             UpdateCerealStatusLabel();
 
-            if (IsDead) return;
+            if (IsDead)
+            {
+                PublishSyncedNetworkState();
+                return;
+            }
 
             if (IsLocked || PauseMenu.IsOpen || MatchManager.IsInputFrozen)
             {
                 if (!IsOnFloor()) Velocity += GetGravity() * GravityMultiplier * dt;
                 else Velocity = new Vector3(0, Velocity.Y, 0);
                 MoveAndSlide();
+                PublishSyncedNetworkState();
                 return;
             }
 
-            if (Input.MouseMode != Input.MouseModeEnum.Captured) return;
+            if (Input.MouseMode != Input.MouseModeEnum.Captured)
+            {
+                Velocity = new Vector3(0, Velocity.Y, 0);
+                PublishSyncedNetworkState();
+                return;
+            }
 
             bool isOnFloor = IsOnFloor();
 
@@ -1125,6 +1268,8 @@ namespace Gameplay.Characters
                     }
                 }
             }
+
+            PublishSyncedNetworkState();
         }
 
         private void UpdateCameraMotion(float dt, bool onFloor, bool isSprinting, bool isCrouching, float horizSpeed)

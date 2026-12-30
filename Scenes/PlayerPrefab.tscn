@@ -14,30 +14,36 @@
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_Player"]
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_Player"]
-properties/0/path = NodePath(".:position")
+properties/0/path = NodePath(".:NetPosition")
 properties/0/spawn = true
 properties/0/replication_mode = 1
-properties/1/path = NodePath(".:rotation")
+properties/1/path = NodePath(".:NetYaw")
 properties/1/spawn = true
 properties/1/replication_mode = 1
-properties/2/path = NodePath("CameraPivot:rotation")
+properties/2/path = NodePath(".:NetCameraPitch")
 properties/2/spawn = true
 properties/2/replication_mode = 1
-properties/3/path = NodePath(".:IsCrouchPressed")
+properties/3/path = NodePath(".:SyncedHorizSpeed")
 properties/3/spawn = true
-properties/3/replication_mode = 2
-properties/4/path = NodePath(".:IsSprintPressed")
+properties/3/replication_mode = 1
+properties/4/path = NodePath(".:SyncedIsOnFloor")
 properties/4/spawn = true
 properties/4/replication_mode = 2
-properties/5/path = NodePath(".:IsPointing")
+properties/5/path = NodePath(".:HasSyncedTransform")
 properties/5/spawn = true
 properties/5/replication_mode = 2
-properties/6/path = NodePath(".:FlashlightOn")
+properties/6/path = NodePath(".:SyncedSpawnEpoch")
 properties/6/spawn = true
 properties/6/replication_mode = 2
-properties/7/path = NodePath(".:CharacterVariant")
+properties/7/path = NodePath(".:IsCrouchPressed")
 properties/7/spawn = true
 properties/7/replication_mode = 2
+properties/8/path = NodePath(".:IsSprintPressed")
+properties/8/spawn = true
+properties/8/replication_mode = 2
+properties/9/path = NodePath(".:IsPointing")
+properties/9/spawn = true
+properties/9/replication_mode = 2
 
 [node name="PlayerCharacter" type="CharacterBody3D" node_paths=PackedStringArray("HoldPoint")]
 script = ExtResource("1_player")
@@ -165,6 +171,8 @@ value = 100.0
 show_percentage = false
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.033
+delta_interval = 0.033
 replication_config = SubResource("SceneReplicationConfig_Player")
 
 [node name="FootstepAudio" type="Node3D" parent="."]

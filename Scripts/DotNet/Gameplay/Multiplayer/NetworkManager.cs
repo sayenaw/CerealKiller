@@ -42,6 +42,7 @@ namespace Gameplay.Multiplayer
         public const string DefaultLobbyMapPath = "res://Scenes/MainFactoryLevel.tscn";
 
         public static NetworkManager Instance { get; private set; }
+        public static int ExpectedAutoTestPlayers = 2;
 
         public bool IsOnline => Multiplayer.HasMultiplayerPeer() && !(Multiplayer.MultiplayerPeer is OfflineMultiplayerPeer);
         public bool IsHost => !IsOnline || Multiplayer.IsServer();
@@ -195,6 +196,12 @@ namespace Gameplay.Multiplayer
             bool doJoinLobby = false;
             bool teamSpecified = false;
 
+            bool doAutoSolo = false;
+            bool doAutoNetHost = false;
+            bool doAutoNetClient = false;
+            bool doAutoLobbyHost = false;
+            bool doAutoLobbyClient = false;
+
             foreach (string raw in args)
             {
                 if (raw == "--host" || raw == "--server") doHost = true;
@@ -212,6 +219,7 @@ namespace Gameplay.Multiplayer
                     GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
                 }
                 else if (raw.StartsWith("--port=") && int.TryParse(raw.Substring(7), out int parsedPort)) port = parsedPort;
+                else if (raw.StartsWith("--expected-players=") && int.TryParse(raw.Substring(19), out int expP)) ExpectedAutoTestPlayers = Mathf.Clamp(expP, 2, 4);
                 else if (raw.StartsWith("--ip=")) ip = raw.Substring(5).Trim();
                 else if (raw.StartsWith("--team="))
                 {
@@ -219,43 +227,49 @@ namespace Gameplay.Multiplayer
                     string t = raw.Substring(7).Trim().ToLowerInvariant();
                     team = t == "guard" ? TeamRole.Guard : TeamRole.Kid;
                 }
-                else if (raw == "--autotest-solo")
-                {
-                    _pendingAutoTestArg = "solo";
-                    GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
-                    StartSolo();
-                    return;
-                }
-                else if (raw == "--autotest-net-host")
-                {
-                    _pendingAutoTestArg = "net-host";
-                    GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
-                    HostGame(port == 7777 ? 17777 : port, tryUpnp: false, includeDummies: true, hostTeam: TeamRole.Kid);
-                    return;
-                }
-                else if (raw == "--autotest-net-client")
-                {
-                    _pendingAutoTestArg = "net-client";
-                    GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
-                    JoinGame(ip, port == 7777 ? 17777 : port, preferredTeam: TeamRole.Guard);
-                    return;
-                }
-                else if (raw == "--autotest-lobby-host")
-                {
-                    int targetPort = port == 7777 ? 17779 : port;
-                    string hostName = string.IsNullOrEmpty(nick) ? "HostTester" : nick;
-                    HostLobbyLan(targetPort, tryUpnp: false, nickname: hostName);
-                    SpawnPersistentAutoTest("lobby-host");
-                    return;
-                }
-                else if (raw == "--autotest-lobby-client")
-                {
-                    int targetPort = port == 7777 ? 17779 : port;
-                    string clientName = string.IsNullOrEmpty(nick) ? "ClientTester" : nick;
-                    JoinLobbyLan(ip, targetPort, nickname: clientName);
-                    SpawnPersistentAutoTest("lobby-client");
-                    return;
-                }
+                else if (raw == "--autotest-solo") doAutoSolo = true;
+                else if (raw == "--autotest-net-host") doAutoNetHost = true;
+                else if (raw == "--autotest-net-client") doAutoNetClient = true;
+                else if (raw == "--autotest-lobby-host") doAutoLobbyHost = true;
+                else if (raw == "--autotest-lobby-client") doAutoLobbyClient = true;
+            }
+
+            if (doAutoSolo)
+            {
+                _pendingAutoTestArg = "solo";
+                GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
+                StartSolo();
+                return;
+            }
+            if (doAutoNetHost)
+            {
+                _pendingAutoTestArg = "net-host";
+                GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
+                HostGame(port == 7777 ? 17777 : port, tryUpnp: false, includeDummies: true, hostTeam: TeamRole.Kid);
+                return;
+            }
+            if (doAutoNetClient)
+            {
+                _pendingAutoTestArg = "net-client";
+                GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
+                JoinGame(ip, port == 7777 ? 17777 : port, preferredTeam: TeamRole.Guard);
+                return;
+            }
+            if (doAutoLobbyHost)
+            {
+                int targetPort = port == 7777 ? 17779 : port;
+                string hostName = string.IsNullOrEmpty(nick) ? "HostTester" : nick;
+                HostLobbyLan(targetPort, tryUpnp: false, nickname: hostName);
+                SpawnPersistentAutoTest("lobby-host");
+                return;
+            }
+            if (doAutoLobbyClient)
+            {
+                int targetPort = port == 7777 ? 17779 : port;
+                string clientName = string.IsNullOrEmpty(nick) ? "ClientTester" : nick;
+                JoinLobbyLan(ip, targetPort, nickname: clientName);
+                SpawnPersistentAutoTest("lobby-client");
+                return;
             }
 
             if (doHostLobby)
@@ -1403,6 +1417,7 @@ namespace Gameplay.Multiplayer
             if (!Multiplayer.IsServer()) return;
             long senderId = Multiplayer.GetRemoteSenderId();
             MatchManager.Instance?.SendClockSnapshotToPeer(senderId);
+            Gameplay.Items.Artifact.ActiveInstance?.SendStateToPeer(senderId);
 
             var playersContainer = GetPlayersContainer();
             var pc = playersContainer?.GetNodeOrNull<PlayerCharacter>(targetPeerId.ToString());
@@ -1439,22 +1454,19 @@ namespace Gameplay.Multiplayer
             player.SetMultiplayerAuthority((int)peerId);
             _peerTeams[peerId] = team;
 
-            // Count existing teammates to pick the next spawn marker cleanly
-            int sameTeamCount = 0;
-            foreach (Node child in playersContainer.GetChildren())
-            {
-                if (child is PlayerCharacter other && other.Team == team) sameTeamCount++;
-            }
-
             Vector3 spawnPos = MatchManager.Instance != null
-                ? MatchManager.Instance.GetSpawnPosition(team, sameTeamCount)
-                : (team == TeamRole.Kid ? new Vector3(0f, 0.5f, 4f) : new Vector3(12f, 0.5f, -13f));
+                ? MatchManager.Instance.GetDeterministicSpawnForPeer(peerId, team)
+                : (team == TeamRole.Kid ? new Vector3(-2.5f, 0.56f, 22.1f) : new Vector3(-2.65f, 9.17f, -14.0f));
 
             LobbyPlayerInfo lobbyInfo = FlowMode == SessionFlowMode.LobbyMatch ? GetLobbyPlayer(peerId) : null;
             int resolvedVariant = lobbyInfo != null
                 ? (team == TeamRole.Kid ? lobbyInfo.ResolvedKidVariant : lobbyInfo.ResolvedGuardVariant)
                 : -1;
             string displayName = lobbyInfo?.DisplayName ?? "";
+
+            player.Position = spawnPos;
+            player.NetPosition = spawnPos;
+            player.AssignedSpawnPosition = spawnPos;
 
             var melee = player.GetNodeOrNull<Gameplay.Combat.MeleeCombat>("MeleeCombat");
             if (melee != null) melee.SuppressSpawnBroadcast = true;
@@ -1468,15 +1480,14 @@ namespace Gameplay.Multiplayer
                 {
                     player.Rpc(nameof(PlayerCharacter.RpcApplyTeamAndProfile), (int)team, resolvedVariant, displayName);
                 }
-                if (MatchManager.Instance != null && MatchManager.IsInputFrozen)
-                {
-                    player.IsLocked = true;
-                }
             }
             else
             {
                 player.ApplyTeam(team, teleportToSpawn: false);
             }
+
+            player.BroadcastRespawn(spawnPos);
+            player.IsLocked = MatchManager.Instance != null && MatchManager.IsInputFrozen;
 
             if (melee != null) melee.SuppressSpawnBroadcast = false;
 

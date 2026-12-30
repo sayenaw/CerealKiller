@@ -226,12 +226,30 @@ namespace Gameplay.Combat
             _stunTimer = stunRem;
         }
 
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false)]
+        public void RpcNotifyAttackExecuted(bool isHeavy)
+        {
+            int sender = Multiplayer.GetRemoteSenderId();
+            if (sender != 0 && sender != 1) return;
+            EmitSignal(SignalName.AttackExecuted, isHeavy);
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false)]
+        public void RpcNotifyParrySucceeded()
+        {
+            int sender = Multiplayer.GetRemoteSenderId();
+            if (sender != 0 && sender != 1) return;
+            EmitSignal(SignalName.ParrySucceeded);
+        }
+
         public override void _Process(double delta)
         {
             float dt = (float)delta;
 
             if (!Multiplayer.IsServer())
             {
+                if (IsWindingUp) _attackHoldTimer = Mathf.Min(_attackHoldTimer + dt, HeavyWindupTime);
+                else _attackHoldTimer = 0f;
                 if (_parryCooldownTimer > 0f && !IsParrying) _parryCooldownTimer = Mathf.Max(0f, _parryCooldownTimer - dt);
                 if (_stunTimer > 0f && IsStunned) _stunTimer = Mathf.Max(0f, _stunTimer - dt);
                 return;
@@ -347,6 +365,7 @@ namespace Gameplay.Combat
             _parryCooldownTimer = ParrySuccessCooldown;
             TriggerCombatSfx(CombatSfxKind.ParrySuccess);
             EmitSignal(SignalName.ParrySucceeded);
+            if (IsOnlineServer) Rpc(nameof(RpcNotifyParrySucceeded));
             BroadcastVisualsIfChanged(force: true);
         }
 
@@ -408,6 +427,7 @@ namespace Gameplay.Combat
             }
 
             EmitSignal(SignalName.AttackExecuted, isHeavy);
+            if (IsOnlineServer) Rpc(nameof(RpcNotifyAttackExecuted), isHeavy);
             BroadcastVisualsIfChanged(force: true);
 
             if (Hitbox == null || _owner == null) return;

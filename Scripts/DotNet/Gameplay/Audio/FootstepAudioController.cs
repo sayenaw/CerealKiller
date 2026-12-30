@@ -113,12 +113,14 @@ namespace Gameplay.Audio
             float horizDist = diff.Length();
             _lastPos = pos;
 
-            bool onFloor = _owner.IsMultiplayerAuthority() ? _owner.IsOnFloor() : true;
+            bool onFloor = _owner.IsMultiplayerAuthority() ? _owner.IsOnFloor() : _owner.SyncedIsOnFloor;
             if (!onFloor || horizDist < 0.002f || horizDist > 2.5f) return;
 
             _distanceAccum += horizDist;
 
-            float speed = horizDist / Mathf.Max(dt, 0.001f);
+            float speed = _owner.IsMultiplayerAuthority()
+                ? (horizDist / Mathf.Max(dt, 0.001f))
+                : _owner.SyncedHorizSpeed;
             bool isCrouch = _owner.IsCrouchPressed;
             bool isSprint = _owner.IsSprintPressed && !isCrouch && speed > 5.0f;
             bool onStairs = IsOnStairs(deltaY, horizDist);
