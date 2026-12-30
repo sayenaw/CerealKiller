@@ -84,9 +84,7 @@ spot_angle_attenuation = 1.6
 [node name="GuardFlashlightOuter" type="SpotLight3D" parent="CameraPivot/GuardFlashlight"]
 light_color = Color(0.92, 0.95, 1, 1)
 light_energy = 0.42
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
+shadow_enabled = false
 spot_range = 10.5
 spot_attenuation = 1.4
 spot_angle = 44.0

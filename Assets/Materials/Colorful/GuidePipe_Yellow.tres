@@ -5,4 +5,4 @@ albedo_color = Color(0.64, 0.54, 0.22, 1)
 roughness = 0.32
 emission_enabled = true
 emission = Color(0.7, 0.58, 0.22, 1)
-emission_energy_multiplier = 0.32
+emission_energy_multiplier = 0.15

@@ -45,6 +45,8 @@ namespace Gameplay.Characters
         private int _boneShoulderR = -1;
         private int _boneUpperArmL = -1;
         private int _boneForearmL = -1;
+        private int _boneHandL = -1;
+        private int _boneMid2L = -1;
         private int _boneUpperArmR = -1;
         private int _boneForearmR = -1;
         private int _boneHandR = -1;
@@ -173,6 +175,8 @@ namespace Gameplay.Characters
                 _boneShoulderR = FindFirstBone(_skeleton, "DEF-shoulder.R", "shoulder.r");
                 _boneUpperArmL = FindFirstBone(_skeleton, "DEF-upper_arm.L", "arm_stretch.l");
                 _boneForearmL = FindFirstBone(_skeleton, "DEF-forearm.L", "forearm_stretch.l");
+                _boneHandL = FindFirstBone(_skeleton, "DEF-hand.L", "hand.l");
+                _boneMid2L = FindFirstBone(_skeleton, "middle2.l");
                 _boneUpperArmR = FindFirstBone(_skeleton, "DEF-upper_arm.R", "arm_stretch.r");
                 _boneForearmR = FindFirstBone(_skeleton, "DEF-forearm.R", "forearm_stretch.r");
                 _boneHandR = FindFirstBone(_skeleton, "DEF-hand.R", "hand.r");
@@ -200,7 +204,7 @@ namespace Gameplay.Characters
             {
                 _boneSpine01 = _boneSpine02 = _boneSpine03 = -1;
                 _boneShoulderL = _boneShoulderR = -1;
-                _boneUpperArmL = _boneForearmL = _boneUpperArmR = _boneForearmR = -1;
+                _boneUpperArmL = _boneForearmL = _boneHandL = _boneMid2L = _boneUpperArmR = _boneForearmR = -1;
                 _boneHandR = _boneHead = _boneNeck = -1;
                 _boneMid1R = _boneMid2R = _boneMid3R = -1;
                 _boneRing1R = _boneRing2R = _bonePinky1R = _bonePinky2R = _boneThumb1R = -1;
@@ -599,8 +603,10 @@ namespace Gameplay.Characters
             // Carrying cereal third-person two-hand arm lift when NOT playing the real "Cereal grab" clip
             if (_hasArtifact && !_wasDead && _currentAnim != "Cereal grab" && _parryBlend < 0.1f && (_lastMelee == null || !_lastMelee.IsWindingUp))
             {
-                RaiseArmForwardToHold(_boneUpperArmL, new Vector3(-0.24f, -0.05f, 0.96f), 0.82f);
-                RaiseArmForwardToHold(_boneUpperArmR, new Vector3(0.24f, -0.05f, 0.96f), 0.82f);
+                RaiseArmForwardToHold(_boneUpperArmL, new Vector3(-0.18f, -0.04f, 0.98f), 0.88f);
+                RaiseArmForwardToHold(_boneUpperArmR, new Vector3(0.18f, -0.04f, 0.98f), 0.88f);
+                SetBoneRestWithOffset(_boneForearmL, new Vector3(-0.12f, 0.18f, -0.15f), 0.72f);
+                SetBoneRestWithOffset(_boneForearmR, new Vector3(-0.12f, -0.18f, 0.15f), 0.72f);
             }
 
             // Third-person Right-Click pointing gesture using skeleton-space arm aim & negative-X palm curl
@@ -625,6 +631,27 @@ namespace Gameplay.Characters
                 SetBoneRestWithOffset(_boneMid2R, new Vector3(-0.45f, 0f, 0f), 0.75f);
                 SetBoneRestWithOffset(_boneMid3R, new Vector3(-0.30f, 0f, 0f), 0.75f);
             }
+        }
+
+        public bool TryGetHeldCerealGlobalTransform(out Transform3D worldXform)
+        {
+            worldXform = Transform3D.Identity;
+            if (_skeleton == null || !IsInsideTree()) return false;
+
+            int leftIdx = _boneMid2L >= 0 ? _boneMid2L : _boneHandL;
+            int rightIdx = _boneMid2R >= 0 ? _boneMid2R : _boneHandR;
+            if (leftIdx < 0 || rightIdx < 0) return false;
+
+            Vector3 leftWorld = _skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(leftIdx).Origin;
+            Vector3 rightWorld = _skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(rightIdx).Origin;
+            Vector3 charForward = -GlobalTransform.Basis.Z.Normalized();
+            Vector3 mid = (leftWorld + rightWorld) * 0.5f
+                + charForward * 0.03f
+                + Vector3.Up * (_activeTeam == TeamRole.Kid ? -0.02f : 0.01f);
+
+            Basis alignedBasis = GlobalTransform.Basis.Orthonormalized();
+            worldXform = new Transform3D(alignedBasis, mid);
+            return true;
         }
 
         private void RaiseArmForwardToHold(int boneIdx, Vector3 skeletonAimDir, float weight)

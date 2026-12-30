@@ -13,12 +13,14 @@ namespace Gameplay.Environment
         {
             "Players", "Dummies", "Spawns", "Lights", "AssetPalette_CopyFromHere",
             "WonkaPipes", "WallBanners", "WallTrimBands", "CerealArtifact", "GuidePipes",
-            "KidAnimationShowcase", "GuardAnimationShowcase", "TestStaircase"
+            "KidAnimationShowcase", "GuardAnimationShowcase", "TestStaircase",
+            "VisualRoot", "HumanoidModel", "FirstPersonHands", "HeldCerealVisual"
         };
 
         private static readonly string[] SkipNamePrefixes =
         {
-            "HideSpot", "ExitZone", "SecurityCamera", "HackableDoor", "SecurityTerminal", "Transporter"
+            "HideSpot", "ExitZone", "SecurityCamera", "HackableDoor", "SecurityTerminal", "Transporter",
+            "Dummy", "Player", "Showcase_"
         };
 
         private static readonly string[] SkipKeywords =
@@ -125,6 +127,9 @@ namespace Gameplay.Environment
         private static int ProcessSubtree(Node node, bool insideDecorContainer)
         {
             if (ShouldSkipSubtree(node)) return 0;
+
+            // NEVER generate static prop colliders inside characters, dummies, physics bodies, or trigger areas!
+            if (node is CharacterBody3D || node is RigidBody3D || node is Area3D) return 0;
 
             string name = node.Name.ToString();
             bool nowDecor = insideDecorContainer

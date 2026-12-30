@@ -406,8 +406,8 @@ namespace Gameplay.Testing
             AssertTrue(worldBoxVis != null && worldBoxVis.Visible && heldBoxVis != null && !heldBoxVis.Visible,
                 "Dropping cereal restores world BoxVisual and hides HeldCerealVisual");
 
-            // 21. Phase 1 duration, Transporter solid collider, auto prop collisions, slower cameras, same-body FP, Settings
-            AssertTrue(Mathf.IsEqualApprox(match.Phase1Duration, 120f), "Phase 1 lights-on delay is 120s (2 minutes)");
+            // 21. Phase 1 duration (3 min), Transporter solid collider, auto prop collisions, slower cameras, same-body FP, Settings
+            AssertTrue(Mathf.IsEqualApprox(match.Phase1Duration, 180f), "Phase 1 lights-on delay is 180s (3 minutes)");
             AssertTrue(transporterA.GetNodeOrNull<StaticBody3D>("SolidCollider") != null, "Transporter has solid StaticBody3D collider");
             AssertTrue(PropCollisionGenerator.LastGeneratedCount > 0, $"PropCollisionGenerator created colliders ({PropCollisionGenerator.LastGeneratedCount})");
             var dummyStair = new Node3D { Name = "Stairs_Open" };
@@ -420,9 +420,12 @@ namespace Gameplay.Testing
 
             player.ApplyTeam(TeamRole.Kid);
             var vr = player.GetNodeOrNull<Node3D>("VisualRoot");
+            float kidCamY = player.GetNode<Node3D>("CameraPivot").Position.Y;
             AssertTrue(vr != null && vr.Position.Z > 0.05f, $"Kid true first-person body offset active (Z={vr?.Position.Z:F2})");
+            AssertTrue(kidCamY < 1.10f, $"Kid camera eye height lowered slightly (Y={kidCamY:F3}m)");
             player.ApplyTeam(TeamRole.Guard);
-            AssertTrue(vr != null && vr.Position.Z > 0.05f, $"Guard true first-person body offset active (Z={vr?.Position.Z:F2})");
+            float guardCamY = player.GetNode<Node3D>("CameraPivot").Position.Y;
+            AssertTrue(vr != null && vr.Position.Z > 0.05f && guardCamY > 1.55f, $"Guard true first-person body offset active (Z={vr?.Position.Z:F2}, camY={guardCamY:F3}m)");
             player.ApplyTeam(TeamRole.Kid);
 
             // 21b. Guard cannot crouch + steep Stair ground slope handling configured
@@ -534,10 +537,29 @@ namespace Gameplay.Testing
             AssertTrue(kidShowcaseCount == 11 && kidHasHoldCereal && guardShowcaseCount == 9 && guardHasHoldCereal,
                 $"Separate showcase arenas valid (Kids={kidShowcaseCount}/11 hold={kidHasHoldCereal}, Guards={guardShowcaseCount}/9 hold={guardHasHoldCereal})");
 
-            // 24b. Elegant FP-only parry ring present; 3P blue parry circle stays removed; Parry/Jump clips set to LoopMode.None
+            // 24b. Elegant FP-only parry ring + FPS-only stun effect present; 3P stays ring-free; Parry/Jump non-looping
             AssertTrue(kidHands != null && kidHands.GetNodeOrNull("ParryRingRoot/ParryShieldRing") != null
                 && playerVis != null && playerVis.GetNodeOrNull("ParryShieldArc") == null,
                 "Elegant blue parry ring enabled ONLY in first person (3P stays ring-free)");
+            var stunRoot = kidHands?.GetNodeOrNull<Node3D>("StunEffectRoot");
+            AssertTrue(stunRoot != null, "Sleek FPS-only StunEffectRoot present on FirstPersonHands");
+            pMelee.ApplyStun(2.0f);
+            await WaitFrames(10);
+            AssertTrue(stunRoot != null && stunRoot.Visible, "FPS StunEffectRoot activates when player is stunned");
+            pMelee.ResetState();
+            await WaitFrames(10);
+
+            // Verify bone-locked 3P cereal hold transform for Kid & Guard
+            var kdVis = kidDummy.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+            var gdVis = guardDef.GetNodeOrNull<HumanoidVisualController>("VisualRoot");
+            AssertTrue(kdVis != null && kdVis.TryGetHeldCerealGlobalTransform(out _)
+                && gdVis != null && gdVis.TryGetHeldCerealGlobalTransform(out _),
+                "Bone-locked 3P cereal hold transform valid for both Kid and Guard");
+
+            // Verify running-factory Phase 2 ambient loops exist
+            AssertTrue(ResourceLoader.Exists("res://Assets/Audio/Ambient/factory_generator_loop.mp3")
+                && ResourceLoader.Exists("res://Assets/Audio/Ambient/factory_machinery_loop.wav"),
+                "Running-factory Phase 2 ambient loops present");
 
             var parryAp = FindFirstOfType<AnimationPlayer>(playerVis);
             bool parryNonLoop = parryAp == null || !parryAp.HasAnimation("Parry") || parryAp.GetAnimation("Parry").LoopMode == Animation.LoopModeEnum.None;
@@ -571,15 +593,16 @@ namespace Gameplay.Testing
             AssertTrue(allSfxExist && fsCtrl != null && fsCtrl.StairClipCount == 4,
                 $"All 14 SFX files (non-sword parry) & 4 stair footsteps loaded (stairs={fsCtrl?.StairClipCount})");
 
-            // Verify GuidePipe_Berry muted emission & dimmed OmniLight3D + Camera red LED dot
+            // Verify GuidePipe_Berry ultra-dim emission & shadowless OmniLight3D + Camera red LED dot
             var gpMat = ResourceLoader.Load<StandardMaterial3D>("res://Assets/Materials/Colorful/GuidePipe_Berry.tres");
             var gpScene = ResourceLoader.Load<PackedScene>("res://Scenes/GuidePipes/GuidePipe_Berry.tscn");
             var gpInst = gpScene?.Instantiate();
             var gpLight = gpInst?.GetNodeOrNull<OmniLight3D>("PipeGlowA");
             float gpLightEnergy = gpLight?.LightEnergy ?? -1f;
-            bool pipeMuted = gpMat != null && gpMat.EmissionEnergyMultiplier <= 0.40f && gpLight != null && gpLightEnergy <= 0.16f;
+            bool gpNoShadow = gpLight != null && !gpLight.ShadowEnabled;
+            bool pipeMuted = gpMat != null && gpMat.EmissionEnergyMultiplier <= 0.20f && gpLight != null && gpLightEnergy <= 0.08f && gpNoShadow;
             gpInst?.Free();
-            AssertTrue(pipeMuted, $"GuidePipe emission & glow muted (mat={gpMat?.EmissionEnergyMultiplier:F2}, light={gpLightEnergy:F2})");
+            AssertTrue(pipeMuted, $"GuidePipe ultra-dim & shadowless (mat={gpMat?.EmissionEnergyMultiplier:F2}, light={gpLightEnergy:F2}, shadow={(!gpNoShadow)})");
             AssertTrue(secCam.GetNodeOrNull<MeshInstance3D>("Head/StatusLedMesh") != null
                 && secCam.GetNodeOrNull<OmniLight3D>("Head/StatusLedLight") != null,
                 "SecurityCamera has small red status LED mesh & light");
@@ -634,6 +657,8 @@ namespace Gameplay.Testing
             await WaitFrames(3);
             AssertTrue(GetTree().GetNodesInGroup("SecurityCameras").Count >= 2 && term != null,
                 $"Duplicated SecurityCamera auto-registered in SecurityCameras group ({GetTree().GetNodesInGroup("SecurityCameras").Count})");
+            AssertTrue(term?.GetNodeOrNull<SecurityMapWidget>("CameraFeedOverlay/RetroSecurityMap") != null,
+                "SecurityTerminal includes interactive retro CRT floorplan map");
             dupCam.QueueFree();
 
             // Restore camera & player

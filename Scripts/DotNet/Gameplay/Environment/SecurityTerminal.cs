@@ -20,6 +20,7 @@ namespace Gameplay.Environment
         private Camera3D _playerCamera;
 
         private CanvasLayer _overlayLayer;
+        private SecurityMapWidget _mapWidget;
         private Label _recLabel;
         private Label _statusLabel;
         private Label _alertLabel;
@@ -202,12 +203,17 @@ namespace Gameplay.Environment
 
             _controlsLabel = new Label
             {
-                Text = "[A]/[D] Pan   |   [LMB] or [Q] Close / Open Door   |   [E] or [Esc] Exit",
+                Text = "[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] Pan  |  [Q] Door  |  [E]/[Esc] Exit",
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Modulate = new Color(0.85f, 1f, 0.88f, 0.9f)
             };
             _controlsLabel.AddThemeFontSizeOverride("font_size", 17);
             bottomVBox.AddChild(_controlsLabel);
+
+            _mapWidget = new SecurityMapWidget { Name = "RetroSecurityMap" };
+            _mapWidget.OnCameraSelected += SwitchCameraToIndex;
+            _mapWidget.OnDoorClicked += (door) => door?.RequestToggle();
+            _overlayLayer.AddChild(_mapWidget);
         }
 
         private void OnBodyEntered(Node3D body)
@@ -292,6 +298,7 @@ namespace Gameplay.Environment
                 }
 
                 _feedElapsed += (float)delta;
+                _mapWidget?.UpdateLiveState(GetAllCameras(), _activeCamIndex, GetControlledDoor());
                 UpdateOverlayHud();
 
                 if (Input.IsActionJustPressed("interact"))
@@ -300,9 +307,18 @@ namespace Gameplay.Environment
                     return;
                 }
 
-                if (Input.IsActionJustPressed("attack") || Input.IsActionJustPressed("toggle_door"))
+                if (Input.IsActionJustPressed("toggle_door"))
                 {
                     GetControlledDoor()?.RequestToggle();
+                }
+                else if (Input.IsActionJustPressed("attack"))
+                {
+                    Vector2 mp = GetViewport().GetMousePosition();
+                    bool overMap = _mapWidget != null && _mapWidget.Visible && _mapWidget.GetGlobalRect().HasPoint(mp);
+                    if (!overMap)
+                    {
+                        GetControlledDoor()?.RequestToggle();
+                    }
                 }
 
                 return;
@@ -385,14 +401,14 @@ namespace Gameplay.Environment
                 if (cams.Count > 1)
                 {
                     _controlsLabel.Text = hasDoor
-                        ? "[Tab]/[1-9] Switch Cam   |   [A]/[D] Pan   |   [LMB]/[Q] Door   |   [E]/[Esc] Exit"
-                        : "[Tab]/[1-9] Switch Cam   |   [A]/[D] Pan   |   [E]/[Esc] Exit";
+                        ? "[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] Pan  |  [Q] Door  |  [E]/[Esc] Exit"
+                        : "[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] Pan  |  [E]/[Esc] Exit";
                 }
                 else
                 {
                     _controlsLabel.Text = hasDoor
-                        ? "[A]/[D] Pan   |   [LMB] or [Q] Close / Open Door   |   [E] or [Esc] Exit"
-                        : "[A]/[D] Pan   |   [E] or [Esc] Exit";
+                        ? "[Click Map] Cam/Door  |  [A]/[D] Pan  |  [Q] Door  |  [E]/[Esc] Exit"
+                        : "[Click Map] Cam/Door  |  [A]/[D] Pan  |  [E]/[Esc] Exit";
                 }
             }
         }
@@ -416,6 +432,9 @@ namespace Gameplay.Environment
             _interactingPlayer.SetHudVisible(false);
 
             if (_overlayLayer != null) _overlayLayer.Visible = true;
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+            _mapWidget?.RefreshLayout(GetTree().CurrentScene, this);
+            _mapWidget?.UpdateLiveState(GetAllCameras(), _activeCamIndex, GetControlledDoor());
             PlayTerminalSfx(entering: true);
             UpdateOverlayHud();
 

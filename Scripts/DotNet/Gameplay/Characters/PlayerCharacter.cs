@@ -468,7 +468,8 @@ namespace Gameplay.Characters
             if (_cameraPivot != null)
             {
                 Vector3 camPos = _cameraPivot.Position;
-                camPos.Y = _standHeight * 0.8f;
+                float eyeRatio = newTeam == TeamRole.Kid ? 0.72f : 0.80f;
+                camPos.Y = _standHeight * eyeRatio;
                 _cameraPivot.Position = camPos;
             }
 
@@ -800,7 +801,8 @@ namespace Gameplay.Characters
                 if (_cameraPivot != null)
                 {
                     Vector3 camPos = _cameraPivot.Position;
-                    camPos.Y = _capsuleShape.Height * 0.8f;
+                    float eyeRatio = Team == TeamRole.Kid ? 0.72f : 0.80f;
+                    camPos.Y = _capsuleShape.Height * eyeRatio;
                     _cameraPivot.Position = camPos;
                 }
             }
@@ -856,6 +858,12 @@ namespace Gameplay.Characters
                 }
                 UpdateOverheadLabel(visAlpha);
                 RefreshHeldCerealVisual(visAlpha);
+                if (HasArtifact && _heldCerealVisual != null && _heldCerealVisual.Visible
+                    && _humanoidVisual != null && _humanoidVisual.TryGetHeldCerealGlobalTransform(out Transform3D hx))
+                {
+                    float s = Team == TeamRole.Kid ? 0.72f : 0.86f;
+                    _heldCerealVisual.GlobalTransform = new Transform3D(hx.Basis.Scaled(Vector3.One * s), hx.Origin);
+                }
             }
 
             if (!IsMultiplayerAuthority()) return;
@@ -1083,7 +1091,10 @@ namespace Gameplay.Characters
 
             Vector3 targetPos = new(targetBobX, targetBobY + _camOffsetY, 0f);
             _camera.Position = _camera.Position.Lerp(targetPos, Mathf.Clamp(dt * 16f, 0f, 1f));
-            _camera.Rotation = new Vector3(_camPitchKick, 0f, 0f);
+            bool stunned = _melee != null && _melee.IsStunned;
+            float targetRoll = stunned ? Mathf.Sin(Time.GetTicksMsec() * 0.007f) * 0.045f : 0f;
+            float curRoll = Mathf.Lerp(_camera.Rotation.Z, targetRoll, Mathf.Clamp(dt * 10f, 0f, 1f));
+            _camera.Rotation = new Vector3(_camPitchKick, 0f, curRoll);
         }
     }
 }

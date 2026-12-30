@@ -257,21 +257,15 @@ mesh = SubResource("PipeMesh_Berry")
 [node name="PipeBerryGlow1" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000501]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 7.1, -12)
 light_color = Color(0.85, 0.34, 0.52, 1)
-light_energy = 0.16
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
-omni_range = 5.5
+light_energy = 0.06
+omni_range = 3.5
 omni_attenuation = 1.5
 
 [node name="PipeBerryGlow2" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000502]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 7.1, 8)
 light_color = Color(0.85, 0.34, 0.52, 1)
-light_energy = 0.16
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
-omni_range = 5.5
+light_energy = 0.06
+omni_range = 3.5
 omni_attenuation = 1.5
 
 [node name="PipeYellow" type="MeshInstance3D" parent="Environment/WonkaPipes" unique_id=1748688561]
@@ -282,21 +276,15 @@ mesh = SubResource("PipeMesh_Yellow")
 [node name="PipeYellowGlow1" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000503]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 7.25, -12)
 light_color = Color(0.86, 0.72, 0.32, 1)
-light_energy = 0.16
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
-omni_range = 5.5
+light_energy = 0.06
+omni_range = 3.5
 omni_attenuation = 1.5
 
 [node name="PipeYellowGlow2" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000504]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 7.25, 8)
 light_color = Color(0.86, 0.72, 0.32, 1)
-light_energy = 0.16
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
-omni_range = 5.5
+light_energy = 0.06
+omni_range = 3.5
 omni_attenuation = 1.5
 
 [node name="PipeMint" type="MeshInstance3D" parent="Environment/WonkaPipes" unique_id=643531789]
@@ -307,21 +295,15 @@ mesh = SubResource("PipeMesh_Mint")
 [node name="PipeMintGlow1" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000505]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 7.1, -12)
 light_color = Color(0.32, 0.76, 0.62, 1)
-light_energy = 0.16
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
-omni_range = 5.5
+light_energy = 0.06
+omni_range = 3.5
 omni_attenuation = 1.5
 
 [node name="PipeMintGlow2" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000506]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 7.1, 8)
 light_color = Color(0.32, 0.76, 0.62, 1)
-light_energy = 0.16
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
-omni_range = 5.5
+light_energy = 0.06
+omni_range = 3.5
 omni_attenuation = 1.5
 
 [node name="PipeBlue" type="MeshInstance3D" parent="Environment/WonkaPipes" unique_id=22660255]
@@ -332,21 +314,15 @@ mesh = SubResource("PipeMesh_Blue")
 [node name="PipeBlueGlow1" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000507]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 7.25, -12)
 light_color = Color(0.34, 0.56, 0.82, 1)
-light_energy = 0.16
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
-omni_range = 5.5
+light_energy = 0.06
+omni_range = 3.5
 omni_attenuation = 1.5
 
 [node name="PipeBlueGlow2" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000508]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 7.25, 8)
 light_color = Color(0.34, 0.56, 0.82, 1)
-light_energy = 0.16
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
-omni_range = 5.5
+light_energy = 0.06
+omni_range = 3.5
 omni_attenuation = 1.5
 
 [node name="DoorWallLeft" type="CSGBox3D" parent="Environment" unique_id=809219046]
@@ -450,7 +426,11 @@ light_energy = 1.25
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
+distance_fade_enabled = true
+distance_fade_begin = 22.0
+distance_fade_shadow = 16.0
 omni_range = 24.0
+omni_shadow_mode = 0
 
 [node name="FillSE" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=333562082]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6.2, 4)
@@ -459,42 +439,34 @@ light_energy = 1.25
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
+distance_fade_enabled = true
+distance_fade_begin = 22.0
+distance_fade_shadow = 16.0
 omni_range = 24.0
+omni_shadow_mode = 0
 
 [node name="FillNW" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=1164138600]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 6.2, -12)
 light_color = Color(0.92, 1, 0.92, 1)
 light_energy = 1.25
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
 omni_range = 24.0
 
 [node name="FillGuard" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=569075266]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 5.5, -14)
 light_color = Color(1, 0.9, 0.72, 1)
 light_energy = 1.25
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
 omni_range = 24.0
 
 [node name="FillSouthW" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=2099000101]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 6.2, 22)
 light_color = Color(1, 0.92, 0.78, 1)
 light_energy = 1.25
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
 omni_range = 24.0
 
 [node name="FillSouthE" type="OmniLight3D" parent="Environment/WarmFillLights" unique_id=2099000102]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 6.2, 22)
 light_color = Color(1, 0.92, 0.78, 1)
 light_energy = 1.25
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
 omni_range = 24.0
 
 [node name="TransporterA" parent="Environment" unique_id=159294621 node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("3_transporter")]

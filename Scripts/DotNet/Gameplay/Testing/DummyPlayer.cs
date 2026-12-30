@@ -632,9 +632,17 @@ namespace Gameplay.Testing
                     if (_showcaseBoxVisual != null)
                     {
                         _showcaseBoxVisual.Visible = true;
-                        _showcaseBoxVisual.Position = Team == TeamRole.Kid
-                            ? new Vector3(0f, 0.78f, -0.30f)
-                            : new Vector3(0f, 1.18f, -0.40f);
+                        float s = Team == TeamRole.Kid ? 0.72f : 0.86f;
+                        if (_humanoidVisual != null && _humanoidVisual.TryGetHeldCerealGlobalTransform(out Transform3D hx))
+                        {
+                            _showcaseBoxVisual.GlobalTransform = new Transform3D(hx.Basis.Scaled(Vector3.One * s), hx.Origin);
+                        }
+                        else
+                        {
+                            _showcaseBoxVisual.Position = Team == TeamRole.Kid
+                                ? new Vector3(0f, 0.78f, -0.30f)
+                                : new Vector3(0f, 1.18f, -0.40f);
+                        }
                     }
                     break;
             }

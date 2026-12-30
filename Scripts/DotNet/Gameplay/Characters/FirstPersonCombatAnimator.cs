@@ -23,6 +23,10 @@ namespace Gameplay.Characters
         private StandardMaterial3D _shieldMat;
         private StandardMaterial3D _shieldAccentMat;
 
+        private Node3D _stunEffectRoot;
+        private StandardMaterial3D _stunRingMat;
+        private StandardMaterial3D _stunSparkMat;
+
         private int _boneUpperArmL = -1;
         private int _boneUpperArmR = -1;
         private int _boneForearmR = -1;
@@ -53,6 +57,7 @@ namespace Gameplay.Characters
         private float _parryBlend = 0f;
         private bool _wasParrying = false;
         private float _windupBlend = 0f;
+        private float _stunBlend = 0f;
         private float _pointBlend = 0f;
         private bool _bound = false;
 
@@ -113,6 +118,67 @@ namespace Gameplay.Characters
                 Rotation = new Vector3(Mathf.Pi * 0.5f, 0f, 0f)
             };
             _parryRingRoot.AddChild(_parryAccent);
+
+            // Sleek FPS-only stunned indicator (translucent amber ring + 4 orbiting golden diamond motes)
+            _stunEffectRoot = new Node3D
+            {
+                Name = "StunEffectRoot",
+                Position = new Vector3(0f, -0.02f, -0.58f),
+                Visible = false
+            };
+            AddChild(_stunEffectRoot);
+
+            _stunRingMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(1.0f, 0.76f, 0.18f, 0.24f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                EmissionEnabled = true,
+                Emission = new Color(1.0f, 0.74f, 0.16f),
+                EmissionEnergyMultiplier = 1.15f,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled
+            };
+            _stunSparkMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(1.0f, 0.88f, 0.32f, 0.42f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                EmissionEnabled = true,
+                Emission = new Color(1.0f, 0.86f, 0.28f),
+                EmissionEnergyMultiplier = 1.4f,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled
+            };
+
+            var stunRing = new MeshInstance3D
+            {
+                Name = "StunRing",
+                Mesh = new TorusMesh { InnerRadius = 0.272f, OuterRadius = 0.285f, Rings = 48, RingSegments = 14 },
+                MaterialOverride = _stunRingMat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Rotation = new Vector3(Mathf.Pi * 0.5f, 0f, 0f)
+            };
+            _stunEffectRoot.AddChild(stunRing);
+
+            var sparkMesh = new BoxMesh { Size = new Vector3(0.032f, 0.032f, 0.006f) };
+            Vector3[] sparkPos =
+            {
+                new(0.28f, 0f, 0f),
+                new(-0.28f, 0f, 0f),
+                new(0f, 0.28f, 0f),
+                new(0f, -0.28f, 0f)
+            };
+            for (int i = 0; i < sparkPos.Length; i++)
+            {
+                _stunEffectRoot.AddChild(new MeshInstance3D
+                {
+                    Name = $"StunSpark{i}",
+                    Mesh = sparkMesh,
+                    MaterialOverride = _stunSparkMat,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    Position = sparkPos[i],
+                    Rotation = new Vector3(0f, 0f, Mathf.Pi * 0.25f)
+                });
+            }
         }
 
         public void Bind(PlayerCharacter owner, MeleeCombat melee)
@@ -339,6 +405,7 @@ namespace Gameplay.Characters
 
             _parryBlend = Mathf.MoveToward(_parryBlend, isParrying ? 1f : 0f, dt * 11f);
             _windupBlend = Mathf.MoveToward(_windupBlend, isWindingUp ? 1f : 0f, dt * 8f);
+            _stunBlend = Mathf.MoveToward(_stunBlend, isStunned ? 1f : 0f, dt * 9f);
             _pointBlend = Mathf.MoveToward(_pointBlend, isPointing ? 1f : 0f, dt * 12f);
 
             // Base camera-relative offset for the same-body rigged arms
@@ -531,6 +598,21 @@ namespace Gameplay.Characters
                         _shieldAccentMat.AlbedoColor = new Color(0.38f, 0.90f, 1.0f, 0.14f * _parryBlend);
                         _shieldAccentMat.Emission = new Color(0.38f, 0.90f, 1.0f);
                     }
+                }
+            }
+
+            if (_stunEffectRoot != null && _stunRingMat != null && _stunSparkMat != null)
+            {
+                bool showStun = _stunBlend > 0.05f;
+                _stunEffectRoot.Visible = showStun;
+                if (showStun)
+                {
+                    _stunEffectRoot.RotateZ(dt * 1.85f);
+                    float breath = 1.0f + 0.025f * Mathf.Sin(Time.GetTicksMsec() * 0.007f);
+                    float s = Mathf.Lerp(0.86f, 1.0f, _stunBlend) * breath;
+                    _stunEffectRoot.Scale = Vector3.One * s;
+                    _stunRingMat.AlbedoColor = new Color(1.0f, 0.76f, 0.18f, 0.24f * _stunBlend);
+                    _stunSparkMat.AlbedoColor = new Color(1.0f, 0.88f, 0.32f, 0.42f * _stunBlend);
                 }
             }
         }
