@@ -18,7 +18,8 @@ namespace Gameplay.Combat
             HeavySwing = 2,
             HeavyHit = 3,
             ParryUse = 4,
-            ParrySuccess = 5
+            ParrySuccess = 5,
+            LightSwing = 6
         }
 
         [Export] public float HeavyHoldThreshold = 0.28f;
@@ -65,7 +66,7 @@ namespace Gameplay.Combat
 
         private AudioStreamPlayer3D _sfxPlayerA;
         private AudioStreamPlayer3D _sfxPlayerB;
-        private readonly AudioStream[] _sfxClips = new AudioStream[6];
+        private readonly AudioStream[] _sfxClips = new AudioStream[7];
         private readonly Random _sfxRng = new();
 
         public override void _Ready()
@@ -106,6 +107,8 @@ namespace Gameplay.Combat
             _sfxClips[(int)CombatSfxKind.HeavyHit] = LoadSfx("res://Assets/Audio/SFX/combat_heavy_hit");
             _sfxClips[(int)CombatSfxKind.ParryUse] = LoadSfx("res://Assets/Audio/SFX/combat_parry_use");
             _sfxClips[(int)CombatSfxKind.ParrySuccess] = LoadSfx("res://Assets/Audio/SFX/combat_parry_success");
+            _sfxClips[(int)CombatSfxKind.LightSwing] = LoadSfx("res://Assets/Audio/SFX/combat_light_swing")
+                ?? _sfxClips[(int)CombatSfxKind.HeavySwing];
         }
 
         private static AudioStream LoadSfx(string basePath)
@@ -153,9 +156,14 @@ namespace Gameplay.Combat
             switch (kind)
             {
                 case CombatSfxKind.LightHit:
-                    player.VolumeDb = -5f;
+                    player.VolumeDb = -2f;
                     player.MaxDistance = 16f;
                     player.PitchScale = 0.94f + (float)_sfxRng.NextDouble() * 0.14f;
+                    break;
+                case CombatSfxKind.LightSwing:
+                    player.VolumeDb = -5.5f;
+                    player.MaxDistance = 15f;
+                    player.PitchScale = 1.42f + (float)_sfxRng.NextDouble() * 0.16f;
                     break;
                 case CombatSfxKind.HeavyWindup:
                     player.VolumeDb = -7f;
@@ -393,6 +401,7 @@ namespace Gameplay.Combat
             {
                 IsLightAttacking = true;
                 _lightFlashTimer = 0.18f;
+                TriggerCombatSfx(CombatSfxKind.LightSwing);
             }
             else
             {

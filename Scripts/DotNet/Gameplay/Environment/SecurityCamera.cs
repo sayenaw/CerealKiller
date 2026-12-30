@@ -1,5 +1,7 @@
 using Godot;
+using System.Collections.Generic;
 using Gameplay.Characters;
+using Gameplay.Teams;
 
 namespace Gameplay.Environment
 {
@@ -11,6 +13,7 @@ namespace Gameplay.Environment
         [Export] public float MaxRotation = 45f;
         [Export] public float VisionConeAngle = 42f;
         [Export] public float VisionRange = 18f;
+        [Export] public float DoorControlRange = 28f;
         [Export] public float CameraFov = 105f;
         [Export] public bool AutoCloseOnDetect = false;
         [Export] public HackableDoor LinkedDoor;
@@ -28,6 +31,7 @@ namespace Gameplay.Environment
 
         public override void _Ready()
         {
+            AddToGroup("SecurityCameras");
             _cameraHead = GetNodeOrNull<Node3D>("Head");
             _visionCone = GetNodeOrNull<SpotLight3D>("Head/VisionCone");
             _subCamera = GetNodeOrNull<Camera3D>("Head/Camera3D");
@@ -48,9 +52,138 @@ namespace Gameplay.Environment
                 _subCamera.Current = false;
                 _subCamera.PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off;
             }
+
+            CallDeferred(nameof(EnsureUniqueCameraName));
+        }
+
+        private void EnsureUniqueCameraName()
+        {
+            if (!IsInsideTree()) return;
+            var cams = GetTree().GetNodesInGroup("SecurityCameras");
+            int duplicateIndex = 0;
+            bool hasDuplicate = false;
+            var seenNames = new HashSet<string>();
+
+            // Deterministic ordering by node path so duplicated cameras always get clean unique labels
+            var ordered = new List<SecurityCamera>();
+            for (int i = 0; i < cams.Count; i++)
+            {
+                if (cams[i] is SecurityCamera sc && IsInstanceValid(sc)) ordered.Add(sc);
+            }
+            ordered.Sort((a, b) => string.CompareOrdinal(a.GetPath().ToString(), b.GetPath().ToString()));
+
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                SecurityCamera sc = ordered[i];
+                if (sc == this) duplicateIndex = i;
+                if (!seenNames.Add(sc.CameraName))
+                {
+                    hasDuplicate = true;
+                }
+            }
+
+            if (hasDuplicate)
+            {
+                // Keep first camera's label if unique, otherwise number cleanly CAM-01, CAM-02, ...
+                var used = new HashSet<string>();
+                for (int i = 0; i < ordered.Count; i++)
+                {
+                    if (ordered[i] == this && used.Contains(CameraName))
+                    {
+                        CameraName = $"CAM-{duplicateIndex + 1:00}";
+                        break;
+                    }
+                    used.Add(ordered[i].CameraName);
+                }
+            }
         }
 
         public Camera3D GetSubCamera() => _subCamera;
+
+        public void ResetPanAngle()
+        {
+            _currentRotation = 0f;
+            _endPauseTimer = 0f;
+            if (_cameraHead != null)
+            {
+                Vector3 r = _cameraHead.RotationDegrees;
+                r.Y = 0f;
+                _cameraHead.RotationDegrees = r;
+            }
+        }
+
+        public HackableDoor GetVisibleDoor()
+        {
+            if (_subCamera == null || !IsInsideTree()) return null;
+
+            var doors = GetTree().GetNodesInGroup("HackableDoors");
+            if (doors.Count == 0) return null;
+
+            var spaceState = GetWorld3D().DirectSpaceState;
+            Vector3 eyePos = _subCamera.GlobalPosition;
+            HackableDoor closest = null;
+            float bestDistSq = float.MaxValue;
+
+            for (int i = 0; i < doors.Count; i++)
+            {
+                if (doors[i] is not HackableDoor door || !IsInstanceValid(door)) continue;
+
+                Vector3 center = door.GlobalPosition + Vector3.Up * 1.5f;
+                float distSq = eyePos.DistanceSquaredTo(center);
+                if (distSq > DoorControlRange * DoorControlRange || distSq >= bestDistSq) continue;
+
+                Vector3 right = door.GlobalTransform.Basis.X.Normalized();
+                Vector3[] samples =
+                {
+                    center,
+                    door.GlobalPosition + Vector3.Up * 2.3f,
+                    center - right * 0.85f,
+                    center + right * 0.85f
+                };
+
+                bool visible = false;
+                for (int s = 0; s < samples.Length; s++)
+                {
+                    Vector3 pt = samples[s];
+                    if (!_subCamera.IsPositionInFrustum(pt)) continue;
+
+                    var query = PhysicsRayQueryParameters3D.Create(eyePos, pt);
+                    query.CollideWithBodies = true;
+                    query.CollideWithAreas = false;
+                    var result = spaceState.IntersectRay(query);
+                    if (result.Count == 0)
+                    {
+                        visible = true;
+                        break;
+                    }
+
+                    if (result["collider"].AsGodotObject() is Node hitNode && IsDescendantOf(hitNode, door))
+                    {
+                        visible = true;
+                        break;
+                    }
+                }
+
+                if (visible)
+                {
+                    bestDistSq = distSq;
+                    closest = door;
+                }
+            }
+
+            return closest;
+        }
+
+        private static bool IsDescendantOf(Node candidate, Node ancestor)
+        {
+            Node cur = candidate;
+            while (cur != null)
+            {
+                if (cur == ancestor) return true;
+                cur = cur.GetParent();
+            }
+            return false;
+        }
 
         public override void _Process(double delta)
         {
@@ -91,42 +224,60 @@ namespace Gameplay.Environment
 
         private void DetectPlayers()
         {
+            if (!IsInsideTree()) return;
             var players = GetTree().GetNodesInGroup("Players");
             bool detectedAny = false;
             var spaceState = GetWorld3D().DirectSpaceState;
 
+            Vector3 eyePos = _subCamera != null ? _subCamera.GlobalPosition : _cameraHead.GlobalPosition;
+            Vector3 forward = -(_subCamera != null ? _subCamera.GlobalTransform.Basis.Z : _cameraHead.GlobalTransform.Basis.Z).Normalized();
+
             for (int i = 0; i < players.Count; i++)
             {
                 if (players[i] is not PlayerCharacter player || !IsInstanceValid(player)) continue;
-                if (player.IsHidden) continue;
+                // Ignore Guards, dead players, and hidden Kids (cameras never turn red for Guards!)
+                if (player.Team != TeamRole.Kid || player.IsDead || player.IsHidden) continue;
 
-                Vector3 targetPos = player.GlobalPosition + Vector3.Up * 1.0f;
-                float distance = _cameraHead.GlobalPosition.DistanceTo(targetPos);
-                if (distance > VisionRange) continue;
-
-                Vector3 dirToPlayer = (targetPos - _cameraHead.GlobalPosition).Normalized();
-                Vector3 forward = -_cameraHead.GlobalTransform.Basis.Z.Normalized();
-
-                float dot = Mathf.Clamp(forward.Dot(dirToPlayer), -1f, 1f);
-                float angleToPlayer = Mathf.RadToDeg(Mathf.Acos(dot));
-
-                if (angleToPlayer <= VisionConeAngle)
+                float chestH = player.IsCrouchPressed ? 0.38f : 0.75f;
+                float headH = player.IsCrouchPressed ? 0.72f : 1.25f;
+                Vector3[] samples =
                 {
-                    var query = PhysicsRayQueryParameters3D.Create(_cameraHead.GlobalPosition, targetPos);
+                    player.GlobalPosition + Vector3.Up * chestH,
+                    player.GlobalPosition + Vector3.Up * headH
+                };
+
+                bool spottedThisPlayer = false;
+                for (int s = 0; s < samples.Length; s++)
+                {
+                    Vector3 targetPos = samples[s];
+                    float distance = eyePos.DistanceTo(targetPos);
+                    if (distance > VisionRange) continue;
+
+                    Vector3 dirToPlayer = (targetPos - eyePos).Normalized();
+                    float dot = Mathf.Clamp(forward.Dot(dirToPlayer), -1f, 1f);
+                    float angleToPlayer = Mathf.RadToDeg(Mathf.Acos(dot));
+                    if (angleToPlayer > VisionConeAngle) continue;
+
+                    // True line-of-sight raycast (cannot see through walls or solid props)
+                    var query = PhysicsRayQueryParameters3D.Create(eyePos, targetPos);
+                    query.CollideWithBodies = true;
+                    query.CollideWithAreas = false;
                     var result = spaceState.IntersectRay(query);
-                    if (result.Count > 0)
+                    if (result.Count > 0 && result["collider"].AsGodotObject() == player)
                     {
-                        var collider = (Node3D)result["collider"];
-                        if (collider == player)
-                        {
-                            detectedAny = true;
-                            if (AutoCloseOnDetect && LinkedDoor != null)
-                            {
-                                LinkedDoor.TriggerClose();
-                            }
-                            break;
-                        }
+                        spottedThisPlayer = true;
+                        break;
                     }
+                }
+
+                if (spottedThisPlayer)
+                {
+                    detectedAny = true;
+                    if (AutoCloseOnDetect)
+                    {
+                        GetVisibleDoor()?.TriggerClose();
+                    }
+                    break;
                 }
             }
 

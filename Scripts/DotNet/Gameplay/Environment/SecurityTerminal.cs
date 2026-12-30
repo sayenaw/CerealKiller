@@ -88,6 +88,22 @@ namespace Gameplay.Environment
                     if (c != null && IsInstanceValid(c) && !list.Contains(c)) list.Add(c);
                 }
             }
+
+            // Auto-discover ALL cameras in the scene (including duplicated/copied ones!)
+            if (IsInsideTree())
+            {
+                var found = new List<SecurityCamera>();
+                var group = GetTree().GetNodesInGroup("SecurityCameras");
+                for (int i = 0; i < group.Count; i++)
+                {
+                    if (group[i] is SecurityCamera sc && IsInstanceValid(sc) && !list.Contains(sc))
+                    {
+                        found.Add(sc);
+                    }
+                }
+                found.Sort((a, b) => string.CompareOrdinal(a.Name.ToString(), b.Name.ToString()));
+                list.AddRange(found);
+            }
             return list;
         }
 
@@ -101,7 +117,8 @@ namespace Gameplay.Environment
 
         private HackableDoor GetControlledDoor()
         {
-            return GetActiveCamera()?.LinkedDoor ?? LinkedDoor ?? TargetCamera?.LinkedDoor;
+            // Cameras ONLY control a door that is physically visible in that camera's unobstructed feed
+            return GetActiveCamera()?.GetVisibleDoor();
         }
 
         private void BuildCameraFeedOverlay()
@@ -322,9 +339,13 @@ namespace Gameplay.Environment
                 return;
             }
 
+            var cams = GetAllCameras();
             HackableDoor door = GetControlledDoor();
-            string doorText = door != null ? door.GetStatusSummary() : "NO DOOR LINKED";
-            _label.Text = $"[ Security Terminal ]\nDoor: {doorText}\n[E] View Camera  |  [Q] Close/Open Door";
+            string camLine = $"Cameras Online: {cams.Count}";
+            string actions = door != null
+                ? $"Door: {door.GetStatusSummary()}\n[E] View Cameras  |  [Q] Close/Open Door"
+                : "[E] View Cameras";
+            _label.Text = $"[ Security Terminal ]\n{camLine}\n{actions}";
             _label.Modulate = new Color(1f, 1f, 0.25f);
         }
 
@@ -341,13 +362,13 @@ namespace Gameplay.Environment
                 _recLabel.Text = $"{(recBlink ? "●" : "○")} REC  {camName}{camCountTag}  //  SECURITY FEED";
             }
 
+            HackableDoor door = GetControlledDoor();
             if (_statusLabel != null)
             {
                 int totalSec = Mathf.FloorToInt(_feedElapsed);
                 int mins = totalSec / 60;
                 int secs = totalSec % 60;
-                HackableDoor door = GetControlledDoor();
-                string doorStatus = door != null ? door.GetStatusSummary() : "N/A";
+                string doorStatus = door != null ? door.GetStatusSummary() : "NONE IN VIEW";
                 _statusLabel.Text = $"{mins:00}:{secs:00}  |  DOOR: {doorStatus}";
             }
 
@@ -360,9 +381,19 @@ namespace Gameplay.Environment
 
             if (_controlsLabel != null)
             {
-                _controlsLabel.Text = cams.Count > 1
-                    ? "[Tab]/[1-9] Switch Cam   |   [A]/[D] Pan   |   [LMB]/[Q] Door   |   [E]/[Esc] Exit"
-                    : "[A]/[D] Pan   |   [LMB] or [Q] Close / Open Door   |   [E] or [Esc] Exit";
+                bool hasDoor = door != null;
+                if (cams.Count > 1)
+                {
+                    _controlsLabel.Text = hasDoor
+                        ? "[Tab]/[1-9] Switch Cam   |   [A]/[D] Pan   |   [LMB]/[Q] Door   |   [E]/[Esc] Exit"
+                        : "[Tab]/[1-9] Switch Cam   |   [A]/[D] Pan   |   [E]/[Esc] Exit";
+                }
+                else
+                {
+                    _controlsLabel.Text = hasDoor
+                        ? "[A]/[D] Pan   |   [LMB] or [Q] Close / Open Door   |   [E] or [Esc] Exit"
+                        : "[A]/[D] Pan   |   [E] or [Esc] Exit";
+                }
             }
         }
 

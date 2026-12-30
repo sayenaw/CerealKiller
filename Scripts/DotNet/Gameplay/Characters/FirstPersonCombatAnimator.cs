@@ -17,9 +17,6 @@ namespace Gameplay.Characters
         private MeshInstance3D _armsMeshInst;
         private readonly List<ArtistMaterialSlot> _matSlots = new();
 
-        private MeshInstance3D _parryShield;
-        private StandardMaterial3D _shieldMat;
-
         private int _boneUpperArmR = -1;
         private int _boneForearmR = -1;
         private int _boneHandR = -1;
@@ -47,6 +44,7 @@ namespace Gameplay.Characters
         private float _heavyDuration = 0.44f;
         private float _parrySuccessTimer = 0f;
         private float _parryBlend = 0f;
+        private bool _wasParrying = false;
         private float _windupBlend = 0f;
         private float _pointBlend = 0f;
         private bool _bound = false;
@@ -59,29 +57,6 @@ namespace Gameplay.Characters
         {
             _armsRoot = new Node3D { Name = "RiggedArmsRoot" };
             AddChild(_armsRoot);
-
-            _shieldMat = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.28f, 0.92f, 1.0f, 0.44f),
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                EmissionEnabled = true,
-                Emission = new Color(0.25f, 0.92f, 1.0f),
-                EmissionEnergyMultiplier = 1.6f,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled
-            };
-
-            _parryShield = new MeshInstance3D
-            {
-                Name = "ParryShieldRing",
-                Mesh = new TorusMesh { InnerRadius = 0.18f, OuterRadius = 0.24f, Rings = 24, RingSegments = 12 },
-                MaterialOverride = _shieldMat,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                Position = new Vector3(0f, -0.14f, -0.56f),
-                Rotation = new Vector3(Mathf.Pi * 0.5f, 0f, 0f),
-                Visible = false
-            };
-            AddChild(_parryShield);
         }
 
         public void Bind(PlayerCharacter owner, MeleeCombat melee)
@@ -179,10 +154,15 @@ namespace Gameplay.Characters
                 CharacterMeshFilter.EnsureGuardIdleAnimation(_animPlayer, _skeleton);
                 foreach (string animName in _animPlayer.GetAnimationList())
                 {
-                    if (animName is "Idle" or "Jog" or "Sprint" or "Sneak" or "Sneak2" or "SneakIdle" or "Parry")
+                    var a = _animPlayer.GetAnimation(animName);
+                    if (a == null) continue;
+                    if (animName is "Parry" or "Punch" or "Kick" or "Damaged" or "Jump")
                     {
-                        var a = _animPlayer.GetAnimation(animName);
-                        if (a != null) a.LoopMode = Animation.LoopModeEnum.Linear;
+                        a.LoopMode = Animation.LoopModeEnum.None;
+                    }
+                    else if (animName is "Idle" or "Jog" or "Sprint" or "Sneak" or "Sneak2" or "SneakIdle")
+                    {
+                        a.LoopMode = Animation.LoopModeEnum.Linear;
                     }
                 }
             }
@@ -294,6 +274,8 @@ namespace Gameplay.Characters
                 0f);
 
             bool isParrying = _melee != null && _melee.IsParrying;
+            bool justStartedParry = isParrying && !_wasParrying;
+            _wasParrying = isParrying;
             bool isWindingUp = _melee != null && _melee.IsWindingUp;
             bool isStunned = _melee != null && _melee.IsStunned;
             bool isPointing = _owner.IsPointing && !_owner.HasArtifact && !isParrying && !isWindingUp && !isStunned;
@@ -397,7 +379,9 @@ namespace Gameplay.Characters
                 emissionBoost = 0.65f;
             }
 
-            PlayAnim(targetAnim, blend: 0.10, forceRestart: false);
+            bool holdAtEnd = isParrying || isWindingUp || isStunned || _heavyTimer > 0f || _lightTimer > 0f;
+            bool forceAnimRestart = isParrying && justStartedParry;
+            PlayAnim(targetAnim, blend: isParrying ? 0.05 : 0.10, forceRestart: forceAnimRestart, holdAtEnd: holdAtEnd);
             if (_animPlayer != null)
             {
                 _animPlayer.SpeedScale = 1.0f;
@@ -446,24 +430,6 @@ namespace Gameplay.Characters
                 {
                     slot.Material.Emission = tintAmount > 0.01f ? tintColor : slot.OriginalAlbedo;
                     slot.Material.EmissionEnergyMultiplier = emissionBoost;
-                }
-            }
-
-            bool showShield = _parryBlend > 0.15f || _parrySuccessTimer > 0f;
-            if (_parryShield != null && _shieldMat != null)
-            {
-                _parryShield.Visible = showShield;
-                if (showShield)
-                {
-                    bool successFlash = _parrySuccessTimer > 0f;
-                    float pulse = 1.0f + 0.08f * Mathf.Sin(Time.GetTicksMsec() * 0.02f);
-                    _parryShield.Scale = Vector3.One * (successFlash ? 1.50f : pulse * Mathf.Lerp(0.75f, 1.05f, _parryBlend));
-                    _shieldMat.AlbedoColor = successFlash
-                        ? new Color(1.0f, 0.92f, 0.25f, 0.58f)
-                        : new Color(0.28f, 0.92f, 1.0f, 0.26f * _parryBlend);
-                    _shieldMat.Emission = successFlash
-                        ? new Color(1.0f, 0.90f, 0.20f)
-                        : new Color(0.25f, 0.92f, 1.0f);
                 }
             }
         }
@@ -530,10 +496,10 @@ namespace Gameplay.Characters
 
         private bool HasAnim(string name) => _animPlayer != null && _animPlayer.HasAnimation(name);
 
-        private void PlayAnim(string animName, double blend, bool forceRestart)
+        private void PlayAnim(string animName, double blend, bool forceRestart, bool holdAtEnd = false)
         {
             if (_animPlayer == null || string.IsNullOrEmpty(animName) || !_animPlayer.HasAnimation(animName)) return;
-            if (!forceRestart && _currentAnim == animName && _animPlayer.IsPlaying()) return;
+            if (!forceRestart && _currentAnim == animName && (holdAtEnd || _animPlayer.IsPlaying())) return;
             _currentAnim = animName;
             _animPlayer.Play(animName, customBlend: blend);
         }

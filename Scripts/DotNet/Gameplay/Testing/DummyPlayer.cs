@@ -21,7 +21,9 @@ namespace Gameplay.Testing
             Jump = 6,
             Pointing = 7,
             Throwing = 8,
-            CombatParry = 9
+            CombatParry = 9,
+            Idle = 10,
+            Damaged = 11
         }
 
         [Export] public TeamRole Team { get; set; } = TeamRole.Guard;
@@ -300,7 +302,9 @@ namespace Gameplay.Testing
                         ShowcaseAnimMode.Jump => "[SHOWCASE]\nJump Loop\n(Heavy Arc)",
                         ShowcaseAnimMode.Pointing => "[SHOWCASE]\nPointing\n(Index Finger)",
                         ShowcaseAnimMode.Throwing => "[SHOWCASE]\nThrowing\n(Parabolic Arc)",
-                        ShowcaseAnimMode.CombatParry => "[SHOWCASE]\nCombat & Parry\n(Light / Heavy / Shield)",
+                        ShowcaseAnimMode.CombatParry => "[SHOWCASE]\nCombat & Parry\n(Light / Heavy / Parry)",
+                        ShowcaseAnimMode.Idle => "[SHOWCASE]\nIdle\n(Relaxed Stance)",
+                        ShowcaseAnimMode.Damaged => "[SHOWCASE]\nDamaged\n(Hit Stagger)",
                         _ => "[SHOWCASE]"
                     };
                 }
@@ -587,7 +591,7 @@ namespace Gameplay.Testing
                     break;
 
                 case ShowcaseAnimMode.CombatParry:
-                    if (_combat != null && _showcasePhaseTimer >= 2.1f)
+                    if (_combat != null && _showcasePhaseTimer >= 2.3f)
                     {
                         _showcasePhaseTimer = 0f;
                         _combat.ResetState();
@@ -598,6 +602,17 @@ namespace Gameplay.Testing
                             case 2: _combat.Parry(); break;
                         }
                         _showcaseCombatStep++;
+                    }
+                    break;
+
+                case ShowcaseAnimMode.Idle:
+                    break;
+
+                case ShowcaseAnimMode.Damaged:
+                    if (_combat != null && _showcasePhaseTimer >= 1.8f)
+                    {
+                        _showcasePhaseTimer = 0f;
+                        _combat.ApplyStun(1.2f);
                     }
                     break;
             }
