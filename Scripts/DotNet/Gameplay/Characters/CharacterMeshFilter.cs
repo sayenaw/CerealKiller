@@ -6,61 +6,51 @@ namespace Gameplay.Characters
     public readonly struct ArtistMaterialSlot
     {
         public readonly int SurfaceIndex;
-        public readonly Material Material;
-        public readonly ShaderMaterial CelMaterial;
-        public readonly StandardMaterial3D BlackMaterial;
+        public readonly StandardMaterial3D Material;
         public readonly ShaderMaterial OutlinePass;
         public readonly Color OriginalAlbedo;
         public readonly bool IsBlackInk;
 
         public ArtistMaterialSlot(
             int surfaceIndex,
-            Material material,
-            ShaderMaterial celMaterial,
-            StandardMaterial3D blackMaterial,
+            StandardMaterial3D material,
             ShaderMaterial outlinePass,
             Color originalAlbedo,
             bool isBlackInk)
         {
             SurfaceIndex = surfaceIndex;
             Material = material;
-            CelMaterial = celMaterial;
-            BlackMaterial = blackMaterial;
             OutlinePass = outlinePass;
             OriginalAlbedo = originalAlbedo;
             IsBlackInk = isBlackInk;
         }
 
-        public void ApplyAppearance(Color combatColor, bool hasCombatTint, float alpha, Shader opaqueCelShader, Shader fadeCelShader)
+        public void ApplyAppearance(Color combatColor, bool hasCombatTint, float alpha)
         {
+            if (Material == null) return;
             bool fading = alpha < 0.995f;
-            if (IsBlackInk && BlackMaterial != null)
+
+            if (IsBlackInk)
             {
-                BlackMaterial.Transparency = fading
+                Material.Transparency = fading
                     ? BaseMaterial3D.TransparencyEnum.Alpha
                     : BaseMaterial3D.TransparencyEnum.Disabled;
-                BlackMaterial.AlbedoColor = new Color(0.015f, 0.015f, 0.02f, alpha);
+                Material.AlbedoColor = new Color(0.015f, 0.015f, 0.02f, alpha);
                 return;
             }
 
-            if (CelMaterial != null)
-            {
-                Shader targetShader = fading ? fadeCelShader : opaqueCelShader;
-                if (targetShader != null && CelMaterial.Shader != targetShader)
-                {
-                    CelMaterial.Shader = targetShader;
-                }
-                // Detach outline NextPass while fading in HideSpot so no ghost outline floats over smoke
-                CelMaterial.NextPass = fading ? null : OutlinePass;
+            // Detach outline NextPass while fading in HideSpot so no ghost outline floats over smoke
+            Material.NextPass = fading ? null : OutlinePass;
+            Material.Transparency = fading
+                ? BaseMaterial3D.TransparencyEnum.Alpha
+                : BaseMaterial3D.TransparencyEnum.Disabled;
 
-                Color tinted = hasCombatTint ? OriginalAlbedo.Lerp(combatColor, 0.48f) : OriginalAlbedo;
-                CelMaterial.SetShaderParameter("albedo_color", new Color(tinted.R, tinted.G, tinted.B, 1.0f));
-                CelMaterial.SetShaderParameter("emission_color", hasCombatTint ? new Vector3(combatColor.R, combatColor.G, combatColor.B) : new Vector3(OriginalAlbedo.R, OriginalAlbedo.G, OriginalAlbedo.B));
-                CelMaterial.SetShaderParameter("emission_strength", hasCombatTint ? 0.30f : 0.04f);
-                if (fading)
-                {
-                    CelMaterial.SetShaderParameter("alpha_fade", alpha);
-                }
+            Color tinted = hasCombatTint ? OriginalAlbedo.Lerp(combatColor, 0.48f) : OriginalAlbedo;
+            Material.AlbedoColor = new Color(tinted.R, tinted.G, tinted.B, alpha);
+            if (Material.EmissionEnabled)
+            {
+                Material.Emission = hasCombatTint ? combatColor : OriginalAlbedo;
+                Material.EmissionEnergyMultiplier = hasCombatTint ? 0.30f : 0.05f;
             }
         }
     }
@@ -68,12 +58,8 @@ namespace Gameplay.Characters
     public static class CharacterMeshFilter
     {
         private static readonly Dictionary<string, ArrayMesh> _meshCache = new();
-        private static Shader _celShader;
-        private static Shader _celFadeShader;
         private static Shader _outlineShader;
 
-        public static Shader OpaqueCelShader => _celShader ??= ResourceLoader.Load<Shader>("res://Scripts/Shaders/CelShading.gdshader");
-        public static Shader FadeCelShader => _celFadeShader ??= ResourceLoader.Load<Shader>("res://Scripts/Shaders/CelShadingFade.gdshader");
         public static Shader OutlineShader => _outlineShader ??= ResourceLoader.Load<Shader>("res://Scripts/Shaders/CelOutline.gdshader");
 
         public static List<ArtistMaterialSlot> ConvertArtistMaterials(MeshInstance3D meshInst, ArrayMesh sourceMesh, bool allowShaderOutline = true)
@@ -84,7 +70,7 @@ namespace Gameplay.Characters
             int surfCount = sourceMesh.GetSurfaceCount();
 
             // Pre-scan 'Black' triangle count: Sibil/Abroo already carry an ~8.5k-tri baked Solidify outline shell + black eyes,
-            // while Girl/Boy only carry eyes/details (< 700 tris) and need an inverted-hull CelOutline NextPass.
+            // while Girl/Boy only carry eyes/details (< 700 tris) and get an inverted-hull CelOutline NextPass.
             int blackTriCount = 0;
             for (int s = 0; s < surfCount; s++)
             {
@@ -96,8 +82,6 @@ namespace Gameplay.Characters
                 }
             }
             bool needsShaderOutline = allowShaderOutline && blackTriCount < 2500;
-
-            Shader cel = OpaqueCelShader;
             Shader outline = needsShaderOutline ? OutlineShader : null;
 
             for (int s = 0; s < surfCount; s++)
@@ -119,66 +103,47 @@ namespace Gameplay.Characters
                         Transparency = BaseMaterial3D.TransparencyEnum.Disabled
                     };
                     meshInst.SetSurfaceOverrideMaterial(s, blackMat);
-                    result.Add(new ArtistMaterialSlot(s, blackMat, null, blackMat, null, blackMat.AlbedoColor, isBlackInk: true));
+                    result.Add(new ArtistMaterialSlot(s, blackMat, null, blackMat.AlbedoColor, isBlackInk: true));
                     continue;
                 }
 
-                // Extract true painted color from emissiveFactor when glTF left baseColorFactor near-black
-                StandardMaterial3D origStd = rawMat as StandardMaterial3D;
-                Color baseCol = origStd != null ? origStd.AlbedoColor : new Color(0.85f, 0.85f, 0.85f, 1.0f);
-                bool albedoNearBlack = baseCol.R < 0.03f && baseCol.G < 0.03f && baseCol.B < 0.03f;
+                // Revert to soft matte StandardMaterial3D shading (no glossy cel shader!)
+                StandardMaterial3D std = rawMat is StandardMaterial3D origStd
+                    ? (StandardMaterial3D)origStd.Duplicate()
+                    : new StandardMaterial3D();
 
-                if (albedoNearBlack && origStd != null && origStd.EmissionEnabled)
+                Color baseCol = std.AlbedoColor;
+                bool albedoNearBlack = baseCol.R < 0.03f && baseCol.G < 0.03f && baseCol.B < 0.03f;
+                if (albedoNearBlack && std.EmissionEnabled)
                 {
-                    Color em = origStd.Emission;
+                    Color em = std.Emission;
                     if (em.R > 0.01f || em.G > 0.01f || em.B > 0.01f)
                     {
                         baseCol = new Color(em.R, em.G, em.B, 1.0f);
                     }
                 }
 
-                if (cel != null)
+                ShaderMaterial outlinePass = null;
+                if (outline != null)
                 {
-                    ShaderMaterial outlinePass = null;
-                    if (outline != null)
-                    {
-                        outlinePass = new ShaderMaterial { Shader = outline };
-                        outlinePass.SetShaderParameter("outline_color", new Color(0.015f, 0.015f, 0.02f, 1.0f));
-                        outlinePass.SetShaderParameter("outline_width", 0.0038f);
-                    }
-
-                    var celMat = new ShaderMaterial { Shader = cel, NextPass = outlinePass };
-                    celMat.SetShaderParameter("albedo_color", new Color(baseCol.R, baseCol.G, baseCol.B, 1.0f));
-                    if (origStd != null && origStd.AlbedoTexture != null)
-                    {
-                        celMat.SetShaderParameter("use_texture", true);
-                        celMat.SetShaderParameter("albedo_texture", origStd.AlbedoTexture);
-                    }
-                    else
-                    {
-                        celMat.SetShaderParameter("use_texture", false);
-                    }
-                    celMat.SetShaderParameter("emission_color", new Vector3(baseCol.R, baseCol.G, baseCol.B));
-                    celMat.SetShaderParameter("emission_strength", 0.04f);
-                    celMat.SetShaderParameter("shadow_threshold", 0.06f);
-                    celMat.SetShaderParameter("mid_threshold", 0.52f);
-                    celMat.SetShaderParameter("band_smoothness", 0.04f);
-                    celMat.SetShaderParameter("shadow_tint", new Color(0.45f, 0.43f, 0.56f));
-                    celMat.SetShaderParameter("specular_strength", 0.14f);
-                    celMat.SetShaderParameter("rim_strength", 0.22f);
-                    celMat.SetShaderParameter("rim_threshold", 0.65f);
-
-                    meshInst.SetSurfaceOverrideMaterial(s, celMat);
-                    result.Add(new ArtistMaterialSlot(s, celMat, celMat, null, outlinePass, baseCol, isBlackInk: false));
+                    outlinePass = new ShaderMaterial { Shader = outline };
+                    outlinePass.SetShaderParameter("outline_color", new Color(0.015f, 0.015f, 0.02f, 1.0f));
+                    outlinePass.SetShaderParameter("outline_width", 0.0038f);
                 }
-                else
-                {
-                    StandardMaterial3D fallback = origStd != null ? (StandardMaterial3D)origStd.Duplicate() : new StandardMaterial3D();
-                    fallback.AlbedoColor = baseCol;
-                    fallback.CullMode = BaseMaterial3D.CullModeEnum.Back;
-                    meshInst.SetSurfaceOverrideMaterial(s, fallback);
-                    result.Add(new ArtistMaterialSlot(s, fallback, null, null, null, baseCol, isBlackInk: false));
-                }
+
+                std.AlbedoColor = baseCol;
+                std.Roughness = 0.72f;
+                std.Metallic = 0.0f;
+                std.MetallicSpecular = 0.15f;
+                std.EmissionEnabled = true;
+                std.Emission = baseCol;
+                std.EmissionEnergyMultiplier = 0.05f;
+                std.CullMode = BaseMaterial3D.CullModeEnum.Back;
+                std.Transparency = BaseMaterial3D.TransparencyEnum.Disabled;
+                std.NextPass = outlinePass;
+
+                meshInst.SetSurfaceOverrideMaterial(s, std);
+                result.Add(new ArtistMaterialSlot(s, std, outlinePass, baseCol, isBlackInk: false));
             }
 
             return result;

@@ -245,6 +245,14 @@ namespace Gameplay.UI
             };
             btnStack.AddChild(devBtn);
 
+            var introBtn = CreateButton("Watch Intro", SoftOat, TextCocoa, new Vector2(0f, 36f), 16);
+            introBtn.Pressed += () =>
+            {
+                NetworkManager.Instance?.Disconnect();
+                GetTree().ChangeSceneToFile("res://Scenes/IntroCutscene.tscn");
+            };
+            btnStack.AddChild(introBtn);
+
             var quitBtn = CreateButton("Quit", SoftOat, TextMocha, new Vector2(0f, 36f), 16);
             quitBtn.Pressed += () => GetTree().Quit();
             btnStack.AddChild(quitBtn);

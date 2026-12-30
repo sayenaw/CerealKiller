@@ -324,7 +324,9 @@ namespace Gameplay.Testing
                         ShowcaseAnimMode.Throwing => "[SHOWCASE]\nThrowing\n(Parabolic Arc)",
                         ShowcaseAnimMode.CombatParry => "[SHOWCASE]\nCombat & Parry\n(Light / Heavy / Parry)",
                         ShowcaseAnimMode.Idle => "[SHOWCASE]\nIdle\n(Relaxed Stance)",
-                        ShowcaseAnimMode.Damaged => "[SHOWCASE]\nDamaged\n(Hit Stagger)",
+                        ShowcaseAnimMode.Damaged => Team == TeamRole.Kid
+                            ? "[SHOWCASE]\nStunned\n(Parried Stagger)"
+                            : "[SHOWCASE]\nDamaged\n(Hit Stagger)",
                         ShowcaseAnimMode.HoldingCereal => "[SHOWCASE]\nHolding Cereal\n(Idle Carry)",
                         ShowcaseAnimMode.HoldingCerealWalk => "[SHOWCASE]\nHolding Cereal\n(Walk / Jog)",
                         ShowcaseAnimMode.HoldingCerealRun => "[SHOWCASE]\nHolding Cereal\n(Sprint)",
@@ -635,10 +637,10 @@ namespace Gameplay.Testing
                     break;
 
                 case ShowcaseAnimMode.Damaged:
-                    if (_combat != null && _showcasePhaseTimer >= 1.8f)
+                    if (_combat != null && _showcasePhaseTimer >= 2.75f)
                     {
                         _showcasePhaseTimer = 0f;
-                        _combat.ApplyStun(1.2f);
+                        _combat.ApplyStun(2.25f);
                     }
                     break;
 

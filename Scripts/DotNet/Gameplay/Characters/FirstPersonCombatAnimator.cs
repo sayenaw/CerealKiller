@@ -278,7 +278,7 @@ namespace Gameplay.Characters
                 {
                     var a = _animPlayer.GetAnimation(animName);
                     if (a == null) continue;
-                    if (animName is "Parry" or "Punch" or "Kick" or "Damaged" or "Jump")
+                    if (animName is "Parry" or "Punch" or "Kick" or "Damaged" or "Stunned" or "Jump")
                     {
                         a.LoopMode = Animation.LoopModeEnum.None;
                     }
@@ -439,7 +439,7 @@ namespace Gameplay.Characters
 
             if (isStunned)
             {
-                targetAnim = HasAnim("Damaged") ? "Damaged" : "Idle";
+                targetAnim = HasAnim("Stunned") ? "Stunned" : (HasAnim("Damaged") ? "Damaged" : "Idle");
                 float wob = Mathf.Sin(Time.GetTicksMsec() * 0.026f) * 0.03f;
                 targetPos += new Vector3(wob, -0.06f, 0.04f);
                 tintColor = new Color(1.0f, 0.92f, 0.18f);
@@ -556,16 +556,14 @@ namespace Gameplay.Characters
             _armsRoot.Position = _armsRoot.Position.Lerp(targetPos, lerpT);
             _armsRoot.Rotation = _armsRoot.Rotation.Lerp(targetRot, lerpT);
 
-            // Preserve real artist colors (cel-shaded + jet-black details) normally, blend combat feedback tints cleanly
+            // Preserve real matte artist colors & jet-black details, blend combat feedback tints cleanly
             bool hasTint = tintAmount > 0.01f;
-            Shader opaqueCel = CharacterMeshFilter.OpaqueCelShader;
-            Shader fadeCel = CharacterMeshFilter.FadeCelShader;
             for (int i = 0; i < _matSlots.Count; i++)
             {
-                _matSlots[i].ApplyAppearance(tintColor, hasTint, 1.0f, opaqueCel, fadeCel);
-                if (!hasTint && _matSlots[i].CelMaterial != null)
+                _matSlots[i].ApplyAppearance(tintColor, hasTint, 1.0f);
+                if (!hasTint && !_matSlots[i].IsBlackInk && _matSlots[i].Material != null)
                 {
-                    _matSlots[i].CelMaterial.SetShaderParameter("emission_strength", emissionBoost);
+                    _matSlots[i].Material.EmissionEnergyMultiplier = emissionBoost;
                 }
             }
 

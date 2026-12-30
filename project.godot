@@ -17,7 +17,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 config/name="CerealKiller"
 config/version="0.1"
 config/tags=PackedStringArray("3d", "action", "stealth", "multiplayer", "advergame")
-run/main_scene="res://Scenes/StartMenu.tscn"
+run/main_scene="res://Scenes/IntroCutscene.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 run/max_fps=144
 

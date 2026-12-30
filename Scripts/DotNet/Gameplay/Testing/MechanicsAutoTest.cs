@@ -542,9 +542,9 @@ namespace Gameplay.Testing
                 }
             }
             sgInst?.Free();
-            AssertTrue(kidShowcaseCount == 16 && kidHasHoldCereal && kidHoldModes == 6
+            AssertTrue(kidShowcaseCount == 17 && kidHasHoldCereal && kidHoldModes == 6
                 && guardShowcaseCount == 12 && guardHasHoldCereal && guardHoldModes == 4,
-                $"Separate showcase arenas valid (Kids={kidShowcaseCount}/16 hold={kidHoldModes}, Guards={guardShowcaseCount}/12 hold={guardHoldModes})");
+                $"Separate showcase arenas valid (Kids={kidShowcaseCount}/17 hold={kidHoldModes}, Guards={guardShowcaseCount}/12 hold={guardHoldModes})");
 
             // 24b. Elegant FP-only parry ring + FPS-only stun effect present; 3P stays ring-free; Parry/Jump non-looping
             AssertTrue(kidHands != null && kidHands.GetNodeOrNull("ParryRingRoot/ParryShieldRing") != null
@@ -703,9 +703,29 @@ namespace Gameplay.Testing
             AssertTrue(enhCams == 6 && enhHides == 8 && enhPipes >= 30,
                 $"MainFactoryLevel_Enhanced valid (cams={enhCams}, hideSpots={enhHides}, pipes={enhPipes})");
 
-            // 28. New multiplayer StartMenu, MultiplayerLobby, SpectatorCamera & Dead Guard CRT Overwatch
+            // 28. IntroCutscene startup, StartMenu, MultiplayerLobby, SpectatorCamera & Dead Guard CRT Overwatch
             string mainSceneCfg = ProjectSettings.GetSetting("application/run/main_scene", "").AsString();
-            AssertTrue(mainSceneCfg == "res://Scenes/StartMenu.tscn", $"Startup scene is StartMenu.tscn ({mainSceneCfg})");
+            AssertTrue(mainSceneCfg == "res://Scenes/IntroCutscene.tscn", $"Startup scene is IntroCutscene.tscn ({mainSceneCfg})");
+
+            var introScene = ResourceLoader.Load<PackedScene>("res://Scenes/IntroCutscene.tscn");
+            var introInst = introScene?.Instantiate();
+            var introSpot = introInst?.GetNodeOrNull<SpotLight3D>("HeroSpotlight");
+            AssertTrue(introInst is Gameplay.UI.IntroCutscene, "IntroCutscene.tscn instantiates IntroCutscene cleanly");
+            if (introInst != null)
+            {
+                arena.AddChild(introInst);
+                await WaitFrames(1);
+                var sp = introInst.GetNodeOrNull<SpotLight3D>("HeroSpotlight");
+                var beam = introInst.GetNodeOrNull<MeshInstance3D>("VolumetricBeam");
+                var box = introInst.GetNodeOrNull<Node3D>("SacredCerealRoot/CerealBoxVisual");
+                AssertTrue(sp != null && Mathf.IsZeroApprox(sp.LightEnergy) && beam != null && !beam.Visible && box != null,
+                    "IntroCutscene starts completely pitch black with hidden beam & sacred cereal box");
+                introInst.QueueFree();
+            }
+            AssertTrue(FileAccess.FileExists("res://Assets/Audio/Music/cereal_reveal_dramatic.mp3")
+                || FileAccess.FileExists("res://Assets/Audio/Music/cereal_reveal_dramatic.ogg")
+                || FileAccess.FileExists("res://Assets/Audio/Music/cereal_reveal_dramatic.wav"),
+                "IntroCutscene dramatic CC0 music file present");
 
             var startMenuScene = ResourceLoader.Load<PackedScene>("res://Scenes/StartMenu.tscn");
             var startMenuInst = startMenuScene?.Instantiate();
@@ -758,24 +778,21 @@ namespace Gameplay.Testing
             }
             AssertTrue(allOfficeExist, $"All {officeGlbs.Length} Grab3D Cozy Office GLBs (incl. school-locker.glb) installed");
 
-            AssertTrue(ResourceLoader.Exists("res://Scripts/Shaders/CelShading.gdshader")
-                && ResourceLoader.Exists("res://Scripts/Shaders/CelShadingFade.gdshader")
-                && ResourceLoader.Exists("res://Scripts/Shaders/CelOutline.gdshader"),
-                "Cel shading & outline shaders present");
-            AssertTrue(CelShadingApplier.LastConvertedCount > 0,
-                $"CelShadingApplier converted environment materials ({CelShadingApplier.LastConvertedCount})");
+            // Cel shading reverted on environment & characters; matte StandardMaterial3D + jet-black eyes/outlines preserved!
+            AssertTrue(CelShadingApplier.LastConvertedCount == 0,
+                $"Environment reverted to standard shading (celConverted={CelShadingApplier.LastConvertedCount})");
 
-            // Check Girl dummy has CelShading shader, CelOutline NextPass, and jet-black eyes ('Black' surface)
+            // Check Girl dummy uses matte StandardMaterial3D + CelOutline NextPass + jet-black eyes + new 'Stunned' animation!
             var girlMesh = FindFirstOfType<MeshInstance3D>(girlVisual);
-            bool girlCel = false, girlOutline = false, girlBlackEyes = false;
+            bool girlMatteStd = false, girlOutline = false, girlBlackEyes = false;
             if (girlMesh?.Mesh != null)
             {
                 for (int s = 0; s < girlMesh.Mesh.GetSurfaceCount(); s++)
                 {
                     Material ov = girlMesh.GetSurfaceOverrideMaterial(s);
-                    if (ov is ShaderMaterial sm && sm.Shader != null && sm.Shader.ResourcePath.EndsWith("CelShading.gdshader"))
+                    if (ov is StandardMaterial3D sm && sm.ShadingMode != BaseMaterial3D.ShadingModeEnum.Unshaded)
                     {
-                        girlCel = true;
+                        if (sm.Roughness >= 0.65f) girlMatteStd = true;
                         if (sm.NextPass is ShaderMaterial om && om.Shader != null && om.Shader.ResourcePath.EndsWith("CelOutline.gdshader"))
                             girlOutline = true;
                     }
@@ -785,10 +802,14 @@ namespace Gameplay.Testing
                     }
                 }
             }
-            AssertTrue(girlCel && girlOutline && girlBlackEyes,
-                $"Girl uses CelShading + CelOutline + jet-black eyes (cel={girlCel}, outline={girlOutline}, black={girlBlackEyes})");
+            AssertTrue(girlMatteStd && girlOutline && girlBlackEyes,
+                $"Girl uses matte StandardMaterial3D + CelOutline + jet-black eyes (matte={girlMatteStd}, outline={girlOutline}, black={girlBlackEyes})");
 
-            // Check Sibil dummy has jet-black Solidify outline + black eyes (NO double shader outline!)
+            AssertTrue(girlVisual != null && girlVisual.HasAnimation("Stunned")
+                && kidPassiveVis != null && kidPassiveVis.HasAnimation("Stunned"),
+                "Girl.glb and Boy.glb both contain new 'Stunned' animation");
+
+            // Check Sibil dummy has matte StandardMaterial3D + jet-black Solidify outline + black eyes (NO double shader outline!)
             var sibilMesh = FindFirstOfType<MeshInstance3D>(guardAggVis);
             bool sibilBlack = false, sibilNoDoubleOutline = true;
             if (sibilMesh?.Mesh != null)
@@ -798,7 +819,7 @@ namespace Gameplay.Testing
                     Material ov = sibilMesh.GetSurfaceOverrideMaterial(s);
                     if (ov is StandardMaterial3D bm && bm.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded && bm.AlbedoColor.R < 0.05f)
                         sibilBlack = true;
-                    if (ov is ShaderMaterial sm && sm.NextPass != null)
+                    else if (ov is StandardMaterial3D sm && sm.NextPass != null)
                         sibilNoDoubleOutline = false;
                 }
             }

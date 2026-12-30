@@ -178,6 +178,10 @@ namespace Gameplay.Characters
                 {
                     _animPlayer.GetAnimation("Idle").LoopMode = Animation.LoopModeEnum.Linear;
                 }
+                if (_animPlayer.HasAnimation("Stunned"))
+                {
+                    _animPlayer.GetAnimation("Stunned").LoopMode = Animation.LoopModeEnum.None;
+                }
             }
 
             CacheCerealHoldUpperPose();
@@ -550,8 +554,6 @@ namespace Gameplay.Characters
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off;
 
-            Shader opaqueCel = CharacterMeshFilter.OpaqueCelShader;
-            Shader fadeCel = CharacterMeshFilter.FadeCelShader;
             for (int i = 0; i < _meshes.Count; i++)
             {
                 _meshes[i].Visible = show;
@@ -561,7 +563,7 @@ namespace Gameplay.Characters
                 var slots = _materialSlots[i];
                 for (int s = 0; s < slots.Count; s++)
                 {
-                    slots[s].ApplyAppearance(color, hasCombatTint, alpha, opaqueCel, fadeCel);
+                    slots[s].ApplyAppearance(color, hasCombatTint, alpha);
                 }
             }
         }
@@ -881,7 +883,7 @@ namespace Gameplay.Characters
 
             if (melee != null && melee.IsStunned)
             {
-                targetAnim = PickAnim("Damaged", "Hit_Chest", "Idle");
+                targetAnim = PickAnim("Stunned", "Damaged", "Hit_Chest", "Idle");
                 isOneShot = _currentAnim != targetAnim;
                 holdAtEnd = true;
                 blend = 0.05;
