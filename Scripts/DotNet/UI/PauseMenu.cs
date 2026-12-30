@@ -22,6 +22,7 @@ namespace Gameplay.UI
         private Control _root;
         private PanelContainer _mainCard;
         private SettingsPanel _settingsPanel;
+        private SteamInvitePopup _invitePopup;
         private Label _teamBadge;
         private HBoxContainer _teamRow;
         private Button _kidBtn;
@@ -169,7 +170,7 @@ namespace Gameplay.UI
 
             var inviteBtn = CreateButton("Invite Steam Friend", AccentSky, Colors.White, new Vector2(180f, 40f), 16);
             inviteBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            inviteBtn.Pressed += () => NetworkManager.Instance?.Steam?.OpenInviteOverlay();
+            inviteBtn.Pressed += () => _invitePopup?.Open();
             _steamRow.AddChild(inviteBtn);
 
             _copyLobbyBtn = CreateButton("Copy Lobby ID", SoftOat, TextCocoa, new Vector2(160f, 40f), 16);
@@ -227,6 +228,9 @@ namespace Gameplay.UI
             _settingsPanel = new SettingsPanel { Visible = false };
             _settingsPanel.Closed += () => { if (_mainCard != null) _mainCard.Visible = true; };
             center.AddChild(_settingsPanel);
+
+            _invitePopup = new SteamInvitePopup { Name = "SteamInvitePopup" };
+            AddChild(_invitePopup);
         }
 
         private Button CreateButton(string text, Color bgColor, Color fgColor, Vector2 minSize, int fontSize)
@@ -272,6 +276,13 @@ namespace Gameplay.UI
         {
             if (@event is InputEventKey keyEvent && keyEvent.Pressed && !keyEvent.Echo && keyEvent.Keycode == Key.Escape)
             {
+                if (_invitePopup != null && _invitePopup.IsPopupOpen)
+                {
+                    _invitePopup.Close();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+
                 if (MatchManager.IsRoundOver || MatchManager.IsOpeningCutscene) return;
 
                 if (IsOpen) CloseMenu();

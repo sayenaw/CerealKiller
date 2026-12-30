@@ -20,6 +20,16 @@ namespace Gameplay.Multiplayer.Steam
         public string MapDisplayName => "Main Factory";
     }
 
+    public sealed class SteamFriendEntry
+    {
+        public ulong SteamId { get; init; }
+        public string Name { get; init; } = "Friend";
+        public bool IsPlayingThisGame { get; init; }
+        public bool IsOnline { get; init; }
+        public string StatusText { get; init; } = "Offline";
+        public int SortRank { get; init; }
+    }
+
     public sealed class SteamService
     {
         public const uint DefaultAppId = 480;
@@ -27,6 +37,7 @@ namespace Gameplay.Multiplayer.Steam
 
         public bool IsAvailable { get; private set; }
         public bool IsInitialized { get; private set; }
+        public bool IsOverlayEnabled => IsAvailable && SteamClient.IsValid && SteamUtils.IsOverlayEnabled;
         public string StatusMessage { get; private set; } = "Steam not initialized.";
         public uint ActiveAppId { get; private set; } = DefaultAppId;
         public Lobby? CurrentLobby { get; private set; }
@@ -151,6 +162,7 @@ namespace Gameplay.Multiplayer.Steam
                 lobby.SetJoinable(true);
                 lobby.SetData("game", LobbyGameTag);
                 lobby.SetData("host_name", SteamClient.Name);
+                lobby.SetData("host_steam_id", SteamClient.SteamId.Value.ToString());
                 lobby.SetData("map", string.IsNullOrEmpty(mapPath) ? "res://Scenes/MainFactoryLevel.tscn" : mapPath);
                 lobby.SetData("dummies", includeDummies ? "1" : "0");
 
@@ -279,11 +291,148 @@ namespace Gameplay.Multiplayer.Steam
             CurrentLobby = null;
         }
 
+        public async Task EnsureRelayReadyAsync(float timeoutSeconds = 3.5f)
+        {
+            if (!EnsureAvailable()) return;
+
+            try
+            {
+                SteamNetworkingUtils.InitRelayNetworkAccess();
+            }
+            catch (Exception ex)
+            {
+                GD.PushWarning($"[SteamService] InitRelayNetworkAccess warning: {ex.Message}");
+                return;
+            }
+
+            double deadline = Time.GetTicksMsec() / 1000.0 + Math.Max(0.2f, timeoutSeconds);
+            while (Time.GetTicksMsec() / 1000.0 < deadline && IsAvailable && SteamClient.IsValid)
+            {
+                SteamNetworkingAvailability status = SteamNetworkingUtils.Status;
+                if (status == SteamNetworkingAvailability.Current ||
+                    status == SteamNetworkingAvailability.Failed ||
+                    status == SteamNetworkingAvailability.CannotTry)
+                {
+                    GD.Print($"[SteamService] SDR relay status: {status}");
+                    return;
+                }
+
+                try { SteamClient.RunCallbacks(); } catch { }
+                await Task.Delay(50);
+            }
+
+            GD.Print($"[SteamService] SDR relay warmup finished (status={SteamNetworkingUtils.Status}).");
+        }
+
+        public List<SteamFriendEntry> GetSteamFriends()
+        {
+            var list = new List<SteamFriendEntry>();
+            if (!IsAvailable || !SteamClient.IsValid) return list;
+
+            try
+            {
+                foreach (Friend f in SteamFriends.GetFriends())
+                {
+                    if (f.Id.Value == 0) continue;
+
+                    bool playingThis = false;
+                    string statusText;
+                    int rank;
+
+                    bool isOnline = f.IsOnline ||
+                        (f.State != FriendState.Offline && f.State != FriendState.Invisible);
+
+                    if (f.IsPlayingThisGame)
+                    {
+                        playingThis = true;
+                        statusText = "Playing CerealKiller";
+                        rank = 0;
+                    }
+                    else if (f.GameInfo.HasValue)
+                    {
+                        statusText = "In-Game (Other)";
+                        rank = 1;
+                    }
+                    else if (f.State == FriendState.Online || f.State == FriendState.LookingToPlay || f.State == FriendState.LookingToTrade)
+                    {
+                        statusText = "Online";
+                        rank = 2;
+                    }
+                    else if (f.State == FriendState.Away || f.State == FriendState.Busy || f.State == FriendState.Snooze)
+                    {
+                        statusText = f.State.ToString();
+                        rank = 3;
+                    }
+                    else
+                    {
+                        statusText = "Offline";
+                        rank = 4;
+                    }
+
+                    string display = string.IsNullOrWhiteSpace(f.Name) ? f.Id.Value.ToString() : f.Name;
+                    list.Add(new SteamFriendEntry
+                    {
+                        SteamId = f.Id.Value,
+                        Name = display,
+                        IsPlayingThisGame = playingThis,
+                        IsOnline = isOnline,
+                        StatusText = statusText,
+                        SortRank = rank
+                    });
+                }
+
+                list.Sort((a, b) =>
+                {
+                    int cmp = a.SortRank.CompareTo(b.SortRank);
+                    if (cmp != 0) return cmp;
+                    return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+                });
+            }
+            catch (Exception ex)
+            {
+                GD.PushWarning($"[SteamService] GetSteamFriends error: {ex.Message}");
+            }
+
+            return list;
+        }
+
+        public bool InviteFriendToCurrentLobby(ulong friendSteamId, string friendName = "")
+        {
+            if (!EnsureAvailable() || !CurrentLobby.HasValue)
+            {
+                SetStatus("Host a Steam lobby first to invite friends.");
+                return false;
+            }
+
+            if (friendSteamId == 0) return false;
+
+            try
+            {
+                bool ok = CurrentLobby.Value.InviteFriend((SteamId)friendSteamId);
+                string who = string.IsNullOrWhiteSpace(friendName) ? friendSteamId.ToString() : friendName;
+                SetStatus(ok
+                    ? $"Sent Steam invite to {who}!"
+                    : $"Could not invite {who} — share Lobby ID {CurrentLobby.Value.Id.Value}.");
+                return ok;
+            }
+            catch (Exception ex)
+            {
+                SetStatus($"Invite error: {ex.Message}");
+                return false;
+            }
+        }
+
         public bool OpenInviteOverlay()
         {
             if (!EnsureAvailable() || !CurrentLobby.HasValue)
             {
                 SetStatus("Host a Steam lobby first to invite friends.");
+                return false;
+            }
+
+            if (!IsOverlayEnabled)
+            {
+                SetStatus("Steam Overlay is disabled (not launched from Steam) — use the built-in friend list!");
                 return false;
             }
 

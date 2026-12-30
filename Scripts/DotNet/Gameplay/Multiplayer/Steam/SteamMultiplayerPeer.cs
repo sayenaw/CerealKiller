@@ -10,6 +10,8 @@ namespace Gameplay.Multiplayer.Steam
     {
         private const int MaxPacketBytes = 512 * 1024;
         private const int HostPeerId = 1;
+        private const double ClientHelloRetrySec = 0.45;
+        private const double ClientConnectTimeoutSec = 15.0;
 
         private bool _isActive;
         private bool _isServer;
@@ -23,6 +25,8 @@ namespace Gameplay.Multiplayer.Steam
         private CerealSteamSocketManager _socketManager;
         private CerealSteamConnectionManager _connectionManager;
         private SteamConnection _serverConnection;
+        private double _connectStartedSec;
+        private double _nextHelloRetrySec;
 
         private readonly Dictionary<uint, SteamConnection> _pendingByConnId = new();
         private readonly Dictionary<int, SteamConnection> _peerIdToConnection = new();
@@ -88,6 +92,8 @@ namespace Gameplay.Multiplayer.Steam
                 _isServer = false;
                 _uniqueId = peerId;
                 _connectionStatus = ConnectionStatus.Connecting;
+                _connectStartedSec = Time.GetTicksMsec() / 1000.0;
+                _nextHelloRetrySec = _connectStartedSec + ClientHelloRetrySec;
                 _isActive = true;
                 GD.Print($"[SteamMultiplayerPeer] Connecting to host {hostSteamId} (local SteamId {selfSteamId}, PeerId {_uniqueId})...");
                 return Error.Ok;
@@ -111,6 +117,7 @@ namespace Gameplay.Multiplayer.Steam
             if (!_isActive || pBuffer == null || pBuffer.Length == 0) return Error.Unconfigured;
             if (pBuffer.Length > MaxPacketBytes) return Error.OutOfMemory;
 
+            byte[] framed = SteamWireCodec.EncodeData(_transferChannel, _transferMode, pBuffer);
             SendType sendType = SteamTransferHelper.ToSteamSendType(_transferMode);
 
             if (!_isServer)
@@ -120,7 +127,7 @@ namespace Gameplay.Multiplayer.Steam
                     return Error.Unavailable;
                 }
 
-                Result res = _serverConnection.Send(pBuffer, sendType, _transferChannel);
+                Result res = _serverConnection.Send(framed, sendType);
                 return res == Result.OK ? Error.Ok : Error.Failed;
             }
 
@@ -129,7 +136,7 @@ namespace Gameplay.Multiplayer.Steam
             {
                 foreach (var kv in _peerIdToConnection)
                 {
-                    kv.Value.Send(pBuffer, sendType, _transferChannel);
+                    kv.Value.Send(framed, sendType);
                 }
                 return Error.Ok;
             }
@@ -140,69 +147,30 @@ namespace Gameplay.Multiplayer.Steam
                 foreach (var kv in _peerIdToConnection)
                 {
                     if (kv.Key == excludePeerId) continue;
-                    kv.Value.Send(pBuffer, sendType, _transferChannel);
+                    kv.Value.Send(framed, sendType);
                 }
                 return Error.Ok;
             }
 
             if (_peerIdToConnection.TryGetValue(_targetPeer, out SteamConnection targetConn))
             {
-                Result res = targetConn.Send(pBuffer, sendType, _transferChannel);
+                Result res = targetConn.Send(framed, sendType);
                 return res == Result.OK ? Error.Ok : Error.Failed;
             }
 
             return Error.DoesNotExist;
         }
 
-        public override int _GetAvailablePacketCount()
-        {
-            return _incomingPackets.Count;
-        }
-
-        public override int _GetMaxPacketSize()
-        {
-            return MaxPacketBytes;
-        }
-
-        public override int _GetPacketPeer()
-        {
-            return _incomingPackets.Count > 0 ? _incomingPackets.Peek().SenderPeerId : HostPeerId;
-        }
-
-        public override int _GetPacketChannel()
-        {
-            return _incomingPackets.Count > 0 ? _incomingPackets.Peek().Channel : 0;
-        }
-
-        public override TransferModeEnum _GetPacketMode()
-        {
-            return _incomingPackets.Count > 0 ? _incomingPackets.Peek().TransferMode : TransferModeEnum.Reliable;
-        }
-
-        public override void _SetTransferChannel(int pChannel)
-        {
-            _transferChannel = Math.Max(0, pChannel);
-        }
-
-        public override int _GetTransferChannel()
-        {
-            return _transferChannel;
-        }
-
-        public override void _SetTransferMode(TransferModeEnum pMode)
-        {
-            _transferMode = pMode;
-        }
-
-        public override TransferModeEnum _GetTransferMode()
-        {
-            return _transferMode;
-        }
-
-        public override void _SetTargetPeer(int pPeer)
-        {
-            _targetPeer = pPeer;
-        }
+        public override int _GetAvailablePacketCount() => _incomingPackets.Count;
+        public override int _GetMaxPacketSize() => MaxPacketBytes;
+        public override int _GetPacketPeer() => _incomingPackets.Count > 0 ? _incomingPackets.Peek().SenderPeerId : HostPeerId;
+        public override int _GetPacketChannel() => _incomingPackets.Count > 0 ? _incomingPackets.Peek().Channel : 0;
+        public override TransferModeEnum _GetPacketMode() => _incomingPackets.Count > 0 ? _incomingPackets.Peek().TransferMode : TransferModeEnum.Reliable;
+        public override void _SetTransferChannel(int pChannel) => _transferChannel = Math.Max(0, pChannel);
+        public override int _GetTransferChannel() => _transferChannel;
+        public override void _SetTransferMode(TransferModeEnum pMode) => _transferMode = pMode;
+        public override TransferModeEnum _GetTransferMode() => _transferMode;
+        public override void _SetTargetPeer(int pPeer) => _targetPeer = pPeer;
 
         public override void _SetRefuseNewConnections(bool pEnable)
         {
@@ -210,40 +178,23 @@ namespace Gameplay.Multiplayer.Steam
             if (_socketManager != null) _socketManager.RefuseNewConnections = pEnable;
         }
 
-        public override bool _IsRefusingNewConnections()
-        {
-            return _refuseNewConnections;
-        }
-
-        public override bool _IsServer()
-        {
-            return _isServer;
-        }
-
-        public override bool _IsServerRelaySupported()
-        {
-            return true;
-        }
+        public override bool _IsRefusingNewConnections() => _refuseNewConnections;
+        public override bool _IsServer() => _isServer;
+        public override bool _IsServerRelaySupported() => true;
 
         public override void _Poll()
         {
             if (!_isActive) return;
 
-            if (_isServer)
-            {
-                PollHost();
-            }
-            else
-            {
-                PollClient();
-            }
+            if (_isServer) PollHost();
+            else PollClient();
         }
 
         private void PollHost()
         {
             if (_socketManager == null) return;
 
-            _socketManager.Receive(64, false);
+            _socketManager.Receive(64, true);
 
             _tmpHostConnected.Clear();
             _tmpHostDisconnected.Clear();
@@ -253,30 +204,45 @@ namespace Gameplay.Multiplayer.Steam
             for (int i = 0; i < _tmpHostConnected.Count; i++)
             {
                 var ev = _tmpHostConnected[i];
-                var pending = new SteamConnection(ev.Connection, ev.RemoteSteamId, 0);
-                _pendingByConnId[ev.Connection.Id] = pending;
-                pending.Send(SteamHandshakeCodec.Encode(HostPeerId), SendType.Reliable, 0);
-                GD.Print($"[SteamMultiplayerPeer] Incoming connection {ev.Connection.Id} from {ev.RemoteSteamId}, sent host handshake.");
+                _pendingByConnId[ev.Connection.Id] = new SteamConnection(ev.Connection, ev.RemoteSteamId, 0);
+                GD.Print($"[SteamMultiplayerPeer] Incoming connection {ev.Connection.Id} from {ev.RemoteSteamId}, awaiting ClientHello...");
             }
 
             for (int i = 0; i < _tmpHostMessages.Count; i++)
             {
                 var ev = _tmpHostMessages[i];
 
+                // Already-registered peer
                 if (_connIdToPeerId.TryGetValue(ev.ConnectionId, out int knownPeerId))
                 {
-                    if (SteamHandshakeCodec.TryDecode(ev.Data, out _)) continue;
-                    _incomingPackets.Enqueue(new SteamPacket(ev.Data, knownPeerId, ev.Channel, TransferModeEnum.Reliable));
+                    if (SteamWireCodec.TryDecodeControl(ev.Data, out SteamFrameKind ctrlKind, out _)
+                        && ctrlKind == SteamFrameKind.ClientHello)
+                    {
+                        // Idempotent retry ACK in case the first ServerAck raced
+                        if (_peerIdToConnection.TryGetValue(knownPeerId, out SteamConnection existingConn))
+                        {
+                            existingConn.Send(SteamWireCodec.EncodeServerAck(HostPeerId), SendType.Reliable | SendType.NoNagle);
+                            existingConn.Flush();
+                        }
+                        continue;
+                    }
+
+                    if (SteamWireCodec.TryDecodeData(ev.Data, out int channel, out TransferModeEnum mode, out byte[] payload))
+                    {
+                        _incomingPackets.Enqueue(new SteamPacket(payload, knownPeerId, channel, mode));
+                    }
                     continue;
                 }
 
+                // Pending connection completing 2-step handshake: ClientHello -> PeerConnected -> ServerAck
                 if (_pendingByConnId.TryGetValue(ev.ConnectionId, out SteamConnection pending) &&
-                    SteamHandshakeCodec.TryDecode(ev.Data, out int clientPeerId) &&
+                    SteamWireCodec.TryDecodeControl(ev.Data, out SteamFrameKind kind, out int clientPeerId) &&
+                    kind == SteamFrameKind.ClientHello &&
                     clientPeerId > HostPeerId)
                 {
                     _pendingByConnId.Remove(ev.ConnectionId);
 
-                    if (_peerIdToConnection.TryGetValue(clientPeerId, out SteamConnection existing))
+                    if (_peerIdToConnection.ContainsKey(clientPeerId))
                     {
                         GD.PushWarning($"[SteamMultiplayerPeer] Duplicate peer ID {clientPeerId}, rejecting new connection.");
                         pending.Close(0, "Duplicate peer ID");
@@ -286,8 +252,10 @@ namespace Gameplay.Multiplayer.Steam
                     pending.PeerId = clientPeerId;
                     _peerIdToConnection[clientPeerId] = pending;
                     _connIdToPeerId[ev.ConnectionId] = clientPeerId;
-                    GD.Print($"[SteamMultiplayerPeer] Handshake complete: peer {clientPeerId} ({pending.RemoteSteamId}).");
+                    GD.Print($"[SteamMultiplayerPeer] Handshake complete: peer {clientPeerId} ({pending.RemoteSteamId}). Sending ServerAck.");
                     EmitSignal(SignalName.PeerConnected, clientPeerId);
+                    pending.Send(SteamWireCodec.EncodeServerAck(HostPeerId), SendType.Reliable | SendType.NoNagle);
+                    pending.Flush();
                 }
             }
 
@@ -310,7 +278,8 @@ namespace Gameplay.Multiplayer.Steam
         {
             if (_connectionManager == null) return;
 
-            _connectionManager.Receive(64, false);
+            double nowSec = Time.GetTicksMsec() / 1000.0;
+            _connectionManager.Receive(64, true);
 
             _tmpClientMessages.Clear();
             _connectionManager.DrainEvents(out bool connected, out bool disconnected, _tmpClientMessages);
@@ -318,8 +287,10 @@ namespace Gameplay.Multiplayer.Steam
             if (connected)
             {
                 _serverConnection = new SteamConnection(_connectionManager.Connection, _connectionManager.ConnectionInfo.Identity.SteamId, HostPeerId);
-                _serverConnection.Send(SteamHandshakeCodec.Encode(_uniqueId), SendType.Reliable, 0);
-                GD.Print($"[SteamMultiplayerPeer] Relay connected to host, sent handshake PeerId={_uniqueId}.");
+                _serverConnection.Send(SteamWireCodec.EncodeClientHello(_uniqueId), SendType.Reliable | SendType.NoNagle);
+                _serverConnection.Flush();
+                _nextHelloRetrySec = nowSec + ClientHelloRetrySec;
+                GD.Print($"[SteamMultiplayerPeer] Relay connected to host, sent ClientHello PeerId={_uniqueId}.");
             }
 
             for (int i = 0; i < _tmpClientMessages.Count; i++)
@@ -328,7 +299,9 @@ namespace Gameplay.Multiplayer.Steam
 
                 if (_connectionStatus != ConnectionStatus.Connected)
                 {
-                    if (SteamHandshakeCodec.TryDecode(ev.Data, out int serverPeerId) && serverPeerId == HostPeerId)
+                    if (SteamWireCodec.TryDecodeControl(ev.Data, out SteamFrameKind kind, out int serverPeerId) &&
+                        kind == SteamFrameKind.ServerAck &&
+                        serverPeerId == HostPeerId)
                     {
                         if (_serverConnection == null)
                         {
@@ -337,14 +310,33 @@ namespace Gameplay.Multiplayer.Steam
                         _peerIdToConnection[HostPeerId] = _serverConnection;
                         _connIdToPeerId[_serverConnection.ConnectionId] = HostPeerId;
                         _connectionStatus = ConnectionStatus.Connected;
-                        GD.Print($"[SteamMultiplayerPeer] Host handshake received! Connected as PeerId={_uniqueId}.");
+                        GD.Print($"[SteamMultiplayerPeer] ServerAck received! Connected as PeerId={_uniqueId}.");
                         EmitSignal(SignalName.PeerConnected, HostPeerId);
                     }
                     continue;
                 }
 
-                if (SteamHandshakeCodec.TryDecode(ev.Data, out _)) continue;
-                _incomingPackets.Enqueue(new SteamPacket(ev.Data, HostPeerId, ev.Channel, TransferModeEnum.Reliable));
+                if (SteamWireCodec.TryDecodeData(ev.Data, out int channel, out TransferModeEnum mode, out byte[] payload))
+                {
+                    _incomingPackets.Enqueue(new SteamPacket(payload, HostPeerId, channel, mode));
+                }
+            }
+
+            if (_connectionStatus == ConnectionStatus.Connecting)
+            {
+                if (_serverConnection != null && nowSec >= _nextHelloRetrySec)
+                {
+                    _serverConnection.Send(SteamWireCodec.EncodeClientHello(_uniqueId), SendType.Reliable | SendType.NoNagle);
+                    _serverConnection.Flush();
+                    _nextHelloRetrySec = nowSec + ClientHelloRetrySec;
+                }
+
+                if ((nowSec - _connectStartedSec) >= ClientConnectTimeoutSec)
+                {
+                    GD.PushWarning("[SteamMultiplayerPeer] Timed out waiting for host ServerAck (15s).");
+                    _Close();
+                    return;
+                }
             }
 
             if (disconnected)
@@ -410,14 +402,7 @@ namespace Gameplay.Multiplayer.Steam
             _connectionStatus = ConnectionStatus.Disconnected;
         }
 
-        public override int _GetUniqueId()
-        {
-            return _uniqueId;
-        }
-
-        public override ConnectionStatus _GetConnectionStatus()
-        {
-            return _connectionStatus;
-        }
+        public override int _GetUniqueId() => _uniqueId;
+        public override ConnectionStatus _GetConnectionStatus() => _connectionStatus;
     }
 }
