@@ -131,6 +131,7 @@ namespace Gameplay.Match
             PlayersContainer ??= GetParent()?.GetNodeOrNull<Node3D>("Players");
             CollectSpawnPoints();
             CollectPhase2Lights();
+            OptimizeSceneLights();
             PropCollisionGenerator.EnsurePropCollisions(GetParent());
 
             _ambientAudio = new FactoryAmbientAudio { Name = "FactoryAmbientAudio" };
@@ -433,6 +434,45 @@ namespace Gameplay.Match
             _phase2Lights.Clear();
             if (Phase2LightsRoot == null) return;
             CollectLightsRecursive(Phase2LightsRoot);
+        }
+
+        private void OptimizeSceneLights()
+        {
+            if (ArenaDirectionalLight != null)
+            {
+                ArenaDirectionalLight.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
+                ArenaDirectionalLight.DirectionalShadowMaxDistance = 42f;
+            }
+
+            Node root = GetParent();
+            if (root != null) OptimizeLightsRecursive(root);
+        }
+
+        private static void OptimizeLightsRecursive(Node node)
+        {
+            if (node is OmniLight3D omni)
+            {
+                if (omni.ShadowEnabled)
+                {
+                    omni.OmniShadowMode = OmniLight3D.ShadowMode.DualParaboloid;
+                    omni.DistanceFadeEnabled = true;
+                    omni.DistanceFadeBegin = 18f;
+                    omni.DistanceFadeShadow = 14f;
+                    omni.DistanceFadeLength = 5f;
+                }
+            }
+            else if (node is SpotLight3D spot && spot.Name == "VisionCone")
+            {
+                spot.DistanceFadeEnabled = true;
+                spot.DistanceFadeBegin = 26f;
+                spot.DistanceFadeShadow = 20f;
+                spot.DistanceFadeLength = 6f;
+            }
+
+            foreach (Node ch in node.GetChildren())
+            {
+                OptimizeLightsRecursive(ch);
+            }
         }
 
         private void CollectLightsRecursive(Node node)
@@ -773,6 +813,7 @@ namespace Gameplay.Match
                     sc.SendStateToPeer(peerId);
                 }
             }
+            ExitZone.ActiveInstance?.SendStateToPeer(peerId);
         }
 
         [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
@@ -1092,6 +1133,7 @@ namespace Gameplay.Match
             }
             ResetDoorsRecursive(GetTree().Root);
             ResetCamerasForNewRound();
+            ExitZone.ActiveInstance?.ResetExit();
 
             int kidSlot = 0;
             int guardSlot = 0;
@@ -1191,6 +1233,7 @@ namespace Gameplay.Match
 
                 ResetDoorsRecursive(GetTree().Root);
                 ResetCamerasForNewRound();
+                ExitZone.ActiveInstance?.ResetExit();
 
                 var dummies = GetTree().GetNodesInGroup("Dummies");
                 for (int i = 0; i < dummies.Count; i++)

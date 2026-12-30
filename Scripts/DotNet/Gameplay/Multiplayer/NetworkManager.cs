@@ -694,37 +694,37 @@ namespace Gameplay.Multiplayer
                 if (p.GuardVariant < 0) p.GuardVariant = PickFirstAvailableSkin(p.PeerId, false);
             }
 
-            // Randomize squads cleanly
-            var shuffled = new List<LobbyPlayerInfo>(_lobbyRoster);
-            var rng = new RandomNumberGenerator();
-            rng.Randomize();
-            for (int i = shuffled.Count - 1; i > 0; i--)
+            // Preserve players' chosen squads when balanced (1-2 per team); otherwise rebalance cleanly
+            int countA = 0, countB = 0;
+            for (int i = 0; i < _lobbyRoster.Count; i++)
             {
-                int j = rng.RandiRange(0, i);
-                (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
+                if (_lobbyRoster[i].SquadId == 0) countA++;
+                else countB++;
             }
 
-            int count = shuffled.Count;
-            if (count == 2)
+            bool squadsValid = countA >= 1 && countB >= 1 && countA <= 2 && countB <= 2;
+            var rng = new RandomNumberGenerator();
+            rng.Randomize();
+
+            if (!squadsValid)
             {
-                shuffled[0].SquadId = 0;
-                shuffled[1].SquadId = 1;
-                SeriesSquadAIsKids = rng.RandiRange(0, 1) == 0;
+                ShuffleSquadsOnServer();
+                countA = 0;
+                countB = 0;
+                for (int i = 0; i < _lobbyRoster.Count; i++)
+                {
+                    if (_lobbyRoster[i].SquadId == 0) countA++;
+                    else countB++;
+                }
             }
-            else if (count == 3)
+
+            if (_lobbyRoster.Count == 3)
             {
-                // 3-player split per user preference: 2 Kids vs 1 Guard
-                shuffled[0].SquadId = 0;
-                shuffled[1].SquadId = 0;
-                shuffled[2].SquadId = 1;
-                SeriesSquadAIsKids = true;
+                // 3-player split: the 2-player squad starts as Kids vs 1 Guard
+                SeriesSquadAIsKids = countA >= countB;
             }
             else
             {
-                shuffled[0].SquadId = 0;
-                shuffled[1].SquadId = 0;
-                shuffled[2].SquadId = 1;
-                shuffled[3].SquadId = 1;
                 SeriesSquadAIsKids = rng.RandiRange(0, 1) == 0;
             }
 
@@ -883,18 +883,153 @@ namespace Gameplay.Multiplayer
                 return;
             }
 
+            int c0 = 0, c1 = 0;
+            for (int i = 0; i < _lobbyRoster.Count; i++)
+            {
+                if (_lobbyRoster[i].SquadId == 0) c0++;
+                else c1++;
+            }
+            int assignedSquad = c0 <= c1 ? 0 : 1;
+
             _lobbyRoster.Add(new LobbyPlayerInfo
             {
                 PeerId = senderId,
                 DisplayName = cleanName,
                 KidVariant = PickFirstAvailableSkin(senderId, true),
                 GuardVariant = PickFirstAvailableSkin(senderId, false),
-                SquadId = _lobbyRoster.Count % 2,
+                SquadId = assignedSquad,
                 AssignedTeam = TeamRole.Kid
             });
 
             RpcId(senderId, nameof(RpcSyncLobbyMap), LobbySelectedMapPath);
             BroadcastLobbyRoster();
+        }
+
+        private void RebalanceSquadsIfNeeded()
+        {
+            if (_lobbyRoster.Count <= 1)
+            {
+                if (_lobbyRoster.Count == 1) _lobbyRoster[0].SquadId = 0;
+                return;
+            }
+            int c0 = 0, c1 = 0;
+            for (int i = 0; i < _lobbyRoster.Count; i++)
+            {
+                if (_lobbyRoster[i].SquadId == 0) c0++;
+                else c1++;
+            }
+            if (c0 == 0 || c1 == 0 || c0 > 2 || c1 > 2)
+            {
+                for (int i = 0; i < _lobbyRoster.Count; i++)
+                {
+                    _lobbyRoster[i].SquadId = i % 2;
+                }
+            }
+        }
+
+        public void RequestSwitchSquad(int targetSquad)
+        {
+            if (FlowMode != SessionFlowMode.LobbyWait) return;
+            int clamped = targetSquad == 1 ? 1 : 0;
+            if (!IsOnline || Multiplayer.IsServer())
+            {
+                SwitchPlayerSquadOnServer(1L, clamped);
+            }
+            else
+            {
+                RpcId(1, nameof(RpcLobbySwitchSquad), clamped);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false)]
+        public void RpcLobbySwitchSquad(int targetSquad)
+        {
+            if (!Multiplayer.IsServer() || FlowMode != SessionFlowMode.LobbyWait) return;
+            long senderId = Multiplayer.GetRemoteSenderId();
+            SwitchPlayerSquadOnServer(senderId, targetSquad == 1 ? 1 : 0);
+        }
+
+        private void SwitchPlayerSquadOnServer(long peerId, int targetSquad)
+        {
+            var me = GetLobbyPlayer(peerId);
+            if (me == null || me.SquadId == targetSquad) return;
+
+            var onTarget = new List<LobbyPlayerInfo>();
+            for (int i = 0; i < _lobbyRoster.Count; i++)
+            {
+                if (_lobbyRoster[i].SquadId == targetSquad) onTarget.Add(_lobbyRoster[i]);
+            }
+
+            if (onTarget.Count < 2)
+            {
+                me.SquadId = targetSquad;
+                // Avoid leaving the other team completely empty when 2 players are in lobby
+                RebalanceSquadsIfNeeded();
+            }
+            else
+            {
+                // Full target team (2 players): swap with the last member on target team
+                var swapWith = onTarget[onTarget.Count - 1];
+                int oldSquad = me.SquadId;
+                me.SquadId = targetSquad;
+                swapWith.SquadId = oldSquad;
+            }
+            BroadcastLobbyRoster();
+        }
+
+        public void RequestSwapPlayers(long peerA, long peerB)
+        {
+            if (FlowMode != SessionFlowMode.LobbyWait || peerA == peerB) return;
+            if (!IsOnline || Multiplayer.IsServer())
+            {
+                SwapPlayersOnServer(1L, peerA, peerB);
+            }
+            else
+            {
+                RpcId(1, nameof(RpcLobbySwapPlayers), peerA, peerB);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false)]
+        public void RpcLobbySwapPlayers(long peerA, long peerB)
+        {
+            if (!Multiplayer.IsServer() || FlowMode != SessionFlowMode.LobbyWait) return;
+            long senderId = Multiplayer.GetRemoteSenderId();
+            SwapPlayersOnServer(senderId, peerA, peerB);
+        }
+
+        private void SwapPlayersOnServer(long requesterId, long peerA, long peerB)
+        {
+            if (requesterId != 1L && requesterId != peerA && requesterId != peerB) return;
+            var a = GetLobbyPlayer(peerA);
+            var b = GetLobbyPlayer(peerB);
+            if (a == null || b == null || a.SquadId == b.SquadId) return;
+
+            (a.SquadId, b.SquadId) = (b.SquadId, a.SquadId);
+            BroadcastLobbyRoster();
+        }
+
+        public void RequestShuffleSquads()
+        {
+            if (!IsHost || FlowMode != SessionFlowMode.LobbyWait) return;
+            ShuffleSquadsOnServer();
+            BroadcastLobbyRoster();
+        }
+
+        private void ShuffleSquadsOnServer()
+        {
+            var shuffled = new List<LobbyPlayerInfo>(_lobbyRoster);
+            var rng = new RandomNumberGenerator();
+            rng.Randomize();
+            for (int i = shuffled.Count - 1; i > 0; i--)
+            {
+                int j = rng.RandiRange(0, i);
+                (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
+            }
+            for (int i = 0; i < shuffled.Count; i++)
+            {
+                shuffled[i].SquadId = (i < (shuffled.Count + 1) / 2) ? 0 : 1;
+            }
         }
 
         public void BroadcastLobbyRoster()
@@ -1293,6 +1428,7 @@ namespace Gameplay.Multiplayer
             {
                 if (FlowMode == SessionFlowMode.LobbyWait && wasInRoster)
                 {
+                    RebalanceSquadsIfNeeded();
                     BroadcastLobbyRoster();
                 }
 

@@ -31,6 +31,7 @@ namespace Gameplay.UI
         // Controls
         private OptionButton _resOption;
         private OptionButton _modeOption;
+        private OptionButton _qualityOption;
         private CheckBox _vsyncCheck;
         private HSlider _fovSlider;
         private Label _fovLabel;
@@ -138,6 +139,14 @@ namespace Gameplay.UI
             _modeOption.AddItem("Borderless");
             _modeOption.ItemSelected += idx => { GameSettings.WindowMode = (int)idx; SaveAndApply(); };
             _videoTab.AddChild(_modeOption);
+
+            _videoTab.AddChild(MakeLabel("Graphics Quality (AMD Safe)", 13, TextCocoa));
+            _qualityOption = new OptionButton();
+            _qualityOption.AddItem("Low (AMD Safe / Fastest)");
+            _qualityOption.AddItem("Medium (Balanced)");
+            _qualityOption.AddItem("High");
+            _qualityOption.ItemSelected += idx => { GameSettings.GraphicsQuality = (int)idx; SaveAndApply(); };
+            _videoTab.AddChild(_qualityOption);
 
             _vsyncCheck = new CheckBox { Text = "VSync", Modulate = TextCocoa };
             if (_bodyFont != null) _vsyncCheck.AddThemeFontOverride("font", _bodyFont);
@@ -251,6 +260,7 @@ namespace Gameplay.UI
         {
             if (_resOption != null) _resOption.Selected = Math.Clamp(GameSettings.ResolutionIndex, 0, GameSettings.Resolutions.Length - 1);
             if (_modeOption != null) _modeOption.Selected = Math.Clamp(GameSettings.WindowMode, 0, 2);
+            if (_qualityOption != null) _qualityOption.Selected = Math.Clamp(GameSettings.GraphicsQuality, 0, 2);
             if (_vsyncCheck != null) _vsyncCheck.SetPressedNoSignal(GameSettings.VSyncEnabled);
             if (_fovSlider != null) _fovSlider.SetValueNoSignal(GameSettings.Fov);
             if (_shakeSlider != null) _shakeSlider.SetValueNoSignal(GameSettings.CameraShakeScale);

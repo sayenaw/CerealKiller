@@ -91,4 +91,4 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, 0)
 billboard = 1
 font_size = 48
 modulate = Color(0.62, 0.88, 0.72, 1)
-text = "[ EXIT ]\nKids: Bring CerealKiller here to escape!"
+text = "[ EXIT ]\nKids: Hold here 3s with CerealKiller to escape!"

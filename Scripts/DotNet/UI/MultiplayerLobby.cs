@@ -302,13 +302,22 @@ namespace Gameplay.UI
             rosterV.AddThemeConstantOverride("separation", 8);
             rosterCard.AddChild(rosterV);
 
-            var rosterHeading = new Label { Text = "Players in Lobby", Modulate = TextCocoa };
+            var rosterHeadingRow = new HBoxContainer();
+            rosterHeadingRow.AddThemeConstantOverride("separation", 8);
+            rosterV.AddChild(rosterHeadingRow);
+
+            var rosterHeading = new Label { Text = "Teams & Teammates", SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = TextCocoa };
             if (_goofyFont != null) rosterHeading.AddThemeFontOverride("font", _goofyFont);
             rosterHeading.AddThemeFontSizeOverride("font_size", 24);
-            rosterV.AddChild(rosterHeading);
+            rosterHeadingRow.AddChild(rosterHeading);
+
+            var shuffleBtn = CreateButton("Shuffle", SoftOat, TextCocoa, new Vector2(96f, 34f), 15);
+            shuffleBtn.Name = "ShuffleTeamsButton";
+            shuffleBtn.Pressed += () => NetworkManager.Instance?.RequestShuffleSquads();
+            rosterHeadingRow.AddChild(shuffleBtn);
 
             _rosterBox = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-            _rosterBox.AddThemeConstantOverride("separation", 8);
+            _rosterBox.AddThemeConstantOverride("separation", 10);
             rosterV.AddChild(_rosterBox);
 
             // Rules pill
@@ -318,7 +327,7 @@ namespace Gameplay.UI
 
             var rulesLbl = new Label
             {
-                Text = "Random teams (2–4p)  ·  First to 3 wins  ·  Sides swap every 2 rounds\n5s goal countdown  ·  10s intermission  ·  30s Guard respawn w/ cameras",
+                Text = "Pick teammates above or Shuffle (2–4p)  ·  First to 3 wins  ·  Sides swap every 2 rounds\n5s goal countdown  ·  3s Exit hold  ·  10s Guard hold  ·  30s Guard respawn w/ cameras",
                 HorizontalAlignment = HorizontalAlignment.Center,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 Modulate = TextMocha
@@ -413,17 +422,62 @@ namespace Gameplay.UI
             UpdateSkinButton(_sibilBtn, "Sibil", false, 0, myId, myGuard == 0, AccentCrt);
             UpdateSkinButton(_abrooBtn, "Abroo", false, 1, myId, myGuard == 1, AccentCrt);
 
-            // Rebuild 4 fixed roster slots
+            // Rebuild two team sections (Team 1 & Team 2, up to 2 players each) with Join / Swap controls
             foreach (Node ch in _rosterBox.GetChildren()) ch.QueueFree();
-            for (int i = 0; i < NetworkManager.MaxLobbyPlayers; i++)
+            var shuffleBtnNode = GetNodeOrNull<Button>("ShuffleTeamsButton") ?? FindButtonByName(this, "ShuffleTeamsButton");
+            if (shuffleBtnNode != null)
             {
-                if (i < roster.Count)
+                shuffleBtnNode.Visible = isHost && roster.Count >= 2;
+            }
+
+            int mySquad = me?.SquadId ?? 0;
+            for (int squad = 0; squad <= 1; squad++)
+            {
+                var teamMembers = new List<LobbyPlayerInfo>();
+                for (int i = 0; i < roster.Count; i++)
                 {
-                    _rosterBox.AddChild(CreatePlayerSlotCard(roster[i], roster[i].PeerId == myId));
+                    if (roster[i].SquadId == squad) teamMembers.Add(roster[i]);
                 }
-                else
+
+                Color teamColor = squad == 0 ? AccentHoney : AccentSky;
+                var section = new VBoxContainer();
+                section.AddThemeConstantOverride("separation", 6);
+                _rosterBox.AddChild(section);
+
+                var headerRow = new HBoxContainer();
+                headerRow.AddThemeConstantOverride("separation", 8);
+                section.AddChild(headerRow);
+
+                var teamLbl = new Label
                 {
-                    _rosterBox.AddChild(CreateEmptySlotCard(i + 1));
+                    Text = $"Team {squad + 1} ({teamMembers.Count}/2)",
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    Modulate = teamColor
+                };
+                if (_goofyFont != null) teamLbl.AddThemeFontOverride("font", _goofyFont);
+                teamLbl.AddThemeFontSizeOverride("font_size", 19);
+                headerRow.AddChild(teamLbl);
+
+                if (me != null && mySquad != squad && roster.Count >= 2)
+                {
+                    int target = squad;
+                    var joinBtn = CreateButton(teamMembers.Count < 2 ? $"Join Team {squad + 1}" : $"Swap to Team {squad + 1}", SoftOat, teamColor, new Vector2(138f, 30f), 13);
+                    joinBtn.Pressed += () => NetworkManager.Instance?.RequestSwitchSquad(target);
+                    headerRow.AddChild(joinBtn);
+                }
+
+                for (int slot = 0; slot < 2; slot++)
+                {
+                    if (slot < teamMembers.Count)
+                    {
+                        var info = teamMembers[slot];
+                        bool canSwapWithMe = me != null && info.PeerId != myId && info.SquadId != mySquad && roster.Count >= 2;
+                        section.AddChild(CreatePlayerSlotCard(info, info.PeerId == myId, canSwapWithMe, myId, teamColor));
+                    }
+                    else
+                    {
+                        section.AddChild(CreateEmptySlotCard(squad + 1, slot + 1));
+                    }
                 }
             }
 
@@ -476,13 +530,13 @@ namespace Gameplay.UI
             }
         }
 
-        private PanelContainer CreatePlayerSlotCard(LobbyPlayerInfo info, bool isMe)
+        private PanelContainer CreatePlayerSlotCard(LobbyPlayerInfo info, bool isMe, bool canSwapWithMe, long myId, Color teamColor)
         {
             var card = new PanelContainer();
             var st = new StyleBoxFlat
             {
                 BgColor = isMe ? new Color(1.0f, 0.94f, 0.85f) : BgCream,
-                BorderColor = isMe ? AccentHoney : BorderCaramel,
+                BorderColor = isMe ? AccentHoney : teamColor.Lightened(0.28f),
                 BorderWidthLeft = 2,
                 BorderWidthRight = 2,
                 BorderWidthTop = 2,
@@ -493,13 +547,13 @@ namespace Gameplay.UI
                 CornerRadiusTopRight = 12,
                 ContentMarginLeft = 12,
                 ContentMarginRight = 12,
-                ContentMarginTop = 8,
-                ContentMarginBottom = 8
+                ContentMarginTop = 6,
+                ContentMarginBottom = 6
             };
             card.AddThemeStyleboxOverride("panel", st);
 
             var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 8);
+            row.AddThemeConstantOverride("separation", 6);
             card.AddChild(row);
 
             string badge = info.IsHost ? " [HOST]" : (isMe ? " [YOU]" : "");
@@ -510,31 +564,52 @@ namespace Gameplay.UI
                 Modulate = TextCocoa
             };
             if (_goofyFont != null) nameLbl.AddThemeFontOverride("font", _goofyFont);
-            nameLbl.AddThemeFontSizeOverride("font_size", 18);
+            nameLbl.AddThemeFontSizeOverride("font_size", 17);
             row.AddChild(nameLbl);
 
-            string kidTxt = info.KidVariant == 0 ? "Kid: Girl" : (info.KidVariant == 1 ? "Kid: Boy" : "Kid: —");
-            string guardTxt = info.GuardVariant == 0 ? "Guard: Sibil" : (info.GuardVariant == 1 ? "Guard: Abroo" : "Guard: —");
+            string kidTxt = info.KidVariant == 0 ? "Girl" : (info.KidVariant == 1 ? "Boy" : "—");
+            string guardTxt = info.GuardVariant == 0 ? "Sibil" : (info.GuardVariant == 1 ? "Abroo" : "—");
 
-            row.AddChild(CreateChip(kidTxt, new Color(0.94f, 0.55f, 0.23f, 0.18f), new Color(0.68f, 0.34f, 0.08f)));
-            row.AddChild(CreateChip(guardTxt, new Color(0.18f, 0.58f, 0.48f, 0.18f), new Color(0.11f, 0.39f, 0.32f)));
+            row.AddChild(CreateChip($"K:{kidTxt}", new Color(0.94f, 0.55f, 0.23f, 0.18f), new Color(0.68f, 0.34f, 0.08f)));
+            row.AddChild(CreateChip($"G:{guardTxt}", new Color(0.18f, 0.58f, 0.48f, 0.18f), new Color(0.11f, 0.39f, 0.32f)));
+
+            if (canSwapWithMe)
+            {
+                long targetId = info.PeerId;
+                var swapBtn = CreateButton("⇄ Swap", SoftOat, TextCocoa, new Vector2(68f, 28f), 12);
+                swapBtn.TooltipText = $"Swap teams with {info.DisplayName}";
+                swapBtn.Pressed += () => NetworkManager.Instance?.RequestSwapPlayers(myId, targetId);
+                row.AddChild(swapBtn);
+            }
             return card;
         }
 
-        private PanelContainer CreateEmptySlotCard(int slotNum)
+        private PanelContainer CreateEmptySlotCard(int teamNum, int slotNum)
         {
             var card = new PanelContainer();
             card.AddThemeStyleboxOverride("panel", CreateInsetStyle());
             var lbl = new Label
             {
-                Text = $"Slot {slotNum} — Waiting for player...",
+                Text = $"Team {teamNum} Slot {slotNum} — Open",
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Modulate = new Color(0.62f, 0.54f, 0.48f)
             };
             if (_bodyFont != null) lbl.AddThemeFontOverride("font", _bodyFont);
-            lbl.AddThemeFontSizeOverride("font_size", 14);
+            lbl.AddThemeFontSizeOverride("font_size", 13);
             card.AddChild(lbl);
             return card;
+        }
+
+        private static Button FindButtonByName(Node root, string targetName)
+        {
+            if (root == null) return null;
+            if (root is Button b && b.Name == targetName) return b;
+            foreach (Node ch in root.GetChildren())
+            {
+                var found = FindButtonByName(ch, targetName);
+                if (found != null) return found;
+            }
+            return null;
         }
 
         private PanelContainer CreateChip(string text, Color bg, Color fg)

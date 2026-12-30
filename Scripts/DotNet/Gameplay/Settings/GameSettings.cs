@@ -18,6 +18,7 @@ namespace Gameplay.Settings
         // Video
         public static int ResolutionIndex { get; set; } = 0;
         public static int WindowMode { get; set; } = 0; // 0=Windowed, 1=Fullscreen, 2=Borderless
+        public static int GraphicsQuality { get; set; } = 1; // 0=Low (AMD Safe/Fastest), 1=Medium, 2=High
         public static bool VSyncEnabled { get; set; } = false;
         public static float Fov { get; set; } = 75f;
         public static float CameraShakeScale { get; set; } = 1.0f;
@@ -51,6 +52,7 @@ namespace Gameplay.Settings
         {
             ResolutionIndex = 0;
             WindowMode = 0;
+            GraphicsQuality = 1;
             VSyncEnabled = false;
             Fov = 75f;
             CameraShakeScale = 1.0f;
@@ -77,6 +79,7 @@ namespace Gameplay.Settings
             {
                 ResolutionIndex = Math.Clamp((int)cfg.GetValue("video", "resolution_index", 0), 0, Resolutions.Length - 1);
                 WindowMode = Math.Clamp((int)cfg.GetValue("video", "window_mode", 0), 0, 2);
+                GraphicsQuality = Math.Clamp((int)cfg.GetValue("video", "graphics_quality", 1), 0, 2);
                 VSyncEnabled = (bool)cfg.GetValue("video", "vsync", false);
                 Fov = Mathf.Clamp((float)cfg.GetValue("video", "fov", 75f), 65f, 100f);
                 CameraShakeScale = Mathf.Clamp((float)cfg.GetValue("video", "camera_shake", 1.0f), 0f, 1f);
@@ -102,6 +105,7 @@ namespace Gameplay.Settings
             var cfg = new ConfigFile();
             cfg.SetValue("video", "resolution_index", ResolutionIndex);
             cfg.SetValue("video", "window_mode", WindowMode);
+            cfg.SetValue("video", "graphics_quality", GraphicsQuality);
             cfg.SetValue("video", "vsync", VSyncEnabled);
             cfg.SetValue("video", "fov", Fov);
             cfg.SetValue("video", "camera_shake", CameraShakeScale);
@@ -147,6 +151,30 @@ namespace Gameplay.Settings
                     DisplayServer.WindowSetVsyncMode(VSyncEnabled
                         ? DisplayServer.VSyncMode.Enabled
                         : DisplayServer.VSyncMode.Disabled);
+
+                    if (Engine.GetMainLoop() is SceneTree tree && tree.Root != null)
+                    {
+                        Viewport rootVp = tree.Root;
+                        rootVp.Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr;
+                        switch (GraphicsQuality)
+                        {
+                            case 0: // Low (AMD Safe / Fastest)
+                                rootVp.Scaling3DScale = 0.72f;
+                                rootVp.PositionalShadowAtlasSize = 1024;
+                                rootVp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled;
+                                break;
+                            case 2: // High
+                                rootVp.Scaling3DScale = 1.00f;
+                                rootVp.PositionalShadowAtlasSize = 2048;
+                                rootVp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa;
+                                break;
+                            default: // Medium (Balanced)
+                                rootVp.Scaling3DScale = 0.85f;
+                                rootVp.PositionalShadowAtlasSize = 2048;
+                                rootVp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa;
+                                break;
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {

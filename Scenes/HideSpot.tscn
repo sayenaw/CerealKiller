@@ -41,7 +41,7 @@ proximity_fade_distance = 0.2
 
 [sub_resource type="QuadMesh" id="QuadMesh_Smoke"]
 material = SubResource("StandardMaterial3D_Smoke")
-size = Vector2(0.92, 0.92)
+size = Vector2(1.18, 1.18)
 
 [sub_resource type="Curve" id="Curve_SmokeScale"]
 _data = [Vector2(0, 0.85), 0.0, 0.0, 0, 0, Vector2(0.45, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 1.18), 0.0, 0.0, 0, 0]
@@ -72,7 +72,7 @@ proximity_fade_distance = 0.15
 
 [sub_resource type="QuadMesh" id="QuadMesh_SmokeBase"]
 material = SubResource("StandardMaterial3D_SmokeBase")
-size = Vector2(1.45, 1.45)
+size = Vector2(1.78, 1.78)
 
 [sub_resource type="Curve" id="Curve_SmokeBaseScale"]
 _data = [Vector2(0, 0.90), 0.0, 0.0, 0, 0, Vector2(0.42, 1.18), 0.0, 0.0, 0, 0, Vector2(1, 0.72), 0.0, 0.0, 0, 0]
@@ -112,20 +112,18 @@ mesh = SubResource("BoxMesh_RimShort")
 [node name="VentGlow" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
 light_color = Color(0.65, 0.85, 1, 1)
-light_energy = 0.45
-shadow_enabled = true
-shadow_bias = 0.02
-shadow_normal_bias = 0.15
+light_energy = 0.42
+shadow_enabled = false
 distance_fade_enabled = true
-distance_fade_begin = 16.0
-distance_fade_shadow = 12.0
-omni_range = 3.5
-omni_shadow_mode = 0
+distance_fade_begin = 14.0
+distance_fade_length = 4.0
+omni_range = 2.6
 
 [node name="GroundSmokeBase" type="CPUParticles3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0)
+visibility_range_end = 30.0
 emitting = true
-amount = 180
+amount = 96
 lifetime = 1.65
 preprocess = 1.8
 lifetime_randomness = 0.25
@@ -150,8 +148,9 @@ color_ramp = SubResource("Gradient_SmokeBaseColor")
 
 [node name="GroundSmoke" type="CPUParticles3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+visibility_range_end = 30.0
 emitting = true
-amount = 225
+amount = 110
 lifetime = 3.2
 preprocess = 3.2
 lifetime_randomness = 0.28

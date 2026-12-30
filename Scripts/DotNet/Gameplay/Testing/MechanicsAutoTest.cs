@@ -282,6 +282,21 @@ namespace Gameplay.Testing
             AssertTrue(player.FlashlightOn && flashlight.Visible, "Guard flashlight toggles ON");
             AssertTrue(pVis != null && pVis.ActiveModelPath.EndsWith("Sibil.glb"), "Guard model switches to Sibil.glb");
 
+            // 8c. Guard head must NOT accumulate spin on unkeyed/held-at-end animations
+            if (pVis != null)
+            {
+                pVis.SetActionState(false, false, 0.55f, pMelee);
+                for (int f = 0; f < 40; f++)
+                {
+                    pVis.UpdateTorsoTurnInPlace(0.45f, 0f, 0.016f);
+                    pVis.UpdateAnimation(0f, isOnFloor: true, isCrouching: false, isSprinting: false, melee: pMelee, isDead: false, dtOverride: 0.016f);
+                    pVis._Process(0.016);
+                }
+                float headDeg = pVis.GetHeadAngleFromRestDeg();
+                AssertTrue(headDeg < 45f, $"Guard head stays bounded without spinning (angle={headDeg:F1} deg)");
+                pVis.ResetToAlive();
+            }
+
             // 9. Single cereal invariant, touch pickup & throw
             player.ApplyTeam(TeamRole.Kid);
             var cerealScene = ResourceLoader.Load<PackedScene>("res://Scenes/CerealArtifact.tscn");
@@ -325,11 +340,40 @@ namespace Gameplay.Testing
             await ToSignal(GetTree().CreateTimer(transporterA.TransportDelay + 0.35f), SceneTreeTimer.SignalName.Timeout);
             AssertTrue(!artifact.IsInTransit && GetTree().GetNodesInGroup("Cereal").Count == 1, "Transporter completes transit with 1 box");
 
-            // 11. HideSpot dense smoke base & SecurityTerminal CRT map widget
+            // 11. HideSpot optimized dense smoke base & SecurityTerminal CRT map widget
             var baseSmoke = hideSpot.GetNodeOrNull<CpuParticles3D>("GroundSmokeBase");
-            AssertTrue(baseSmoke != null && baseSmoke.Amount >= 150, $"HideSpot has dense GroundSmokeBase ({baseSmoke?.Amount})");
+            var ventGlow = hideSpot.GetNodeOrNull<OmniLight3D>("VentGlow");
+            AssertTrue(baseSmoke != null && baseSmoke.Amount >= 90 && ventGlow != null && !ventGlow.ShadowEnabled,
+                $"HideSpot optimized smoke & non-shadow glow (base={baseSmoke?.Amount}, ventShadow={ventGlow?.ShadowEnabled})");
             AssertTrue(secTerm.GetNodeOrNull<SecurityMapWidget>("CameraFeedOverlay/RetroSecurityMap") != null,
                 "SecurityTerminal includes retro CRT floorplan map");
+
+            // 11b. ExitZone 3-second hold timer & bar (not instant win) + drain
+            player.ApplyTeam(TeamRole.Kid);
+            artifact.ResetToSpawn(exitZone.GlobalPosition + Vector3.Up * 0.8f);
+            player.GlobalPosition = exitZone.GlobalPosition + Vector3.Up * 0.2f;
+            await WaitPhysicsFrames(8);
+            bool startedEscaping = exitZone.IsEscaping && exitZone.EscapeProgress > 0.02f && exitZone.EscapeProgress < 3.0f && match.State == MatchManager.MatchState.Playing;
+            float peakProg = exitZone.EscapeProgress;
+            player.GlobalPosition = savedPos;
+            await WaitPhysicsFrames(8);
+            AssertTrue(startedEscaping && exitZone.EscapeProgress < peakProg,
+                $"ExitZone requires 3s hold & drains on exit (peak={peakProg:F2}s, after={exitZone.EscapeProgress:F2}s)");
+            exitZone.ResetExit();
+            artifact.ResetToSpawn(artifactSpawn.GlobalPosition);
+
+            // 11c. AMD performance optimizations: FSR 1.0 scaling & DualParaboloid shadowed omnis
+            int scaleMode = ProjectSettings.GetSetting("rendering/scaling_3d/mode", -1).AsInt32();
+            bool allOmnisOptimized = true;
+            foreach (var omni in FindAllOfType<OmniLight3D>(level))
+            {
+                if (omni.ShadowEnabled && (omni.OmniShadowMode != OmniLight3D.ShadowMode.DualParaboloid || !omni.DistanceFadeEnabled))
+                {
+                    allOmnisOptimized = false;
+                }
+            }
+            AssertTrue(scaleMode == 1 && allOmnisOptimized,
+                $"AMD optimizations active (scaling_mode={scaleMode}, dualParaboloidFade={allOmnisOptimized})");
 
             // 12. SecurityCamera ignores Guards & detects unobstructed Kid
             var camSavedPos = secCam.GlobalPosition;
@@ -553,6 +597,31 @@ namespace Gameplay.Testing
                 AssertTrue(!nm.CanPlayerSelectSkin(clientId, false, 0, out _), "Duplicate Guard skin blocked");
             }
 
+            // Verify lobby teammate swapping persists into match start
+            long expectedHostMate = -1;
+            if (expectedPlayers == 4)
+            {
+                var hostEntry = nm.GetLobbyPlayer(1);
+                LobbyPlayerInfo oppTarget = null;
+                for (int i = 0; i < nm.LobbyRoster.Count; i++)
+                {
+                    if (nm.LobbyRoster[i].SquadId != hostEntry.SquadId) { oppTarget = nm.LobbyRoster[i]; break; }
+                }
+                LobbyPlayerInfo oldMate = null;
+                for (int i = 0; i < nm.LobbyRoster.Count; i++)
+                {
+                    if (nm.LobbyRoster[i].PeerId != 1 && nm.LobbyRoster[i].SquadId == hostEntry.SquadId) { oldMate = nm.LobbyRoster[i]; break; }
+                }
+                if (oldMate != null && oppTarget != null)
+                {
+                    expectedHostMate = oppTarget.PeerId;
+                    nm.RequestSwapPlayers(oldMate.PeerId, oppTarget.PeerId);
+                    await WaitFrames(3);
+                    AssertTrue(nm.GetLobbyPlayer(1).SquadId == nm.GetLobbyPlayer(expectedHostMate).SquadId,
+                        $"Lobby teammate swap paired Host with Peer {expectedHostMate}");
+                }
+            }
+
             MatchManager.TestOpeningCutsceneDurationOverride = 0.8f;
             MatchManager.TestPreRoundDurationOverride = 0.8f;
             MatchManager.TestIntermissionDurationOverride = 0.8f;
@@ -596,6 +665,12 @@ namespace Gameplay.Testing
             int expGuards = expectedPlayers == 4 ? 2 : 1;
             AssertTrue(hostPc != null && clientPc != null && kidCount == expKids && guardCount == expGuards,
                 $"Balanced {expectedPlayers}P teams assigned (Kids={kidCount}/{expKids}, Guards={guardCount}/{expGuards})");
+            if (expectedHostMate > 0)
+            {
+                var matePc = mm.PlayersContainer.GetNodeOrNull<PlayerCharacter>(expectedHostMate.ToString());
+                AssertTrue(matePc != null && matePc.Team == hostPc.Team,
+                    $"Chosen lobby teammate Peer {expectedHostMate} stayed on Host team ({hostPc.Team})");
+            }
 
             VerifyAllPlayersSpawnedAndUnlocked(mm, "R1");
             AssertTrue(clientPc.HasSyncedTransform && clientPc.SyncedSpawnEpoch >= 1,

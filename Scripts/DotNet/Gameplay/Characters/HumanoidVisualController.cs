@@ -35,6 +35,7 @@ namespace Gameplay.Characters
         private readonly List<ArrayMesh> _originalMeshes = new();
         private readonly List<List<ArtistMaterialSlot>> _materialSlots = new();
         private readonly Dictionary<int, Quaternion> _cerealHoldUpperPose = new();
+        private readonly Dictionary<int, Quaternion> _preOverrideBoneRots = new();
         private float _carryBobTime = 0f;
 
         private AnimationPlayer _animPlayer;
@@ -152,6 +153,7 @@ namespace Gameplay.Characters
             _meshes.Clear();
             _originalMeshes.Clear();
             _materialSlots.Clear();
+            _preOverrideBoneRots.Clear();
 
             FindMeshesRecursive(searchRoot);
             _animPlayer = FindAnimationPlayerRecursive(searchRoot);
@@ -588,8 +590,43 @@ namespace Gameplay.Characters
             return result;
         }
 
+        public float GetHeadAngleFromRestDeg()
+        {
+            if (_skeleton == null || _boneHead < 0) return 0f;
+            Quaternion cur = _skeleton.GetBonePoseRotation(_boneHead);
+            cur = cur.LengthSquared() < 0.00001f ? Quaternion.Identity : cur.Normalized();
+            Quaternion rest = _skeleton.GetBoneRest(_boneHead).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
+            float dot = Mathf.Clamp(Mathf.Abs(cur.Dot(rest)), 0f, 1f);
+            return Mathf.RadToDeg(2f * Mathf.Acos(dot));
+        }
+
+        private void RestorePreOverrideBones()
+        {
+            if (_skeleton == null || _preOverrideBoneRots.Count == 0)
+            {
+                _preOverrideBoneRots.Clear();
+                return;
+            }
+            foreach (var kv in _preOverrideBoneRots)
+            {
+                if (kv.Key >= 0 && kv.Key < _skeleton.GetBoneCount())
+                {
+                    _skeleton.SetBonePoseRotation(kv.Key, kv.Value);
+                }
+            }
+            _preOverrideBoneRots.Clear();
+        }
+
+        private void TrackBoneBeforeOverride(int boneIdx)
+        {
+            if (_skeleton == null || boneIdx < 0 || _preOverrideBoneRots.ContainsKey(boneIdx)) return;
+            Quaternion q = _skeleton.GetBonePoseRotation(boneIdx);
+            _preOverrideBoneRots[boneIdx] = q.LengthSquared() < 0.00001f ? Quaternion.Identity : q.Normalized();
+        }
+
         public void ResetToAlive()
         {
+            _preOverrideBoneRots.Clear();
             _wasDead = false;
             _wasWindingUp = false;
             _isParryingPose = false;
@@ -616,6 +653,10 @@ namespace Gameplay.Characters
         public override void _Process(double delta)
         {
             float dt = (float)delta;
+
+            // Restore last frame's pre-override bone rotations BEFORE Advance() so unkeyed/held-at-end clips
+            // (especially Guard head/neck/spine) never accumulate procedural yaw/pitch twist and spin!
+            RestorePreOverrideBones();
 
             // Advance AnimationPlayer manually FIRST so every bone resets cleanly before procedural overrides
             if (_animPlayer != null)
@@ -679,6 +720,7 @@ namespace Gameplay.Characters
                     // Kids (Girl & Boy): blend exact artist-authored "Cereal grab" upper-body arm & finger rotations over ANY base clip!
                     foreach (var kv in _cerealHoldUpperPose)
                     {
+                        TrackBoneBeforeOverride(kv.Key);
                         Quaternion cur = _skeleton.GetBonePoseRotation(kv.Key);
                         cur = cur.LengthSquared() < 0.00001f ? Quaternion.Identity : cur.Normalized();
                         _skeleton.SetBonePoseRotation(kv.Key, cur.Slerp(kv.Value, 0.94f).Normalized());
@@ -757,6 +799,7 @@ namespace Gameplay.Characters
             if (boneIdx < 0 || _skeleton == null) return;
             float w = Mathf.Clamp(weight, 0f, 1f);
             if (w <= 0.0001f) return;
+            TrackBoneBeforeOverride(boneIdx);
 
             Transform3D curGlobal = _skeleton.GetBoneGlobalPose(boneIdx);
             Vector3 curDir = (curGlobal.Basis.Orthonormalized() * Vector3.Up).Normalized();
@@ -780,6 +823,7 @@ namespace Gameplay.Characters
             if (boneIdx < 0 || _skeleton == null) return;
             float w = Mathf.Clamp(weight, 0f, 1f);
             if (w <= 0.0001f) return;
+            TrackBoneBeforeOverride(boneIdx);
 
             // HumanoidModel is rotated 180° around Y, so skeleton +Z is character forward
             float pitchAdj = Mathf.Clamp(pitchRad, -0.75f, 0.75f);
@@ -805,6 +849,7 @@ namespace Gameplay.Characters
             if (boneIdx < 0 || _skeleton == null) return;
             float w = Mathf.Clamp(weight, 0f, 1f);
             if (w <= 0.0001f) return;
+            TrackBoneBeforeOverride(boneIdx);
             Quaternion current = _skeleton.GetBonePoseRotation(boneIdx);
             current = current.LengthSquared() < 0.00001f ? Quaternion.Identity : current.Normalized();
             Quaternion rest = _skeleton.GetBoneRest(boneIdx).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
@@ -816,6 +861,7 @@ namespace Gameplay.Characters
             if (boneIdx < 0 || _skeleton == null) return;
             float w = Mathf.Clamp(weight, 0f, 1f);
             if (w <= 0.0001f) return;
+            TrackBoneBeforeOverride(boneIdx);
             Quaternion current = _skeleton.GetBonePoseRotation(boneIdx);
             current = current.LengthSquared() < 0.00001f ? Quaternion.Identity : current.Normalized();
             Quaternion rest = _skeleton.GetBoneRest(boneIdx).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
@@ -835,6 +881,7 @@ namespace Gameplay.Characters
             if (boneIdx < 0 || _skeleton == null) return;
             float w = Mathf.Clamp(weight, 0f, 1f);
             if (w <= 0.0001f) return;
+            TrackBoneBeforeOverride(boneIdx);
 
             Quaternion current = _skeleton.GetBonePoseRotation(boneIdx);
             current = current.LengthSquared() < 0.00001f ? Quaternion.Identity : current.Normalized();
