@@ -6,20 +6,23 @@ namespace Gameplay.Characters
     public readonly struct ArtistMaterialSlot
     {
         public readonly int SurfaceIndex;
-        public readonly StandardMaterial3D Material;
+        public readonly ShaderMaterial ToonMaterial;
+        public readonly StandardMaterial3D BlackMaterial;
         public readonly ShaderMaterial OutlinePass;
         public readonly Color OriginalAlbedo;
         public readonly bool IsBlackInk;
 
         public ArtistMaterialSlot(
             int surfaceIndex,
-            StandardMaterial3D material,
+            ShaderMaterial toonMaterial,
+            StandardMaterial3D blackMaterial,
             ShaderMaterial outlinePass,
             Color originalAlbedo,
             bool isBlackInk)
         {
             SurfaceIndex = surfaceIndex;
-            Material = material;
+            ToonMaterial = toonMaterial;
+            BlackMaterial = blackMaterial;
             OutlinePass = outlinePass;
             OriginalAlbedo = originalAlbedo;
             IsBlackInk = isBlackInk;
@@ -27,31 +30,44 @@ namespace Gameplay.Characters
 
         public void ApplyAppearance(Color combatColor, bool hasCombatTint, float alpha)
         {
-            if (Material == null) return;
             bool fading = alpha < 0.995f;
 
-            if (IsBlackInk)
+            if (IsBlackInk && BlackMaterial != null)
             {
-                Material.Transparency = fading
+                BlackMaterial.Transparency = fading
                     ? BaseMaterial3D.TransparencyEnum.Alpha
                     : BaseMaterial3D.TransparencyEnum.Disabled;
-                Material.AlbedoColor = new Color(0.015f, 0.015f, 0.02f, alpha);
+                BlackMaterial.AlbedoColor = new Color(0.015f, 0.015f, 0.02f, alpha);
                 return;
             }
 
+            if (ToonMaterial == null) return;
+
+            // Swap opaque/fade shader cleanly so opaque characters have zero transparent sorting artifacts
+            Shader targetShader = fading
+                ? CharacterMeshFilter.CharacterToonFadeShader
+                : CharacterMeshFilter.CharacterToonShader;
+            if (targetShader != null && ToonMaterial.Shader != targetShader)
+            {
+                ToonMaterial.Shader = targetShader;
+            }
+
             // Detach outline NextPass while fading in HideSpot so no ghost outline floats over smoke
-            Material.NextPass = fading ? null : OutlinePass;
-            Material.Transparency = fading
-                ? BaseMaterial3D.TransparencyEnum.Alpha
-                : BaseMaterial3D.TransparencyEnum.Disabled;
+            ToonMaterial.NextPass = fading ? null : OutlinePass;
 
             Color tinted = hasCombatTint ? OriginalAlbedo.Lerp(combatColor, 0.48f) : OriginalAlbedo;
-            Material.AlbedoColor = new Color(tinted.R, tinted.G, tinted.B, alpha);
-            if (Material.EmissionEnabled)
-            {
-                Material.Emission = hasCombatTint ? combatColor : OriginalAlbedo;
-                Material.EmissionEnergyMultiplier = hasCombatTint ? 0.30f : 0.05f;
-            }
+            ToonMaterial.SetShaderParameter("albedo_color", new Color(tinted.R, tinted.G, tinted.B, alpha));
+            Vector3 emCol = hasCombatTint
+                ? new Vector3(combatColor.R, combatColor.G, combatColor.B)
+                : new Vector3(OriginalAlbedo.R, OriginalAlbedo.G, OriginalAlbedo.B);
+            ToonMaterial.SetShaderParameter("emission_color", emCol);
+            ToonMaterial.SetShaderParameter("emission_strength", hasCombatTint ? 0.28f : 0.04f);
+        }
+
+        public void SetEmissionBoost(float boost)
+        {
+            if (IsBlackInk || ToonMaterial == null) return;
+            ToonMaterial.SetShaderParameter("emission_strength", boost);
         }
     }
 
@@ -59,8 +75,12 @@ namespace Gameplay.Characters
     {
         private static readonly Dictionary<string, ArrayMesh> _meshCache = new();
         private static Shader _outlineShader;
+        private static Shader _toonShader;
+        private static Shader _toonFadeShader;
 
         public static Shader OutlineShader => _outlineShader ??= ResourceLoader.Load<Shader>("res://Scripts/Shaders/CelOutline.gdshader");
+        public static Shader CharacterToonShader => _toonShader ??= ResourceLoader.Load<Shader>("res://Scripts/Shaders/CharacterToon.gdshader");
+        public static Shader CharacterToonFadeShader => _toonFadeShader ??= ResourceLoader.Load<Shader>("res://Scripts/Shaders/CharacterToonFade.gdshader");
 
         public static List<ArtistMaterialSlot> ConvertArtistMaterials(MeshInstance3D meshInst, ArrayMesh sourceMesh, bool allowShaderOutline = true)
         {
@@ -83,6 +103,7 @@ namespace Gameplay.Characters
             }
             bool needsShaderOutline = allowShaderOutline && blackTriCount < 2500;
             Shader outline = needsShaderOutline ? OutlineShader : null;
+            Shader toonShader = CharacterToonShader;
 
             for (int s = 0; s < surfCount; s++)
             {
@@ -103,20 +124,17 @@ namespace Gameplay.Characters
                         Transparency = BaseMaterial3D.TransparencyEnum.Disabled
                     };
                     meshInst.SetSurfaceOverrideMaterial(s, blackMat);
-                    result.Add(new ArtistMaterialSlot(s, blackMat, null, blackMat.AlbedoColor, isBlackInk: true));
+                    result.Add(new ArtistMaterialSlot(s, null, blackMat, null, blackMat.AlbedoColor, isBlackInk: true));
                     continue;
                 }
 
-                // Revert to soft matte StandardMaterial3D shading (no glossy cel shader!)
-                StandardMaterial3D std = rawMat is StandardMaterial3D origStd
-                    ? (StandardMaterial3D)origStd.Duplicate()
-                    : new StandardMaterial3D();
-
-                Color baseCol = std.AlbedoColor;
+                // Extract true painted color from emissiveFactor when glTF left baseColorFactor near-black
+                StandardMaterial3D origStd = rawMat as StandardMaterial3D;
+                Color baseCol = origStd != null ? origStd.AlbedoColor : new Color(0.85f, 0.85f, 0.85f, 1.0f);
                 bool albedoNearBlack = baseCol.R < 0.03f && baseCol.G < 0.03f && baseCol.B < 0.03f;
-                if (albedoNearBlack && std.EmissionEnabled)
+                if (albedoNearBlack && origStd != null && origStd.EmissionEnabled)
                 {
-                    Color em = std.Emission;
+                    Color em = origStd.Emission;
                     if (em.R > 0.01f || em.G > 0.01f || em.B > 0.01f)
                     {
                         baseCol = new Color(em.R, em.G, em.B, 1.0f);
@@ -131,19 +149,28 @@ namespace Gameplay.Characters
                     outlinePass.SetShaderParameter("outline_width", 0.0038f);
                 }
 
-                std.AlbedoColor = baseCol;
-                std.Roughness = 0.72f;
-                std.Metallic = 0.0f;
-                std.MetallicSpecular = 0.15f;
-                std.EmissionEnabled = true;
-                std.Emission = baseCol;
-                std.EmissionEnergyMultiplier = 0.05f;
-                std.CullMode = BaseMaterial3D.CullModeEnum.Back;
-                std.Transparency = BaseMaterial3D.TransparencyEnum.Disabled;
-                std.NextPass = outlinePass;
+                // Apply standard matte 3-band toon shader to characters ONLY (zero gloss/specular)
+                var toonMat = new ShaderMaterial { Shader = toonShader, NextPass = outlinePass };
+                toonMat.SetShaderParameter("albedo_color", new Color(baseCol.R, baseCol.G, baseCol.B, 1.0f));
+                if (origStd != null && origStd.AlbedoTexture != null)
+                {
+                    toonMat.SetShaderParameter("use_texture", true);
+                    toonMat.SetShaderParameter("albedo_texture", origStd.AlbedoTexture);
+                }
+                else
+                {
+                    toonMat.SetShaderParameter("use_texture", false);
+                }
+                toonMat.SetShaderParameter("emission_color", new Vector3(baseCol.R, baseCol.G, baseCol.B));
+                toonMat.SetShaderParameter("emission_strength", 0.04f);
+                toonMat.SetShaderParameter("mid_threshold", 0.14f);
+                toonMat.SetShaderParameter("lit_threshold", 0.52f);
+                toonMat.SetShaderParameter("band_smoothness", 0.025f);
+                toonMat.SetShaderParameter("mid_level", 0.52f);
+                toonMat.SetShaderParameter("shadow_tint", new Color(0.76f, 0.75f, 0.86f, 1.0f));
 
-                meshInst.SetSurfaceOverrideMaterial(s, std);
-                result.Add(new ArtistMaterialSlot(s, std, outlinePass, baseCol, isBlackInk: false));
+                meshInst.SetSurfaceOverrideMaterial(s, toonMat);
+                result.Add(new ArtistMaterialSlot(s, toonMat, null, outlinePass, baseCol, isBlackInk: false));
             }
 
             return result;

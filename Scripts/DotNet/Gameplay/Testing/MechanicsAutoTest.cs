@@ -235,6 +235,36 @@ namespace Gameplay.Testing
                 && Mathf.IsEqualApprox(pMelee.HeavyDamage, 25f), "Kid stats valid (80 HP / 85 Stam / 25 Heavy)");
             AssertTrue(pVis != null && pVis.HasAnimation("Stunned"), "Kid model includes Stunned animation");
 
+            // 8b. Verify matte 3-band toon shader is applied to characters ONLY
+            var toonShader = ResourceLoader.Load<Shader>("res://Scripts/Shaders/CharacterToon.gdshader");
+            var toonFadeShader = ResourceLoader.Load<Shader>("res://Scripts/Shaders/CharacterToonFade.gdshader");
+            bool foundToonOnChar = false;
+            foreach (var mi in FindAllOfType<MeshInstance3D>(pVis))
+            {
+                int sc = mi.Mesh != null ? mi.Mesh.GetSurfaceCount() : 0;
+                for (int s = 0; s < sc; s++)
+                {
+                    if (mi.GetSurfaceOverrideMaterial(s) is ShaderMaterial sm && sm.Shader == toonShader)
+                    {
+                        foundToonOnChar = true;
+                    }
+                }
+            }
+            bool boxIsNotToon = true;
+            foreach (var mi in FindAllOfType<MeshInstance3D>(artifact))
+            {
+                int sc = mi.Mesh != null ? mi.Mesh.GetSurfaceCount() : 0;
+                for (int s = 0; s < sc; s++)
+                {
+                    if (mi.GetActiveMaterial(s) is ShaderMaterial sm && sm.Shader == toonShader)
+                    {
+                        boxIsNotToon = false;
+                    }
+                }
+            }
+            AssertTrue(toonShader != null && toonFadeShader != null && foundToonOnChar && boxIsNotToon,
+                $"Matte toon shader active on characters only (char={foundToonOnChar}, propClean={boxIsNotToon})");
+
             var flashlight = player.GetNodeOrNull<SpotLight3D>("CameraPivot/GuardFlashlight");
             AssertTrue(flashlight != null && !flashlight.Visible, "Kid flashlight hidden");
             pVis?.UpdateAnimation(0f, isOnFloor: true, isCrouching: true, isSprinting: false, melee: null, isDead: false);

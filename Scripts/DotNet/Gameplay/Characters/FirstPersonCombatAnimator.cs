@@ -561,9 +561,9 @@ namespace Gameplay.Characters
             for (int i = 0; i < _matSlots.Count; i++)
             {
                 _matSlots[i].ApplyAppearance(tintColor, hasTint, 1.0f);
-                if (!hasTint && !_matSlots[i].IsBlackInk && _matSlots[i].Material != null)
+                if (!hasTint && !_matSlots[i].IsBlackInk)
                 {
-                    _matSlots[i].Material.EmissionEnergyMultiplier = emissionBoost;
+                    _matSlots[i].SetEmissionBoost(emissionBoost);
                 }
             }
 
