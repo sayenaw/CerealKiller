@@ -703,9 +703,12 @@ namespace Gameplay.Testing
             AssertTrue(enhCams == 6 && enhHides == 8 && enhPipes >= 30,
                 $"MainFactoryLevel_Enhanced valid (cams={enhCams}, hideSpots={enhHides}, pipes={enhPipes})");
 
-            // 28. IntroCutscene startup, StartMenu, MultiplayerLobby, SpectatorCamera & Dead Guard CRT Overwatch
+            // 28. StartMenu startup, slowed IntroCutscene timings, MultiplayerLobby, SpectatorCamera & Dead Guard CRT Overwatch
             string mainSceneCfg = ProjectSettings.GetSetting("application/run/main_scene", "").AsString();
-            AssertTrue(mainSceneCfg == "res://Scenes/IntroCutscene.tscn", $"Startup scene is IntroCutscene.tscn ({mainSceneCfg})");
+            AssertTrue(mainSceneCfg == "res://Scenes/StartMenu.tscn", $"Startup scene is StartMenu.tscn ({mainSceneCfg})");
+            AssertTrue(Gameplay.UI.IntroCutscene.SpotlightOnTime >= 2.0f && Gameplay.UI.IntroCutscene.TotalDuration >= 10.0f
+                && (Gameplay.UI.IntroCutscene.Caption1EndTime - Gameplay.UI.IntroCutscene.Caption1Time) >= 3.5f,
+                $"IntroCutscene paced slower for readability (spot={Gameplay.UI.IntroCutscene.SpotlightOnTime:F2}s, total={Gameplay.UI.IntroCutscene.TotalDuration:F2}s)");
 
             var introScene = ResourceLoader.Load<PackedScene>("res://Scenes/IntroCutscene.tscn");
             var introInst = introScene?.Instantiate();
@@ -876,6 +879,7 @@ namespace Gameplay.Testing
             await ToSignal(GetTree().CreateTimer(0.4f), SceneTreeTimer.SignalName.Timeout);
 
             // Fast BO5 timers while verifying the real 30s multiplayer Guard respawn constant!
+            MatchManager.TestOpeningCutsceneDurationOverride = 0.8f;
             MatchManager.TestPreRoundDurationOverride = 0.8f;
             MatchManager.TestIntermissionDurationOverride = 0.8f;
 
@@ -890,17 +894,22 @@ namespace Gameplay.Testing
             }
             var mm = MatchManager.Instance;
             AssertTrue(mm != null, "MatchManager loaded in MechanicsTestArena");
+            AssertTrue(mm.State == MatchManager.MatchState.OpeningCutscene,
+                $"Round 1 starts in OpeningCutscene before countdown (state={mm.State})");
             AssertTrue(Mathf.IsEqualApprox(mm.GetCurrentGuardRespawnDelay(), 30f),
                 $"Lobby match Guard respawn is fixed 30s (got {mm.GetCurrentGuardRespawnDelay():F1}s)");
 
-            // Wait for both players to spawn and PreRoundCountdown -> Playing
+            // Confirm Round 1 progresses OpeningCutscene -> PreRoundCountdown -> Playing
+            bool sawRound1Countdown = false;
             wait = 0f;
             while (wait < 12f && (mm.State != MatchManager.MatchState.Playing || (mm.PlayersContainer?.GetChildCount() ?? 0) < 2))
             {
+                if (mm.State == MatchManager.MatchState.PreRoundCountdown) sawRound1Countdown = true;
                 await WaitFrames(4);
                 wait += (float)GetProcessDeltaTime();
             }
-            AssertTrue(mm.State == MatchManager.MatchState.Playing, $"Countdown finished and match entered Playing (state={mm.State})");
+            AssertTrue(sawRound1Countdown && mm.State == MatchManager.MatchState.Playing,
+                $"Round 1 transitioned OpeningCutscene -> PreRoundCountdown -> Playing (sawCd={sawRound1Countdown}, state={mm.State})");
 
             var hostPc = mm.PlayersContainer.GetNodeOrNull<PlayerCharacter>("1");
             var clientPc = mm.PlayersContainer.GetNodeOrNull<PlayerCharacter>(clientId.ToString());
@@ -920,15 +929,17 @@ namespace Gameplay.Testing
             AssertTrue(mm.State == MatchManager.MatchState.RoundOver && (hostSquad == 0 ? sA == 1 : sB == 1),
                 $"Round 1 ended cleanly (Score A={sA} B={sB})");
 
-            // Wait for auto-advance -> Round 2 Playing
+            // Wait for auto-advance -> Round 2 Playing (must SKIP OpeningCutscene!)
+            bool sawRound2Cutscene = false;
             wait = 0f;
             while (wait < 8f && !(mm.State == MatchManager.MatchState.Playing && nm.SeriesRoundNumber == 2))
             {
+                if (nm.SeriesRoundNumber == 2 && mm.State == MatchManager.MatchState.OpeningCutscene) sawRound2Cutscene = true;
                 await WaitFrames(4);
                 wait += (float)GetProcessDeltaTime();
             }
-            AssertTrue(nm.SeriesRoundNumber == 2 && mm.State == MatchManager.MatchState.Playing,
-                $"Auto-advanced to Round 2 Playing (R={nm.SeriesRoundNumber}, state={mm.State})");
+            AssertTrue(!sawRound2Cutscene && nm.SeriesRoundNumber == 2 && mm.State == MatchManager.MatchState.Playing,
+                $"Auto-advanced to Round 2 Playing skipping cutscene (cutscene={sawRound2Cutscene}, R={nm.SeriesRoundNumber}, state={mm.State})");
             AssertTrue(hostPc.Team == round1HostTeam, "Teams stayed SAME for Round 2 (swap happens after every 2 rounds)");
 
             // Round 2 win (Host's squad wins again -> 2-0, triggers side swap next!)
@@ -938,15 +949,17 @@ namespace Gameplay.Testing
             AssertTrue(mm.State == MatchManager.MatchState.RoundOver && (hostSquad == 0 ? sA == 2 : sB == 2),
                 $"Round 2 ended cleanly (Score A={sA} B={sB})");
 
-            // Wait for auto-advance -> Round 3 Playing WITH SIDES SWAPPED!
+            // Wait for auto-advance -> Round 3 Playing WITH SIDES SWAPPED (must SKIP OpeningCutscene!)
+            bool sawRound3Cutscene = false;
             wait = 0f;
             while (wait < 8f && !(mm.State == MatchManager.MatchState.Playing && nm.SeriesRoundNumber == 3))
             {
+                if (nm.SeriesRoundNumber == 3 && mm.State == MatchManager.MatchState.OpeningCutscene) sawRound3Cutscene = true;
                 await WaitFrames(4);
                 wait += (float)GetProcessDeltaTime();
             }
-            AssertTrue(nm.SeriesRoundNumber == 3 && mm.State == MatchManager.MatchState.Playing,
-                $"Auto-advanced to Round 3 Playing (R={nm.SeriesRoundNumber}, state={mm.State})");
+            AssertTrue(!sawRound3Cutscene && nm.SeriesRoundNumber == 3 && mm.State == MatchManager.MatchState.Playing,
+                $"Auto-advanced to Round 3 Playing skipping cutscene (cutscene={sawRound3Cutscene}, R={nm.SeriesRoundNumber}, state={mm.State})");
             AssertTrue(hostPc.Team != round1HostTeam,
                 $"Sides SWAPPED for Round 3! (Round1={round1HostTeam} -> Round3={hostPc.Team})");
             AssertTrue(hostSquad == 0 ? nm.SeriesSquadAScore == 2 : nm.SeriesSquadBScore == 2,
@@ -996,15 +1009,22 @@ namespace Gameplay.Testing
             AssertTrue(nm.LobbySelectedMapPath == "res://Scenes/MechanicsTestArena.tscn",
                 $"Client received synced lobby map ({nm.LobbySelectedMapPath})");
 
-            // Wait for Host to start match & enter Playing
+            // Wait for Host to start match & verify Client sees OpeningCutscene -> PreRoundCountdown -> Playing
+            bool clientSawCutscene = false;
+            bool clientSawCountdown = false;
             wait = 0f;
-            while (wait < 15f && (MatchManager.Instance == null || MatchManager.Instance.State != MatchManager.MatchState.Playing))
+            while (wait < 18f && (MatchManager.Instance == null || MatchManager.Instance.State != MatchManager.MatchState.Playing))
             {
+                if (MatchManager.Instance != null)
+                {
+                    if (MatchManager.Instance.State == MatchManager.MatchState.OpeningCutscene) clientSawCutscene = true;
+                    if (MatchManager.Instance.State == MatchManager.MatchState.PreRoundCountdown) clientSawCountdown = true;
+                }
                 await WaitFrames(4);
                 wait += (float)GetProcessDeltaTime();
             }
-            AssertTrue(MatchManager.Instance != null && MatchManager.Instance.State == MatchManager.MatchState.Playing,
-                "Client transitioned from Lobby -> Countdown -> Playing");
+            AssertTrue(clientSawCutscene && clientSawCountdown && MatchManager.Instance != null && MatchManager.Instance.State == MatchManager.MatchState.Playing,
+                $"Client synced OpeningCutscene -> Countdown -> Playing (cutscene={clientSawCutscene}, countdown={clientSawCountdown})");
 
             // Wait until Host returns everyone to Lobby after BO5 MatchOver
             wait = 0f;

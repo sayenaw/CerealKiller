@@ -273,7 +273,7 @@ namespace Gameplay.UI
         {
             if (@event is InputEventKey keyEvent && keyEvent.Pressed && !keyEvent.Echo && keyEvent.Keycode == Key.Escape)
             {
-                if (MatchManager.IsRoundOver) return;
+                if (MatchManager.IsRoundOver || MatchManager.IsOpeningCutscene) return;
 
                 if (IsOpen) CloseMenu();
                 else OpenMenu();

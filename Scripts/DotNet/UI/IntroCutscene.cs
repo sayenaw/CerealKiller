@@ -6,12 +6,20 @@ namespace Gameplay.UI
 {
     public partial class IntroCutscene : Node3D
     {
-        public const float TotalDuration = 5.65f;
-        public const float SpotlightOnTime = 1.05f;
-        public const float MusicStartTime = 1.00f;
-        public const float Caption1Time = 2.15f;
-        public const float Caption2Time = 3.65f;
-        public const float FadeOutStartTime = 4.85f;
+        public const float TotalDuration = 11.20f;
+        public const float SpotlightOnTime = 2.50f;
+        public const float MusicStartTime = 2.40f;
+        public const float Caption1Time = 3.20f;
+        public const float Caption1EndTime = 7.20f;
+        public const float Caption2Time = 7.45f;
+        public const float FadeOutStartTime = 10.30f;
+
+        public bool EmbeddedMode { get; set; } = false;
+        public bool CanSkip { get; set; } = true;
+        public event Action SkipRequested;
+
+        private bool _buildStage = true;
+        private CanvasLayer _externalOverlayHost;
 
         private SpotLight3D _heroSpotlight;
         private MeshInstance3D _volumetricBeam;
@@ -28,17 +36,97 @@ namespace Gameplay.UI
         private ColorRect _fadeCurtain;
 
         private float _elapsed = 0f;
+        private float _currentTime = 0f;
         private bool _spotlightTriggered = false;
         private bool _musicTriggered = false;
         private bool _exiting = false;
         private bool _suppressedForCli = false;
 
+        public static CanvasLayer CreateEmbeddedOverlay(Node parent, bool isHost, Action onSkipRequested, out IntroCutscene controller)
+        {
+            var layer = new CanvasLayer
+            {
+                Name = "OpeningCutsceneLayer",
+                Layer = 15
+            };
+            parent.AddChild(layer);
+
+            // Pitch-black backdrop guarantees zero flash of the factory map before frame 0
+            var blackBg = new ColorRect
+            {
+                Name = "BlackBackdrop",
+                Color = Colors.Black,
+                MouseFilter = Control.MouseFilterEnum.Stop
+            };
+            blackBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            layer.AddChild(blackBg);
+
+            bool isHeadless = string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase);
+
+            var ctrl = new IntroCutscene
+            {
+                Name = "OpeningCutscene",
+                EmbeddedMode = true,
+                CanSkip = isHost,
+                _buildStage = !isHeadless,
+                _externalOverlayHost = layer
+            };
+            if (onSkipRequested != null)
+            {
+                ctrl.SkipRequested += onSkipRequested;
+            }
+
+            if (isHeadless)
+            {
+                layer.AddChild(ctrl);
+            }
+            else
+            {
+                var viewportContainer = new SubViewportContainer
+                {
+                    Name = "CutsceneViewportContainer",
+                    Stretch = true,
+                    MouseFilter = Control.MouseFilterEnum.Stop
+                };
+                viewportContainer.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+                layer.AddChild(viewportContainer);
+
+                var subViewport = new SubViewport
+                {
+                    Name = "CutsceneSubViewport",
+                    OwnWorld3D = true,
+                    RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+                    Msaa3D = Viewport.Msaa.Msaa2X,
+                    Size = new Vector2I(1280, 720)
+                };
+                viewportContainer.AddChild(subViewport);
+                subViewport.AddChild(ctrl);
+            }
+
+            controller = ctrl;
+            return layer;
+        }
+
         public override void _Ready()
         {
-            BuildStage();
-            BuildOverlay();
+            if (_buildStage)
+            {
+                BuildStage();
+            }
 
-            if (ShouldBypassCutscene())
+            if (_externalOverlayHost != null)
+            {
+                _hudLayer = _externalOverlayHost;
+                BuildOverlay(_hudLayer);
+            }
+            else
+            {
+                _hudLayer = new CanvasLayer { Name = "IntroOverlay", Layer = 10 };
+                AddChild(_hudLayer);
+                BuildOverlay(_hudLayer);
+            }
+
+            if (!EmbeddedMode && ShouldBypassCutscene())
             {
                 _suppressedForCli = true;
                 return;
@@ -249,7 +337,7 @@ void fragment() {
             AddChild(_musicPlayer);
         }
 
-        private void BuildOverlay()
+        private void BuildOverlay(CanvasLayer targetLayer)
         {
             var goofyFont = ResourceLoader.Exists("res://Assets/Textures/UI/Chewy-Regular.ttf")
                 ? ResourceLoader.Load<FontFile>("res://Assets/Textures/UI/Chewy-Regular.ttf")
@@ -258,22 +346,19 @@ void fragment() {
                 ? ResourceLoader.Load<FontFile>("res://Assets/Textures/UI/Fredoka.ttf")
                 : null;
 
-            _hudLayer = new CanvasLayer { Name = "IntroOverlay", Layer = 10 };
-            AddChild(_hudLayer);
-
             // Cinematic black letterbox bars
             var topBar = new ColorRect { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
             topBar.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-            topBar.OffsetBottom = 52f;
-            _hudLayer.AddChild(topBar);
+            topBar.OffsetBottom = 56f;
+            targetLayer.AddChild(topBar);
 
             var botBar = new ColorRect { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
             botBar.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-            botBar.OffsetTop = -52f;
+            botBar.OffsetTop = -56f;
             botBar.GrowVertical = Control.GrowDirection.Begin;
-            _hudLayer.AddChild(botBar);
+            targetLayer.AddChild(botBar);
 
-            // Dramatic narrative caption
+            // Dramatic narrative caption (larger & slower to read easily)
             _captionLabel = new Label
             {
                 Text = "IN A WORLD OUT OF BREAKFAST...\nONLY ONE BOX REMAINS.",
@@ -282,13 +367,13 @@ void fragment() {
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             _captionLabel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-            _captionLabel.OffsetTop = -152f;
-            _captionLabel.OffsetBottom = -66f;
+            _captionLabel.OffsetTop = -172f;
+            _captionLabel.OffsetBottom = -72f;
             if (bodyFont != null) _captionLabel.AddThemeFontOverride("font", bodyFont);
-            _captionLabel.AddThemeFontSizeOverride("font_size", 24);
+            _captionLabel.AddThemeFontSizeOverride("font_size", 28);
             _captionLabel.AddThemeColorOverride("font_outline_color", Colors.Black);
             _captionLabel.AddThemeConstantOverride("outline_size", 6);
-            _hudLayer.AddChild(_captionLabel);
+            targetLayer.AddChild(_captionLabel);
 
             // Big honey-gold CerealKiller! reveal logo
             _titleLabel = new Label
@@ -299,30 +384,33 @@ void fragment() {
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             _titleLabel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-            _titleLabel.OffsetTop = -162f;
-            _titleLabel.OffsetBottom = -64f;
+            _titleLabel.OffsetTop = -170f;
+            _titleLabel.OffsetBottom = -68f;
             if (goofyFont != null) _titleLabel.AddThemeFontOverride("font", goofyFont);
-            _titleLabel.AddThemeFontSizeOverride("font_size", 66);
+            _titleLabel.AddThemeFontSizeOverride("font_size", 70);
             _titleLabel.AddThemeColorOverride("font_outline_color", new Color(0.18f, 0.08f, 0.02f));
             _titleLabel.AddThemeConstantOverride("outline_size", 10);
-            _hudLayer.AddChild(_titleLabel);
+            targetLayer.AddChild(_titleLabel);
 
-            // Subtle skip hint
+            // Subtle skip hint (host-only skip messaging in embedded lobby matches)
+            string skipText = EmbeddedMode
+                ? (CanSkip ? "[Space / Esc] Skip Cutscene (Host)" : "Opening Cutscene...")
+                : "[Space / Click] Skip";
             _skipHint = new Label
             {
-                Text = "[Space / Click] Skip",
+                Text = skipText,
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Modulate = new Color(1f, 1f, 1f, 0.42f),
+                Modulate = new Color(1f, 1f, 1f, 0.50f),
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             _skipHint.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
-            _skipHint.OffsetLeft = -210f;
+            _skipHint.OffsetLeft = -320f;
             _skipHint.OffsetRight = -24f;
-            _skipHint.OffsetTop = -36f;
+            _skipHint.OffsetTop = -38f;
             _skipHint.OffsetBottom = -12f;
             if (bodyFont != null) _skipHint.AddThemeFontOverride("font", bodyFont);
             _skipHint.AddThemeFontSizeOverride("font_size", 14);
-            _hudLayer.AddChild(_skipHint);
+            targetLayer.AddChild(_skipHint);
 
             // Black fade-out curtain
             _fadeCurtain = new ColorRect
@@ -331,12 +419,26 @@ void fragment() {
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             _fadeCurtain.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            _hudLayer.AddChild(_fadeCurtain);
+            targetLayer.AddChild(_fadeCurtain);
         }
 
         public override void _Input(InputEvent @event)
         {
-            if (_suppressedForCli || _exiting || _elapsed < 0.2f) return;
+            if (_exiting) return;
+
+            if (EmbeddedMode)
+            {
+                if (!CanSkip || _currentTime < 0.25f) return;
+                if (@event is InputEventKey eKey && eKey.Pressed && !eKey.Echo
+                    && (eKey.Keycode == Key.Space || eKey.Keycode == Key.Enter || eKey.Keycode == Key.Escape))
+                {
+                    GetViewport()?.SetInputAsHandled();
+                    SkipRequested?.Invoke();
+                }
+                return;
+            }
+
+            if (_suppressedForCli || _elapsed < 0.2f) return;
 
             if (@event is InputEventKey key && key.Pressed && !key.Echo
                 && (key.Keycode == Key.Space || key.Keycode == Key.Enter || key.Keycode == Key.Escape))
@@ -351,7 +453,7 @@ void fragment() {
 
         public override void _Process(double delta)
         {
-            if (_suppressedForCli || _exiting) return;
+            if (EmbeddedMode || _suppressedForCli || _exiting) return;
             float dt = (float)delta;
             _elapsed += dt;
             ApplyCutsceneAtTime(_elapsed);
@@ -364,60 +466,78 @@ void fragment() {
 
         public void ApplyCutsceneAtTime(float t)
         {
+            _currentTime = t;
+
             if (!_musicTriggered && t >= MusicStartTime)
             {
                 _musicTriggered = true;
                 if (_musicPlayer?.Stream != null) _musicPlayer.Play();
             }
 
-            if (!_spotlightTriggered && t >= SpotlightOnTime)
+            bool spotOn = t >= SpotlightOnTime;
+            if (!_spotlightTriggered && spotOn)
             {
                 _spotlightTriggered = true;
                 if (_switchPlayer?.Stream != null) _switchPlayer.Play();
-                if (_heroSpotlight != null) _heroSpotlight.LightEnergy = 11.5f;
-                if (_volumetricBeam != null) _volumetricBeam.Visible = true;
-                if (_goldenDust != null) _goldenDust.Emitting = true;
             }
 
-            if (_cerealRoot != null && t >= SpotlightOnTime)
+            if (_heroSpotlight != null) _heroSpotlight.LightEnergy = spotOn ? 11.5f : 0.0f;
+            if (_volumetricBeam != null) _volumetricBeam.Visible = spotOn;
+            if (_goldenDust != null) _goldenDust.Emitting = spotOn;
+
+            if (_cerealRoot != null)
             {
-                float spinT = t - SpotlightOnTime;
-                _cerealRoot.Rotation = new Vector3(0f, Mathf.DegToRad(spinT * 20f), 0f);
-                _cerealRoot.Position = new Vector3(0f, 1.18f + Mathf.Sin(spinT * 1.6f) * 0.025f, 0f);
+                if (spotOn)
+                {
+                    float spinT = t - SpotlightOnTime;
+                    // Gentle hero sway keeps the Grain Sparkles front face clearly visible through both captions
+                    _cerealRoot.Rotation = new Vector3(0f, Mathf.DegToRad(Mathf.Sin(spinT * 0.48f) * 24f), 0f);
+                    _cerealRoot.Position = new Vector3(0f, 1.18f + Mathf.Sin(spinT * 1.4f) * 0.025f, 0f);
+                }
+                else
+                {
+                    _cerealRoot.Rotation = Vector3.Zero;
+                    _cerealRoot.Position = new Vector3(0f, 1.18f, 0f);
+                }
             }
 
             if (_camera != null)
             {
                 float u = Mathf.Clamp((t - SpotlightOnTime) / (FadeOutStartTime - SpotlightOnTime), 0f, 1f);
                 float eased = 1f - Mathf.Pow(1f - u, 3f);
-                _camera.Position = new Vector3(0f, Mathf.Lerp(1.38f, 1.24f, eased), Mathf.Lerp(3.85f, 1.82f, eased));
-                _camera.Fov = Mathf.Lerp(46f, 34f, eased);
-                _camera.LookAt(new Vector3(0f, 1.08f, 0f), Vector3.Up);
+                _camera.Position = new Vector3(0f, Mathf.Lerp(1.38f, 1.24f, eased), Mathf.Lerp(3.85f, 2.35f, eased));
+                _camera.Fov = Mathf.Lerp(46f, 38f, eased);
+                _camera.LookAt(new Vector3(0f, Mathf.Lerp(1.08f, 1.12f, eased), 0f), Vector3.Up);
             }
 
-            // Dramatic caption -> CerealKiller! title reveal
+            // Slow, readable caption 1: 0.6s fade-in, 2.8s steady, 0.6s fade-out (3.20s -> 7.20s)
             float capAlpha = 0f;
-            if (t >= Caption1Time && t < Caption2Time)
+            if (t >= Caption1Time && t <= Caption1EndTime)
             {
-                capAlpha = Mathf.Clamp((t - Caption1Time) / 0.35f, 0f, 1f);
-                if (t > Caption2Time - 0.35f) capAlpha = Mathf.Clamp((Caption2Time - t) / 0.35f, 0f, 1f);
+                if (t < Caption1Time + 0.60f)
+                    capAlpha = Mathf.Clamp((t - Caption1Time) / 0.60f, 0f, 1f);
+                else if (t > Caption1EndTime - 0.60f)
+                    capAlpha = Mathf.Clamp((Caption1EndTime - t) / 0.60f, 0f, 1f);
+                else
+                    capAlpha = 1f;
             }
             if (_captionLabel != null)
             {
                 _captionLabel.Modulate = new Color(1.0f, 0.96f, 0.86f, capAlpha);
             }
 
+            // Title reveal: 0.6s fade-in, steady until final fade-out (7.45s -> 11.20s)
             float titleAlpha = 0f;
             if (t >= Caption2Time)
             {
-                titleAlpha = Mathf.Clamp((t - Caption2Time) / 0.35f, 0f, 1f);
+                titleAlpha = Mathf.Clamp((t - Caption2Time) / 0.60f, 0f, 1f);
             }
             if (_titleLabel != null)
             {
                 _titleLabel.Modulate = new Color(1.0f, 0.68f, 0.22f, titleAlpha);
             }
 
-            // Fade to black & fade music out smoothly
+            // Smooth 0.9s fade to black & music fade-out (10.30s -> 11.20s)
             if (t >= FadeOutStartTime)
             {
                 float fade = Mathf.Clamp((t - FadeOutStartTime) / (TotalDuration - FadeOutStartTime), 0f, 1f);
@@ -427,13 +547,24 @@ void fragment() {
                     _musicPlayer.VolumeDb = Mathf.Lerp(-4f, -40f, fade);
                 }
             }
+            else
+            {
+                if (_fadeCurtain != null) _fadeCurtain.Color = new Color(0f, 0f, 0f, 0f);
+                if (_musicPlayer != null) _musicPlayer.VolumeDb = -4f;
+            }
+        }
+
+        public void StopAndCleanup()
+        {
+            _exiting = true;
+            _musicPlayer?.Stop();
+            _switchPlayer?.Stop();
         }
 
         private void FinishCutscene()
         {
-            if (_exiting) return;
-            _exiting = true;
-            _musicPlayer?.Stop();
+            if (_exiting || EmbeddedMode) return;
+            StopAndCleanup();
             GetTree().ChangeSceneToFile(NetworkManager.StartMenuScenePath);
         }
     }

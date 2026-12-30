@@ -13,20 +13,23 @@ namespace Gameplay.Match
 {
     public partial class MatchManager : Node
     {
-        public enum MatchState { PreRoundCountdown, Playing, RoundOver, MatchOver }
+        public enum MatchState { OpeningCutscene, PreRoundCountdown, Playing, RoundOver, MatchOver }
         public enum LightingPhase { Phase1Dark, Phase2LightsOn }
         public enum RoundWinner { None, Kids, Guards }
 
+        public const float DefaultOpeningCutsceneDuration = IntroCutscene.TotalDuration;
         public const float DefaultPreRoundDuration = 5.0f;
         public const float DefaultRoundIntermissionDuration = 10.0f;
         public const float DefaultMultiplayerGuardRespawn = 30.0f;
         public const int RoundsToWinMatch = 3;
 
+        public static float TestOpeningCutsceneDurationOverride = -1f;
         public static float TestPreRoundDurationOverride = -1f;
         public static float TestIntermissionDurationOverride = -1f;
         public static float TestGuardRespawnOverride = -1f;
 
         public static MatchManager Instance { get; private set; }
+        public static bool IsOpeningCutscene => Instance != null && Instance.State == MatchState.OpeningCutscene;
         public static bool IsRoundOver => Instance != null && (Instance.State == MatchState.RoundOver || Instance.State == MatchState.MatchOver);
         public static bool IsInputFrozen => Instance != null && Instance.State != MatchState.Playing;
         public static bool IsDarkPhase => Instance == null || Instance.CurrentPhase == LightingPhase.Phase1Dark;
@@ -74,6 +77,12 @@ namespace Gameplay.Match
         private SpectatorCameraController _spectatorCam;
         private bool _waitingForLobbySpawns = false;
         private float _spawnWaitTimer = 0f;
+        private bool _openingCutscenePlayed = false;
+        private float _cutsceneRemaining = 0f;
+        private float _cutsceneElapsed = 0f;
+        private float _cutsceneSyncTimer = 0f;
+        private CanvasLayer _cutsceneLayer;
+        private IntroCutscene _cutsceneController;
         private float _countdownRemaining = 0f;
         private float _intermissionRemaining = 0f;
         private bool _swappedThisRound = false;
@@ -99,6 +108,7 @@ namespace Gameplay.Match
         private Button _restartRoundBtn;
         private Label _waitingHostLabel;
 
+        private float ActiveOpeningCutsceneDuration => TestOpeningCutsceneDurationOverride > 0f ? TestOpeningCutsceneDurationOverride : DefaultOpeningCutsceneDuration;
         private float ActivePreRoundDuration => TestPreRoundDurationOverride > 0f ? TestPreRoundDurationOverride : DefaultPreRoundDuration;
         private float ActiveIntermissionDuration => TestIntermissionDurationOverride > 0f ? TestIntermissionDurationOverride : DefaultRoundIntermissionDuration;
 
@@ -109,6 +119,7 @@ namespace Gameplay.Match
 
         public override void _ExitTree()
         {
+            TeardownOpeningCutsceneOverlay();
             if (Instance == this) Instance = null;
         }
 
@@ -137,10 +148,6 @@ namespace Gameplay.Match
 
             if (GameSessionConfig.IsLobbyMatch)
             {
-                State = MatchState.PreRoundCountdown;
-                _countdownRemaining = ActivePreRoundDuration;
-                _waitingForLobbySpawns = true;
-                _spawnWaitTimer = 0f;
                 var nm = NetworkManager.Instance;
                 _seriesDisplayRound = nm?.SeriesRoundNumber ?? 1;
                 _seriesDisplayScoreA = nm?.SeriesSquadAScore ?? 0;
@@ -148,7 +155,24 @@ namespace Gameplay.Match
                 _seriesDisplaySquadAIsKids = nm?.SeriesSquadAIsKids ?? true;
                 _swappedThisRound = false;
                 _willSwapNextRound = false;
-                UpdateSeriesCountdownOverlay();
+                _waitingForLobbySpawns = true;
+                _spawnWaitTimer = 0f;
+
+                if (!_openingCutscenePlayed && _seriesDisplayRound == 1)
+                {
+                    State = MatchState.OpeningCutscene;
+                    _cutsceneElapsed = 0f;
+                    _cutsceneRemaining = ActiveOpeningCutsceneDuration;
+                    _seriesOverlay?.HideAll();
+                    MountOpeningCutsceneOverlay();
+                    _cutsceneController?.ApplyCutsceneAtTime(0f);
+                }
+                else
+                {
+                    State = MatchState.PreRoundCountdown;
+                    _countdownRemaining = ActivePreRoundDuration;
+                    UpdateSeriesCountdownOverlay();
+                }
             }
 
             NetworkManager.Instance?.OnArenaReady(GetParent(), PlayersContainer);
@@ -162,8 +186,98 @@ namespace Gameplay.Match
             int expected = NetworkManager.Instance?.LobbyRoster.Count ?? 1;
             if (_spawnedLobbyPeers.Count >= expected)
             {
-                BeginServerPreRoundCountdown(swappedThisRound: false);
+                if (State == MatchState.OpeningCutscene)
+                {
+                    BeginServerOpeningCutscene();
+                }
+                else
+                {
+                    BeginServerPreRoundCountdown(swappedThisRound: false);
+                }
             }
+        }
+
+        private void BeginServerOpeningCutscene()
+        {
+            _waitingForLobbySpawns = false;
+            float dur = ActiveOpeningCutsceneDuration;
+            var nm = NetworkManager.Instance;
+            if (nm != null && nm.IsOnline)
+            {
+                Rpc(nameof(RpcStartOpeningCutscene), dur);
+            }
+            else
+            {
+                RpcStartOpeningCutscene(dur);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+        public void RpcStartOpeningCutscene(float duration)
+        {
+            SecurityTerminal.ExitAllLocalFeeds(restorePlayerControl: false);
+            _spectatorCam?.StopSpectating(restorePlayerCamera: false);
+
+            _openingCutscenePlayed = true;
+            State = MatchState.OpeningCutscene;
+            _waitingForLobbySpawns = false;
+            _cutsceneElapsed = 0f;
+            _cutsceneRemaining = Mathf.Max(0.1f, duration);
+            _cutsceneSyncTimer = 0f;
+
+            _seriesOverlay?.HideAll();
+            if (_roundOverPanel != null) _roundOverPanel.Visible = false;
+            if (_statusBanner != null) _statusBanner.Visible = false;
+
+            var local = GetLocalPlayer();
+            if (local != null)
+            {
+                local.IsLocked = true;
+                local.SetHudVisible(false);
+            }
+
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+            MountOpeningCutsceneOverlay();
+            _cutsceneController?.ApplyCutsceneAtTime(0f);
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = false)]
+        public void RpcSyncOpeningCutsceneProgress(float elapsed, float remaining)
+        {
+            if (State != MatchState.OpeningCutscene) return;
+            _waitingForLobbySpawns = false;
+            _cutsceneElapsed = Mathf.Max(0f, elapsed);
+            _cutsceneRemaining = Mathf.Max(0f, remaining);
+            _cutsceneController?.ApplyCutsceneAtTime(_cutsceneElapsed);
+        }
+
+        public void RequestSkipOpeningCutscene()
+        {
+            if (State != MatchState.OpeningCutscene) return;
+            if (NetworkManager.Instance != null && !NetworkManager.Instance.IsHost) return;
+            if (!Multiplayer.IsServer()) return;
+            BeginServerPreRoundCountdown(swappedThisRound: false);
+        }
+
+        private void MountOpeningCutsceneOverlay()
+        {
+            if (_cutsceneLayer != null && IsInstanceValid(_cutsceneLayer)) return;
+            bool isHost = NetworkManager.Instance == null || NetworkManager.Instance.IsHost;
+            _cutsceneLayer = IntroCutscene.CreateEmbeddedOverlay(this, isHost, RequestSkipOpeningCutscene, out _cutsceneController);
+        }
+
+        private void TeardownOpeningCutsceneOverlay()
+        {
+            if (_cutsceneController != null && IsInstanceValid(_cutsceneController))
+            {
+                _cutsceneController.StopAndCleanup();
+            }
+            _cutsceneController = null;
+            if (_cutsceneLayer != null && IsInstanceValid(_cutsceneLayer))
+            {
+                _cutsceneLayer.QueueFree();
+            }
+            _cutsceneLayer = null;
         }
 
         public void OnLobbyPeerDisconnected(long peerId)
@@ -199,6 +313,7 @@ namespace Gameplay.Match
         [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
         public void RpcStartPreRoundCountdown(int roundNum, int scoreA, int scoreB, bool squadAIsKids, bool swappedThisRound, float duration)
         {
+            TeardownOpeningCutsceneOverlay();
             SecurityTerminal.ExitAllLocalFeeds(restorePlayerControl: false);
             _spectatorCam?.StopSpectating(restorePlayerCamera: false);
 
@@ -562,7 +677,11 @@ namespace Gameplay.Match
             if (!Multiplayer.IsServer()) return;
             RpcId(peerId, nameof(RpcSyncClockAndPhase), ElapsedTime, (int)CurrentPhase);
             RpcId(peerId, nameof(RpcSyncGuardSecureTimer), IsGuardSecuringCereal, GuardSecureRemaining);
-            if (GameSessionConfig.IsLobbyMatch && State == MatchState.PreRoundCountdown && !_waitingForLobbySpawns)
+            if (GameSessionConfig.IsLobbyMatch && State == MatchState.OpeningCutscene && !_waitingForLobbySpawns)
+            {
+                RpcId(peerId, nameof(RpcSyncOpeningCutsceneProgress), _cutsceneElapsed, _cutsceneRemaining);
+            }
+            else if (GameSessionConfig.IsLobbyMatch && State == MatchState.PreRoundCountdown && !_waitingForLobbySpawns)
             {
                 RpcId(peerId, nameof(RpcStartPreRoundCountdown), _seriesDisplayRound, _seriesDisplayScoreA, _seriesDisplayScoreB, _seriesDisplaySquadAIsKids, _swappedThisRound, _countdownRemaining);
             }
@@ -958,6 +1077,7 @@ namespace Gameplay.Match
         [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
         public void RpcRestartRound()
         {
+            TeardownOpeningCutsceneOverlay();
             SecurityTerminal.ExitAllLocalFeeds(restorePlayerControl: true);
             _spectatorCam?.StopSpectating(restorePlayerCamera: true);
 
@@ -1074,7 +1194,47 @@ namespace Gameplay.Match
         {
             float dt = (float)delta;
 
-            if (State == MatchState.PreRoundCountdown && GameSessionConfig.IsLobbyMatch)
+            if (State == MatchState.OpeningCutscene && GameSessionConfig.IsLobbyMatch)
+            {
+                if (_waitingForLobbySpawns)
+                {
+                    _cutsceneController?.ApplyCutsceneAtTime(0f);
+                    if (Multiplayer.IsServer())
+                    {
+                        _spawnWaitTimer += dt;
+                        int expected = NetworkManager.Instance?.LobbyRoster.Count ?? 1;
+                        if (_spawnedLobbyPeers.Count >= expected || _spawnWaitTimer >= 2.5f)
+                        {
+                            BeginServerOpeningCutscene();
+                        }
+                    }
+                }
+                else
+                {
+                    _cutsceneElapsed += dt;
+                    _cutsceneRemaining = Mathf.Max(0f, _cutsceneRemaining - dt);
+                    _cutsceneController?.ApplyCutsceneAtTime(_cutsceneElapsed);
+
+                    if (Multiplayer.IsServer())
+                    {
+                        if (NetworkManager.Instance != null && NetworkManager.Instance.IsOnline)
+                        {
+                            _cutsceneSyncTimer += dt;
+                            if (_cutsceneSyncTimer >= 1.0f)
+                            {
+                                _cutsceneSyncTimer = 0f;
+                                Rpc(nameof(RpcSyncOpeningCutsceneProgress), _cutsceneElapsed, _cutsceneRemaining);
+                            }
+                        }
+
+                        if (_cutsceneRemaining <= 0f)
+                        {
+                            BeginServerPreRoundCountdown(swappedThisRound: false);
+                        }
+                    }
+                }
+            }
+            else if (State == MatchState.PreRoundCountdown && GameSessionConfig.IsLobbyMatch)
             {
                 if (_waitingForLobbySpawns)
                 {
