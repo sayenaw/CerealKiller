@@ -102,7 +102,7 @@ All gameplay SFX are **free CC0 / CC-BY** assets (no copyrighted Valve/Deadlock 
 | File | Purpose | Source | License |
 |------|---------|--------|---------|
 | `Assets/Audio/SFX/smoke_hiss_loop.wav` | HideSpot looping steam/smoke hiss | [OpenGameArt: Steam Release Sounds](https://opengameart.org/content/steam-release-sounds) | **CC0 1.0** |
-| `Assets/Audio/SFX/cereal_hit_01..02.ogg` | Cereal box surface impact | [OpenGameArt: 100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | **CC0 1.0** |
+| `Assets/Audio/SFX/cereal_hit_01..02.ogg` | Lightweight cardboard cereal box impact | [OpenGameArt: Kenney 50 RPG Sound Effects](https://opengameart.org/content/50-rpg-sound-effects) (`bookPlace1`, `bookPlace2`) | **CC0 1.0** |
 | `Assets/Audio/SFX/flashlight_toggle.ogg` | Guard flashlight `[T]` click | [OpenGameArt: 100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) (`switch_01`) | **CC0 1.0** |
 | `Assets/Audio/SFX/door_open.ogg`, `door_close.ogg` | Big factory door open/close | [OpenGameArt: 100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | **CC0 1.0** |
 | `Assets/Audio/SFX/terminal_enter.ogg`, `terminal_exit.ogg` | Security terminal enter/exit | [OpenGameArt: 50 CC0 Sci-Fi SFX](https://opengameart.org/content/50-cc0-sci-fi-sfx) | **CC0 1.0** |

@@ -25,8 +25,11 @@ namespace Gameplay.Environment
         private Node3D _cameraHead;
         private SpotLight3D _visionCone;
         private Camera3D _subCamera;
+        private StandardMaterial3D _ledMat;
+        private OmniLight3D _ledLight;
         private float _currentRotation = 0f;
         private float _endPauseTimer = 0f;
+        private float _ledTime = 0f;
         private int _direction = 1;
 
         public override void _Ready()
@@ -35,6 +38,14 @@ namespace Gameplay.Environment
             _cameraHead = GetNodeOrNull<Node3D>("Head");
             _visionCone = GetNodeOrNull<SpotLight3D>("Head/VisionCone");
             _subCamera = GetNodeOrNull<Camera3D>("Head/Camera3D");
+            var ledMesh = GetNodeOrNull<MeshInstance3D>("Head/StatusLedMesh");
+            if (ledMesh != null)
+            {
+                var baseMat = ledMesh.MaterialOverride as StandardMaterial3D ?? new StandardMaterial3D();
+                _ledMat = (StandardMaterial3D)baseMat.Duplicate();
+                ledMesh.MaterialOverride = _ledMat;
+            }
+            _ledLight = GetNodeOrNull<OmniLight3D>("Head/StatusLedLight");
 
             if (_visionCone != null)
             {
@@ -220,6 +231,25 @@ namespace Gameplay.Environment
             _cameraHead.RotationDegrees = rot;
 
             DetectPlayers();
+            UpdateStatusLed(dt);
+        }
+
+        private void UpdateStatusLed(float dt)
+        {
+            _ledTime += dt;
+            float pulse = IsAlerted
+                ? 0.5f + 0.5f * Mathf.Sin(_ledTime * 14.0f)
+                : 0.65f + 0.35f * Mathf.Sin(_ledTime * 2.5f);
+            float em = IsAlerted ? (2.0f + 2.2f * pulse) : (1.2f + 1.6f * pulse);
+            if (_ledMat != null)
+            {
+                _ledMat.AlbedoColor = new Color(1.0f, 0.08f, 0.08f, 1.0f);
+                _ledMat.EmissionEnergyMultiplier = em;
+            }
+            if (_ledLight != null)
+            {
+                _ledLight.LightEnergy = (IsAlerted ? 0.36f : 0.20f) * pulse;
+            }
         }
 
         private void DetectPlayers()

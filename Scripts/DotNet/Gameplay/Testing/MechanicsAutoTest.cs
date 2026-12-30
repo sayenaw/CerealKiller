@@ -449,11 +449,16 @@ namespace Gameplay.Testing
             var ventGlow = arena.GetNodeOrNull<OmniLight3D>("Environment/HideSpot/VentGlow");
             var doorLight = arena.GetNodeOrNull<OmniLight3D>("Environment/HackableDoor/StatusOmniLight");
             var smokeNodes = arena.GetNodeOrNull<CpuParticles3D>("Environment/HideSpot/GroundSmoke");
-            AssertTrue(exitLight != null && exitLight.ShadowEnabled && exitLight.LightEnergy <= 2.0f,
-                $"ExitZone ExitLight shadowed & dimmed ({exitLight?.LightEnergy:F2})");
+            AssertTrue(exitLight != null && exitLight.ShadowEnabled && exitLight.LightEnergy <= 0.6f,
+                $"ExitZone ExitLight shadowed & toned down ({exitLight?.LightEnergy:F2})");
             AssertTrue(ventGlow != null && ventGlow.ShadowEnabled, "HideSpot VentGlow shadowed");
-            AssertTrue(doorLight != null && doorLight.ShadowEnabled, "HackableDoor StatusOmniLight shadowed");
+            AssertTrue(doorLight != null && doorLight.ShadowEnabled && doorLight.LightEnergy <= 0.4f,
+                $"HackableDoor StatusOmniLight shadowed & toned down ({doorLight?.LightEnergy:F2})");
             AssertTrue(smokeNodes != null && smokeNodes.Lifetime >= 3.0f, $"HideSpot smoke height tripled (lifetime={smokeNodes?.Lifetime:F2}s)");
+            AssertTrue(TeamConfig.Kid.StaminaRegenRate <= 12f && TeamConfig.Guard.StaminaRegenRate <= 10f,
+                $"Stamina regen toned down (Kid={TeamConfig.Kid.StaminaRegenRate}, Guard={TeamConfig.Guard.StaminaRegenRate})");
+            AssertTrue(Mathf.IsZeroApprox(player.HoldPoint.Position.X),
+                $"HoldPoint centered between hands (pos={player.HoldPoint.Position})");
 
             // 23. Same-body rigged FirstPersonHands enabled for BOTH Kid & Guard, index finger hidden at rest & shown while pointing
             player.ApplyTeam(TeamRole.Kid);
@@ -486,33 +491,53 @@ namespace Gameplay.Testing
                 "Guard FirstPersonHands swaps to rigged Sibil.glb arms-only mesh");
             player.ApplyTeam(TeamRole.Kid);
 
-            // 24. Expanded 60x60 Test Arena & Dedicated Showcases (9 Kids + 8 Guards, all IsShowcaseOnly)
-            var showcaseNode = arena.GetNodeOrNull<Node3D>("KidAnimationShowcase");
-            int kidShowcaseCount = 0;
-            if (showcaseNode != null)
-            {
-                foreach (Node ch in showcaseNode.GetChildren())
-                {
-                    if (ch is DummyPlayer sd && sd.IsShowcaseOnly) kidShowcaseCount++;
-                }
-            }
-            var guardShowcaseNode = arena.GetNodeOrNull<Node3D>("GuardAnimationShowcase");
-            int guardShowcaseCount = 0;
-            if (guardShowcaseNode != null)
-            {
-                foreach (Node ch in guardShowcaseNode.GetChildren())
-                {
-                    if (ch is DummyPlayer sd && sd.IsShowcaseOnly) guardShowcaseCount++;
-                }
-            }
-            AssertTrue(kidShowcaseCount == 9 && guardShowcaseCount == 8,
-                $"Showcases valid (Kids={kidShowcaseCount}/9, Guards={guardShowcaseCount}/8)");
+            // 24. Test Arena decluttered (0 showcase dummies); two lightweight showcase arenas hold all 11 Kid + 9 Guard clips (including HoldingCereal!)
+            AssertTrue(arena.GetNodeOrNull("KidAnimationShowcase") == null && arena.GetNodeOrNull("GuardAnimationShowcase") == null,
+                "MechanicsTestArena decluttered (showcases moved to separate arenas)");
             AssertTrue(arena.GetNodeOrNull<Node3D>("Environment/TestStaircase/StairsRampCollider") != null, "TestStaircase ramp collider present");
 
-            // 24b. Blue parry circles removed & Parry/Jump clips set to LoopMode.None
-            AssertTrue(kidHands != null && kidHands.GetNodeOrNull("ParryShieldRing") == null
+            var skScene = ResourceLoader.Load<PackedScene>("res://Scenes/ShowcaseKidsArena.tscn");
+            var skInst = skScene?.Instantiate();
+            int kidShowcaseCount = 0;
+            bool kidHasHoldCereal = false;
+            var skNode = skInst?.GetNodeOrNull("KidAnimationShowcase");
+            if (skNode != null)
+            {
+                foreach (Node ch in skNode.GetChildren())
+                {
+                    if (ch is DummyPlayer sd && sd.IsShowcaseOnly)
+                    {
+                        kidShowcaseCount++;
+                        if (sd.ShowcaseMode == DummyPlayer.ShowcaseAnimMode.HoldingCereal) kidHasHoldCereal = true;
+                    }
+                }
+            }
+            skInst?.Free();
+
+            var sgScene = ResourceLoader.Load<PackedScene>("res://Scenes/ShowcaseGuardsArena.tscn");
+            var sgInst = sgScene?.Instantiate();
+            int guardShowcaseCount = 0;
+            bool guardHasHoldCereal = false;
+            var sgNode = sgInst?.GetNodeOrNull("GuardAnimationShowcase");
+            if (sgNode != null)
+            {
+                foreach (Node ch in sgNode.GetChildren())
+                {
+                    if (ch is DummyPlayer sd && sd.IsShowcaseOnly)
+                    {
+                        guardShowcaseCount++;
+                        if (sd.ShowcaseMode == DummyPlayer.ShowcaseAnimMode.HoldingCereal) guardHasHoldCereal = true;
+                    }
+                }
+            }
+            sgInst?.Free();
+            AssertTrue(kidShowcaseCount == 11 && kidHasHoldCereal && guardShowcaseCount == 9 && guardHasHoldCereal,
+                $"Separate showcase arenas valid (Kids={kidShowcaseCount}/11 hold={kidHasHoldCereal}, Guards={guardShowcaseCount}/9 hold={guardHasHoldCereal})");
+
+            // 24b. Elegant FP-only parry ring present; 3P blue parry circle stays removed; Parry/Jump clips set to LoopMode.None
+            AssertTrue(kidHands != null && kidHands.GetNodeOrNull("ParryRingRoot/ParryShieldRing") != null
                 && playerVis != null && playerVis.GetNodeOrNull("ParryShieldArc") == null,
-                "Blue parry circle removed from both FP hands and 3P body");
+                "Elegant blue parry ring enabled ONLY in first person (3P stays ring-free)");
 
             var parryAp = FindFirstOfType<AnimationPlayer>(playerVis);
             bool parryNonLoop = parryAp == null || !parryAp.HasAnimation("Parry") || parryAp.GetAnimation("Parry").LoopMode == Animation.LoopModeEnum.None;
@@ -546,15 +571,18 @@ namespace Gameplay.Testing
             AssertTrue(allSfxExist && fsCtrl != null && fsCtrl.StairClipCount == 4,
                 $"All 14 SFX files (non-sword parry) & 4 stair footsteps loaded (stairs={fsCtrl?.StairClipCount})");
 
-            // Verify GuidePipe_Berry emission halved & OmniLight3D energy halved
+            // Verify GuidePipe_Berry muted emission & dimmed OmniLight3D + Camera red LED dot
             var gpMat = ResourceLoader.Load<StandardMaterial3D>("res://Assets/Materials/Colorful/GuidePipe_Berry.tres");
             var gpScene = ResourceLoader.Load<PackedScene>("res://Scenes/GuidePipes/GuidePipe_Berry.tscn");
             var gpInst = gpScene?.Instantiate();
             var gpLight = gpInst?.GetNodeOrNull<OmniLight3D>("PipeGlowA");
             float gpLightEnergy = gpLight?.LightEnergy ?? -1f;
-            bool pipeHalved = gpMat != null && gpMat.EmissionEnergyMultiplier <= 0.85f && gpLight != null && gpLightEnergy <= 0.35f;
+            bool pipeMuted = gpMat != null && gpMat.EmissionEnergyMultiplier <= 0.40f && gpLight != null && gpLightEnergy <= 0.16f;
             gpInst?.Free();
-            AssertTrue(pipeHalved, $"GuidePipe emission & glow halved (mat={gpMat?.EmissionEnergyMultiplier:F2}, light={gpLightEnergy:F2})");
+            AssertTrue(pipeMuted, $"GuidePipe emission & glow muted (mat={gpMat?.EmissionEnergyMultiplier:F2}, light={gpLightEnergy:F2})");
+            AssertTrue(secCam.GetNodeOrNull<MeshInstance3D>("Head/StatusLedMesh") != null
+                && secCam.GetNodeOrNull<OmniLight3D>("Head/StatusLedLight") != null,
+                "SecurityCamera has small red status LED mesh & light");
 
             // 25b. SecurityCamera: ignores Guards, blocks LOS through solid wall, auto-discovers duplicate, controls visible door only
             var camSavedPos = secCam.GlobalPosition;

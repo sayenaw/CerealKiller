@@ -36,7 +36,7 @@ size = Vector3(1.4, 0.24, 0.24)
 albedo_color = Color(0.15, 0.95, 0.3, 1)
 emission_enabled = true
 emission = Color(0.15, 0.95, 0.3, 1)
-emission_energy_multiplier = 2.5
+emission_energy_multiplier = 1.0
 
 [node name="HackableDoor" type="Node3D"]
 script = ExtResource("1_script")
@@ -85,11 +85,11 @@ material_override = SubResource("StandardMaterial3D_StatusLight")
 [node name="StatusOmniLight" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.68, 0.4)
 light_color = Color(0.15, 0.95, 0.3, 1)
-light_energy = 0.95
+light_energy = 0.24
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
-omni_range = 4.8
+omni_range = 3.2
 
 [node name="Label3D" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3, 0)

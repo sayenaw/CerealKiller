@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3 uid="uid://securitycam"]
+[gd_scene load_steps=7 format=3 uid="uid://securitycam"]
 
 [ext_resource type="Script" path="res://Scripts/DotNet/Gameplay/Environment/SecurityCamera.cs" id="1_script"]
 [ext_resource type="Material" path="res://Assets/Materials/Factory/FactoryMachinery_Steel.tres" id="2_steel"]
@@ -7,6 +7,19 @@
 [sub_resource type="BoxMesh" id="BoxMesh_Mount"]
 material = ExtResource("2_steel")
 size = Vector3(0.26, 0.28, 0.18)
+
+[sub_resource type="SphereMesh" id="SphereMesh_Led"]
+radius = 0.032
+height = 0.064
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_RedLed"]
+shading_mode = 0
+albedo_color = Color(1, 0.08, 0.08, 1)
+emission_enabled = true
+emission = Color(1, 0.06, 0.06, 1)
+emission_energy_multiplier = 2.6
 
 [node name="SecurityCamera" type="Node3D"]
 script = ExtResource("1_script")
@@ -35,3 +48,16 @@ spot_angle = 42.0
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
+
+[node name="StatusLedMesh" type="MeshInstance3D" parent="Head"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 0.08, -0.34)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_Led")
+material_override = SubResource("StandardMaterial3D_RedLed")
+
+[node name="StatusLedLight" type="OmniLight3D" parent="Head"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 0.08, -0.38)
+light_color = Color(1, 0.1, 0.1, 1)
+light_energy = 0.2
+omni_range = 1.5
+omni_attenuation = 1.8

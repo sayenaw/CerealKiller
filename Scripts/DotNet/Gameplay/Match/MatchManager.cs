@@ -20,6 +20,8 @@ namespace Gameplay.Match
         public static bool IsRoundOver => Instance != null && Instance.State == MatchState.RoundOver;
         public static bool IsDarkPhase => Instance == null || Instance.CurrentPhase == LightingPhase.Phase1Dark;
 
+        private const float Phase2RoomLightScale = 0.55f;
+
         [Export] public float Phase1Duration = 120f;
         [Export] public float GuardSecureDuration = 10f;
         [Export] public float BaseGuardRespawnTime = 4f;
@@ -740,7 +742,7 @@ namespace Gameplay.Match
         {
             if (CurrentPhase == LightingPhase.Phase2LightsOn)
             {
-                return (0.26f, 0.26f, new Color(0.95f, 0.76f, 0.48f));
+                return (0.13f, 0.14f, new Color(0.86f, 0.68f, 0.44f));
             }
 
             PlayerCharacter local = GetLocalPlayer();
@@ -762,7 +764,7 @@ namespace Gameplay.Match
                 ArenaEnvironment.Environment.AmbientLightEnergy = ambEnergy;
                 ArenaEnvironment.Environment.AmbientLightColor = ambColor;
             }
-            float p2Target = CurrentPhase == LightingPhase.Phase2LightsOn ? 1f : 0f;
+            float p2Target = CurrentPhase == LightingPhase.Phase2LightsOn ? Phase2RoomLightScale : 0f;
             for (int i = 0; i < _phase2Lights.Count; i++)
             {
                 var (light, baseEnergy) = _phase2Lights[i];
@@ -784,7 +786,7 @@ namespace Gameplay.Match
                 ArenaEnvironment.Environment.AmbientLightEnergy = Mathf.Lerp(ArenaEnvironment.Environment.AmbientLightEnergy, ambEnergy, t);
                 ArenaEnvironment.Environment.AmbientLightColor = ArenaEnvironment.Environment.AmbientLightColor.Lerp(ambColor, t);
             }
-            float p2Target = CurrentPhase == LightingPhase.Phase2LightsOn ? 1f : 0f;
+            float p2Target = CurrentPhase == LightingPhase.Phase2LightsOn ? Phase2RoomLightScale : 0f;
             for (int i = 0; i < _phase2Lights.Count; i++)
             {
                 var (light, baseEnergy) = _phase2Lights[i];
