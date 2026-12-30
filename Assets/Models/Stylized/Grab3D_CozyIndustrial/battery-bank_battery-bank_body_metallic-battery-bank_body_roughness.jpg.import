@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://erue33i4qm8q"
-path="res://.godot/imported/battery-bank_battery-bank_body_metallic-battery-bank_body_roughness.jpg-203e7232de918e73e7b3766d05101a6a.ctex"
+path.s3tc="res://.godot/imported/battery-bank_battery-bank_body_metallic-battery-bank_body_roughness.jpg-203e7232de918e73e7b3766d05101a6a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c9ff5cd2ebfe1d1d1b6c0b0e447a6d45"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/battery-bank_battery-bank_body_metallic-battery-bank_body_roughness.jpg"
-dest_files=["res://.godot/imported/battery-bank_battery-bank_body_metallic-battery-bank_body_roughness.jpg-203e7232de918e73e7b3766d05101a6a.ctex"]
+dest_files=["res://.godot/imported/battery-bank_battery-bank_body_metallic-battery-bank_body_roughness.jpg-203e7232de918e73e7b3766d05101a6a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

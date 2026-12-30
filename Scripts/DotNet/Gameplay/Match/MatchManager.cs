@@ -562,7 +562,7 @@ namespace Gameplay.Match
             {
                 NetworkManager.Instance?.Disconnect();
                 Input.MouseMode = Input.MouseModeEnum.Visible;
-                GetTree().ChangeSceneToFile(NetworkManager.LegacyMainMenuScenePath);
+                GetTree().ChangeSceneToFile(NetworkManager.StartMenuScenePath);
             };
             btnRow.AddChild(menuBtn);
 

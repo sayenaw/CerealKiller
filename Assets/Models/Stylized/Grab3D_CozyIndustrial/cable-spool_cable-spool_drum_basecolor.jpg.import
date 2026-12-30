@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dh3sv2uy1mnfg"
-path="res://.godot/imported/cable-spool_cable-spool_drum_basecolor.jpg-57ea3d54a66265d3aacdf38dfceb0e9e.ctex"
+path.s3tc="res://.godot/imported/cable-spool_cable-spool_drum_basecolor.jpg-57ea3d54a66265d3aacdf38dfceb0e9e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "37f499d845d9b4ed16b8cf231ddd7bbd"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/cable-spool_cable-spool_drum_basecolor.jpg"
-dest_files=["res://.godot/imported/cable-spool_cable-spool_drum_basecolor.jpg-57ea3d54a66265d3aacdf38dfceb0e9e.ctex"]
+dest_files=["res://.godot/imported/cable-spool_cable-spool_drum_basecolor.jpg-57ea3d54a66265d3aacdf38dfceb0e9e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

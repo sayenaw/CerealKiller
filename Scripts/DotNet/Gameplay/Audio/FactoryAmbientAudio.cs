@@ -23,8 +23,7 @@ namespace Gameplay.Audio
             _shutdownPlayer = CreateLoopPlayer("ShutdownAmbient", "res://Assets/Audio/Ambient/factory_shutdown", ShutdownPhase1Db, 1.0f);
 
             // Layered running-factory ambience for Phase 2 (lights ON)
-            _phase2GeneratorPlayer = CreateLoopPlayer("Phase2Generator", "res://Assets/Audio/Ambient/factory_generator_loop", -60f, 0.92f)
-                ?? CreateLoopPlayer("Phase2Fallback", "res://Assets/Audio/Ambient/factory_phase2", -60f, 1.0f);
+            _phase2GeneratorPlayer = CreateLoopPlayer("Phase2Generator", "res://Assets/Audio/Ambient/factory_generator_loop", -60f, 0.92f);
             _phase2MachineryPlayer = CreateLoopPlayer("Phase2Machinery", "res://Assets/Audio/Ambient/factory_machinery_loop", -60f, 0.88f);
 
             if (_shutdownPlayer?.Stream != null) _shutdownPlayer.Play();

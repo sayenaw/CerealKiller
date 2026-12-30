@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhfx4dy3b4gjx"
-path="res://.godot/imported/drawer-unit_drawer-unit_body_metallic-drawer-unit_body_roughness.jpg-05f824b1414c6ae82eaebd4bcb028c78.ctex"
+path.s3tc="res://.godot/imported/drawer-unit_drawer-unit_body_metallic-drawer-unit_body_roughness.jpg-05f824b1414c6ae82eaebd4bcb028c78.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ec055e82a6ff8c33afa2c57e902f2c1f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyOffice/drawer-unit_drawer-unit_body_metallic-drawer-unit_body_roughness.jpg"
-dest_files=["res://.godot/imported/drawer-unit_drawer-unit_body_metallic-drawer-unit_body_roughness.jpg-05f824b1414c6ae82eaebd4bcb028c78.ctex"]
+dest_files=["res://.godot/imported/drawer-unit_drawer-unit_body_metallic-drawer-unit_body_roughness.jpg-05f824b1414c6ae82eaebd4bcb028c78.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

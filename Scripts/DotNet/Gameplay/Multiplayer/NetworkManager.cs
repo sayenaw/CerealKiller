@@ -38,7 +38,6 @@ namespace Gameplay.Multiplayer
         public const int MinLobbyPlayers = 2;
         public const int MaxLobbyPlayers = 4;
         public const string StartMenuScenePath = "res://Scenes/StartMenu.tscn";
-        public const string LegacyMainMenuScenePath = "res://Scenes/MainMenu.tscn";
         public const string LobbyScenePath = "res://Scenes/MultiplayerLobby.tscn";
         public const string DefaultLobbyMapPath = "res://Scenes/MainFactoryLevel.tscn";
 
@@ -75,7 +74,7 @@ namespace Gameplay.Multiplayer
         private bool _hooksAttached = false;
         private bool _cliHandled = false;
         private string _pendingAutoTestArg = "";
-        private string _activeLevelPath = "res://Scenes/MechanicsTestArena.tscn";
+        private string _activeLevelPath = "res://Scenes/MainFactoryLevel.tscn";
         private bool _lobbyRegisteredOnConnect = false;
 
         public override void _EnterTree()
@@ -210,10 +209,7 @@ namespace Gameplay.Multiplayer
                 }
                 else if (raw.StartsWith("--level="))
                 {
-                    string lvl = raw.Substring(8).Trim().ToLowerInvariant();
-                    GameSessionConfig.SelectedLevelPath = lvl == "main"
-                        ? "res://Scenes/MainFactoryLevel.tscn"
-                        : "res://Scenes/MechanicsTestArena.tscn";
+                    GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
                 }
                 else if (raw.StartsWith("--port=") && int.TryParse(raw.Substring(7), out int parsedPort)) port = parsedPort;
                 else if (raw.StartsWith("--ip=")) ip = raw.Substring(5).Trim();
@@ -226,21 +222,21 @@ namespace Gameplay.Multiplayer
                 else if (raw == "--autotest-solo")
                 {
                     _pendingAutoTestArg = "solo";
-                    GameSessionConfig.SelectedLevelPath = "res://Scenes/MechanicsTestArena.tscn";
+                    GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
                     StartSolo();
                     return;
                 }
                 else if (raw == "--autotest-net-host")
                 {
                     _pendingAutoTestArg = "net-host";
-                    GameSessionConfig.SelectedLevelPath = "res://Scenes/MechanicsTestArena.tscn";
+                    GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
                     HostGame(port == 7777 ? 17777 : port, tryUpnp: false, includeDummies: true, hostTeam: TeamRole.Kid);
                     return;
                 }
                 else if (raw == "--autotest-net-client")
                 {
                     _pendingAutoTestArg = "net-client";
-                    GameSessionConfig.SelectedLevelPath = "res://Scenes/MechanicsTestArena.tscn";
+                    GameSessionConfig.SelectedLevelPath = DefaultLobbyMapPath;
                     JoinGame(ip, port == 7777 ? 17777 : port, preferredTeam: TeamRole.Guard);
                     return;
                 }
@@ -511,8 +507,8 @@ namespace Gameplay.Multiplayer
             {
                 launchArgs.Add("--path");
                 launchArgs.Add(ProjectSettings.GlobalizePath("res://"));
-                launchArgs.Add("--");
             }
+            launchArgs.Add("--");
             launchArgs.Add("--join-lobby");
             launchArgs.Add($"--ip={host}");
             launchArgs.Add($"--port={port}");
@@ -940,7 +936,7 @@ namespace Gameplay.Multiplayer
             GameSessionConfig.IsLobbyMatch = false;
             IncludeDummiesInMatch = true;
             _activeLevelPath = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
-                ? "res://Scenes/MechanicsTestArena.tscn"
+                ? DefaultLobbyMapPath
                 : GameSessionConfig.SelectedLevelPath;
             SetStatus($"Starting solo ({System.IO.Path.GetFileNameWithoutExtension(_activeLevelPath)})...");
             GetTree().ChangeSceneToFile(_activeLevelPath);
@@ -966,7 +962,7 @@ namespace Gameplay.Multiplayer
             IncludeDummiesInMatch = includeDummies;
             GameSessionConfig.StartingTeam = hostTeam;
             _activeLevelPath = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
-                ? "res://Scenes/MechanicsTestArena.tscn"
+                ? DefaultLobbyMapPath
                 : GameSessionConfig.SelectedLevelPath;
             _peerTeams[1] = hostTeam;
 
@@ -1056,7 +1052,7 @@ namespace Gameplay.Multiplayer
             }
 
             _activeLevelPath = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
-                ? "res://Scenes/MechanicsTestArena.tscn"
+                ? DefaultLobbyMapPath
                 : GameSessionConfig.SelectedLevelPath;
 
             var lobby = await Steam.CreateLobbyAsync(4, _activeLevelPath, includeDummies);
@@ -1172,8 +1168,8 @@ namespace Gameplay.Multiplayer
             {
                 launchArgs.Add("--path");
                 launchArgs.Add(ProjectSettings.GlobalizePath("res://"));
-                launchArgs.Add("--");
             }
+            launchArgs.Add("--");
             launchArgs.Add("--join");
             launchArgs.Add($"--ip={host}");
             launchArgs.Add($"--port={port}");
@@ -1281,7 +1277,7 @@ namespace Gameplay.Multiplayer
             }
 
             string targetLevel = string.IsNullOrEmpty(GameSessionConfig.SelectedLevelPath)
-                ? "res://Scenes/MechanicsTestArena.tscn"
+                ? DefaultLobbyMapPath
                 : GameSessionConfig.SelectedLevelPath;
             SetStatus("Connected! Loading level...");
             GetTree().ChangeSceneToFile(targetLevel);
@@ -1296,11 +1292,10 @@ namespace Gameplay.Multiplayer
 
         private void OnServerDisconnected()
         {
-            bool wasLobby = IsInLobbySession;
             Disconnect();
             SetStatus("Disconnected from host.");
             Input.MouseMode = Input.MouseModeEnum.Visible;
-            GetTree().ChangeSceneToFile(wasLobby ? StartMenuScenePath : LegacyMainMenuScenePath);
+            GetTree().ChangeSceneToFile(StartMenuScenePath);
         }
 
         public void OnArenaReady(Node arenaRoot, Node3D playersContainer)

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpn5w2vpgqy5r"
-path="res://.godot/imported/factory-raw-material-crates_factory-raw-material-crates_kisten_lid_basecolor.jpg-b3fae4e3ac4705b822c8923a12e22358.ctex"
+path.s3tc="res://.godot/imported/factory-raw-material-crates_factory-raw-material-crates_kisten_lid_basecolor.jpg-b3fae4e3ac4705b822c8923a12e22358.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ae6514e4a9f67af85a653dad826f45e7"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-raw-material-crates_factory-raw-material-crates_kisten_lid_basecolor.jpg"
-dest_files=["res://.godot/imported/factory-raw-material-crates_factory-raw-material-crates_kisten_lid_basecolor.jpg-b3fae4e3ac4705b822c8923a12e22358.ctex"]
+dest_files=["res://.godot/imported/factory-raw-material-crates_factory-raw-material-crates_kisten_lid_basecolor.jpg-b3fae4e3ac4705b822c8923a12e22358.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -107,8 +107,7 @@ namespace Gameplay.Combat
             _sfxClips[(int)CombatSfxKind.HeavyHit] = LoadSfx("res://Assets/Audio/SFX/combat_heavy_hit");
             _sfxClips[(int)CombatSfxKind.ParryUse] = LoadSfx("res://Assets/Audio/SFX/combat_parry_use");
             _sfxClips[(int)CombatSfxKind.ParrySuccess] = LoadSfx("res://Assets/Audio/SFX/combat_parry_success");
-            _sfxClips[(int)CombatSfxKind.LightSwing] = LoadSfx("res://Assets/Audio/SFX/combat_light_swing")
-                ?? _sfxClips[(int)CombatSfxKind.HeavySwing];
+            _sfxClips[(int)CombatSfxKind.LightSwing] = _sfxClips[(int)CombatSfxKind.HeavySwing];
         }
 
         private static AudioStream LoadSfx(string basePath)

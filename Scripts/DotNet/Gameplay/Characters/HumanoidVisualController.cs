@@ -258,7 +258,7 @@ namespace Gameplay.Characters
                 _animPlayer.SpeedScale = 1.0f;
                 _animPlayer.Advance(0.0);
             }
-            else
+            else if (_meshes.Count > 0)
             {
                 GD.PushWarning($"[HumanoidVisualController] No AnimationPlayer found under '{Name}'.");
             }

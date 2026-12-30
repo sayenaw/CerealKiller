@@ -25,6 +25,7 @@ namespace Gameplay.UI
         private LineEdit _nicknameField;
         private PanelContainer _lobbyEntryPanel;
         private PanelContainer _howToPanel;
+        private PanelContainer _creditsPanel;
         private SettingsPanel _settingsPanel;
 
         private Button _steamTabBtn;
@@ -110,11 +111,11 @@ namespace Gameplay.UI
             bg.SetAnchorsPreset(LayoutPreset.FullRect);
             AddChild(bg);
 
-            // Subtle playful background cereal dots
-            var dots = new MenuConfettiBackdrop();
-            dots.SetAnchorsPreset(LayoutPreset.FullRect);
-            dots.MouseFilter = MouseFilterEnum.Ignore;
-            AddChild(dots);
+            // Playful drifting cereal loops, glossy M&Ms, rainbow sprinkles & marshmallows
+            var candyBackdrop = new CerealCandyBackdrop();
+            candyBackdrop.SetAnchorsPreset(LayoutPreset.FullRect);
+            candyBackdrop.MouseFilter = MouseFilterEnum.Ignore;
+            AddChild(candyBackdrop);
 
             var margin = new MarginContainer();
             margin.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -199,6 +200,7 @@ namespace Gameplay.UI
             {
                 _lobbyEntryPanel.Visible = true;
                 _howToPanel.Visible = false;
+                _creditsPanel.Visible = false;
                 _settingsPanel.Visible = false;
                 RefreshSteamBadge();
                 if (!_steamRefreshedOnce && NetworkManager.Instance?.Steam?.IsAvailable == true)
@@ -215,9 +217,27 @@ namespace Gameplay.UI
                 bool show = !_howToPanel.Visible;
                 _howToPanel.Visible = show;
                 _lobbyEntryPanel.Visible = !show;
-                if (show) _settingsPanel.Visible = false;
+                if (show)
+                {
+                    _creditsPanel.Visible = false;
+                    _settingsPanel.Visible = false;
+                }
             };
             btnStack.AddChild(howBtn);
+
+            var creditsBtn = CreateButton("Credits", SoftOat, AccentBerry, new Vector2(0f, 38f), 18);
+            creditsBtn.Pressed += () =>
+            {
+                bool show = !_creditsPanel.Visible;
+                _creditsPanel.Visible = show;
+                _lobbyEntryPanel.Visible = !show;
+                if (show)
+                {
+                    _howToPanel.Visible = false;
+                    _settingsPanel.Visible = false;
+                }
+            };
+            btnStack.AddChild(creditsBtn);
 
             var settingsBtn = CreateButton("Settings", SoftOat, TextCocoa, new Vector2(0f, 38f), 18);
             settingsBtn.Pressed += () =>
@@ -227,6 +247,7 @@ namespace Gameplay.UI
                 {
                     _lobbyEntryPanel.Visible = false;
                     _howToPanel.Visible = false;
+                    _creditsPanel.Visible = false;
                     _settingsPanel.Open();
                 }
                 else
@@ -237,13 +258,15 @@ namespace Gameplay.UI
             };
             btnStack.AddChild(settingsBtn);
 
-            var devBtn = CreateButton("Solo / Dev Sandbox", SoftOat, AccentSky, new Vector2(0f, 38f), 17);
-            devBtn.Pressed += () =>
+            var soloBtn = CreateButton("Solo Practice", SoftOat, AccentSky, new Vector2(0f, 38f), 17);
+            soloBtn.Pressed += () =>
             {
-                NetworkManager.Instance?.Disconnect();
-                GetTree().ChangeSceneToFile(NetworkManager.LegacyMainMenuScenePath);
+                GameSessionConfig.SelectedLevelPath = NetworkManager.DefaultLobbyMapPath;
+                GameSessionConfig.IsLobbyMatch = false;
+                if (NetworkManager.Instance != null) NetworkManager.Instance.StartSolo();
+                else GetTree().ChangeSceneToFile(NetworkManager.DefaultLobbyMapPath);
             };
-            btnStack.AddChild(devBtn);
+            btnStack.AddChild(soloBtn);
 
             var introBtn = CreateButton("Watch Intro", SoftOat, TextCocoa, new Vector2(0f, 36f), 16);
             introBtn.Pressed += () =>
@@ -272,10 +295,14 @@ namespace Gameplay.UI
             _howToPanel.Visible = false;
             rightCol.AddChild(_howToPanel);
 
+            _creditsPanel = CreateCreditsPanel();
+            _creditsPanel.Visible = false;
+            rightCol.AddChild(_creditsPanel);
+
             _settingsPanel = new SettingsPanel { Visible = false };
             _settingsPanel.Closed += () =>
             {
-                if (_lobbyEntryPanel != null && !_howToPanel.Visible)
+                if (_lobbyEntryPanel != null && !_howToPanel.Visible && !_creditsPanel.Visible)
                 {
                     _lobbyEntryPanel.Visible = true;
                 }
@@ -537,6 +564,66 @@ namespace Gameplay.UI
             return panel;
         }
 
+        private PanelContainer CreateCreditsPanel()
+        {
+            var panel = new PanelContainer();
+            panel.AddThemeStyleboxOverride("panel", CreateCardStyle());
+
+            var scroll = new ScrollContainer
+            {
+                CustomMinimumSize = new Vector2(490f, 490f),
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+            };
+            panel.AddChild(scroll);
+
+            var vbox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            vbox.AddThemeConstantOverride("separation", 10);
+            scroll.AddChild(vbox);
+
+            var heading = new Label { Text = "Credits", Modulate = AccentBerry };
+            if (_goofyFont != null) heading.AddThemeFontOverride("font", _goofyFont);
+            heading.AddThemeFontSizeOverride("font_size", 32);
+            vbox.AddChild(heading);
+
+            vbox.AddChild(CreateHelpSectionCard(
+                "Dynamo Team",
+                AccentHoney,
+                "• Ali — Game Design and Programming\n" +
+                "• Sayena Barahmand — Level Design and Environment\n" +
+                "• Alireza Dorost kar — Artist\n\n" +
+                "With the help of Gemini"));
+
+            vbox.AddChild(CreateHelpSectionCard(
+                "Custom Characters & Engine",
+                AccentSky,
+                "• Girl, Boy, Sibil & Abroo character models & animations — Alireza Dorost kar (Dynamo Team)\n" +
+                "• Godot Engine 4.7 (.NET 10 / C#) — MIT License\n" +
+                "• Facepunch.Steamworks — MIT License\n" +
+                "• Fonts: Chewy & Fredoka — Google Fonts (SIL OFL / Apache 2.0)"));
+
+            vbox.AddChild(CreateHelpSectionCard(
+                "3D Models & Textures (Final Build Only)",
+                TextCocoa,
+                "• Grain Sparkles Cereal Box — 'Cereal Box Game Prop' by KRISH202 (@krishnoghosh230), Sketchfab (CC BY 4.0)\n" +
+                "• Grab3D Cozy Factory, Cozy Industrial & Cozy Office kits — CC0 1.0\n" +
+                "• KayKit Furniture, Restaurant & Prototype Bits — CC0 1.0\n" +
+                "• Kenney Conveyor Kit & Poly.pizza Building Kit — CC0 1.0\n" +
+                "• Mint.gg Cafe Bistro Table & Tall Wooden Side Table\n" +
+                "• Poly Haven (7 props: security camera, laptop, TV, fire alarm, extinguisher, wet floor sign, rubber duck) & 2 factory PBR sets — CC0 1.0\n" +
+                "• ambientCG colorful PBR materials (PaintedPlaster017, Plastic013A/015A/017A, Sign031A, Tiles132A/139) — CC0 1.0"));
+
+            vbox.AddChild(CreateHelpSectionCard(
+                "Music, Ambient & SFX (OpenGameArt)",
+                new Color(0.22f, 0.56f, 0.34f),
+                "• Reveal Music: 'Fantasy Choir 1' by César da Rocha (cesisco) — CC0 1.0\n" +
+                "• Footsteps (walk/run/crouch/jump/land): 'Footsteps (Leather, Cloth, Armor)' — CC0 1.0\n" +
+                "• Stair Footsteps: 'Footsteps on Different Surfaces' — CC BY 3.0\n" +
+                "• Ambient: 'Generator (loop)', 'Steamboat Engine Sound' (CC0 1.0) & '12 Ambient Machine Sounds' (CC BY)\n" +
+                "• SFX: '100 CC0 SFX', '50 CC0 Sci-Fi SFX', 'Kenney 50 RPG SFX', 'Steam Release Sounds', 'Swishes Sound Pack', '10 Impact/Shield Blocks', 'Bell Dings/Chimes' (CC0 1.0) & 'Punch, Slap, n' Kick' by CGEffex (CC BY 3.0)"));
+
+            return panel;
+        }
+
         private PanelContainer CreateHelpSectionCard(string title, Color titleColor, string text)
         {
             var card = new PanelContainer();
@@ -773,37 +860,6 @@ namespace Gameplay.UI
             btn.AddThemeStyleboxOverride("normal", normal);
             btn.AddThemeStyleboxOverride("hover", hover);
             btn.AddThemeStyleboxOverride("pressed", normal);
-        }
-
-        private partial class MenuConfettiBackdrop : Control
-        {
-            private static readonly Color[] Palette =
-            {
-                new(0.94f, 0.55f, 0.23f, 0.11f),
-                new(0.36f, 0.60f, 0.82f, 0.10f),
-                new(0.89f, 0.30f, 0.52f, 0.08f),
-                new(0.98f, 0.82f, 0.24f, 0.12f)
-            };
-
-            public override void _Draw()
-            {
-                Vector2 s = Size;
-                var rng = new RandomNumberGenerator { Seed = 4242 };
-                for (int i = 0; i < 28; i++)
-                {
-                    Vector2 p = new(rng.RandfRange(0f, s.X), rng.RandfRange(0f, s.Y));
-                    float r = rng.RandfRange(12f, 34f);
-                    Color col = Palette[i % Palette.Length];
-                    if (i % 3 == 0)
-                    {
-                        DrawArc(p, r, 0f, Mathf.Tau, 24, col, r * 0.42f);
-                    }
-                    else
-                    {
-                        DrawCircle(p, r * 0.55f, col);
-                    }
-                }
-            }
         }
     }
 }

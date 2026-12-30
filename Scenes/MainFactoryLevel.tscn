@@ -115,6 +115,53 @@ adjustment_saturation = 1.2
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kf3l0"]
 albedo_texture = ExtResource("1_c8612")
 
+[sub_resource type="CylinderMesh" id="CylinderMesh_CerealSpotHousing"]
+top_radius = 0.2
+bottom_radius = 0.28
+height = 0.22
+radial_segments = 24
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_CerealSpotHousing"]
+albedo_color = Color(0.12, 0.12, 0.14, 1)
+metallic = 0.35
+roughness = 0.55
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_CerealSpotLens"]
+top_radius = 0.17
+bottom_radius = 0.17
+height = 0.04
+radial_segments = 24
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_CerealSpotLens"]
+shading_mode = 0
+albedo_color = Color(1, 0.94, 0.72, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_CerealSpotBeam"]
+top_radius = 0.14
+bottom_radius = 1.85
+height = 5.65
+radial_segments = 36
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="Shader" id="Shader_CerealSpotBeam"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+uniform vec4 beam_color : source_color = vec4(1.0, 0.91, 0.66, 1.0);
+uniform float intensity = 0.085;
+void fragment() {
+	float v_fade = smoothstep(0.0, 0.28, UV.y) * smoothstep(1.0, 0.10, UV.y);
+	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 2.2);
+	ALBEDO = beam_color.rgb;
+	ALPHA = v_fade * edge * intensity;
+}"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_CerealSpotBeam"]
+render_priority = 0
+shader = SubResource("Shader_CerealSpotBeam")
+shader_parameter/beam_color = Color(1, 0.91, 0.66, 1)
+shader_parameter/intensity = 0.085
+
 [node name="MainFactoryLevel" type="Node3D" unique_id=1839184434]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1695435060]
@@ -1251,6 +1298,34 @@ shadow_bias = 0.02
 shadow_normal_bias = 0.12
 omni_range = 14.0
 
+[node name="CerealSpawnSpotlight" type="SpotLight3D" parent="Lights/NightAccentLights" unique_id=2021779901]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -1.5475106, 6.06, 16.401546)
+light_color = Color(1, 0.92, 0.7, 1)
+light_energy = 5.2
+shadow_enabled = true
+shadow_bias = 0.02
+spot_range = 8.5
+spot_attenuation = 0.82
+spot_angle = 25.0
+
+[node name="CerealSpotlightHousing" type="MeshInstance3D" parent="Lights/NightAccentLights" unique_id=2021779902]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5475106, 6.13, 16.401546)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_CerealSpotHousing")
+surface_material_override/0 = SubResource("StandardMaterial3D_CerealSpotHousing")
+
+[node name="CerealSpotlightLens" type="MeshInstance3D" parent="Lights/NightAccentLights" unique_id=2021779903]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5475106, 6.03, 16.401546)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_CerealSpotLens")
+surface_material_override/0 = SubResource("StandardMaterial3D_CerealSpotLens")
+
+[node name="CerealSpotlightBeam" type="MeshInstance3D" parent="Lights/NightAccentLights" unique_id=2021779904]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5475106, 3.22, 16.401546)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_CerealSpotBeam")
+surface_material_override/0 = SubResource("ShaderMaterial_CerealSpotBeam")
+
 [node name="NightLight_GuardRoom" type="OmniLight3D" parent="Lights/NightAccentLights" unique_id=1835389707]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.958267, 5.301381, -16)
 light_color = Color(1, 0.68, 0.32, 1)
@@ -1374,7 +1449,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.658298, 9.174368, -20.1197
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.0321217, 9.539859, -15.476229)
 
 [node name="ArtifactSpawn" type="Marker3D" parent="Spawns" unique_id=1612721127]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.014761716, 1.645, 16.401546)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5475106, 1.645, 16.401546)
 
 [node name="Gameplay" type="Node3D" parent="." unique_id=894600371]
 
@@ -1387,27 +1462,27 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -21.532856, 0.5, -42.50216)
 [node name="SecurityCamera1" parent="Gameplay" unique_id=1375395030 node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("3_camera")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.271141, 4.9453516, -8.85698)
 LinkedDoor = NodePath("../HackableDoor1")
-CameraName = "CAM-01 MAIN"
+CameraName = "CAM-01 WEST"
 
 [node name="SecurityCamera3" parent="Gameplay" unique_id=1326436552 node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("3_camera")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.195993, 4.9809237, 3.196916)
 LinkedDoor = NodePath("../HackableDoor1")
-CameraName = "CAM-01 MAIN"
+CameraName = "CAM-02 EAST"
 
 [node name="SecurityCamera2" parent="Gameplay" unique_id=786881863 node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("3_camera")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -29.062609, 4.5, -31.915714)
 LinkedDoor = NodePath("../HackableDoor2")
-CameraName = "CAM-02 GUARD"
+CameraName = "CAM-03 NW"
 
 [node name="SecurityCamera5" parent="Gameplay" unique_id=1754748971 node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("3_camera")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1.3165369, 4.978955, -31.915714)
 LinkedDoor = NodePath("../HackableDoor2")
-CameraName = "CAM-02 GUARD"
+CameraName = "CAM-04 NORTH"
 
 [node name="SecurityCamera6" parent="Gameplay" unique_id=1033452815 node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("3_camera")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 28.472971, 10.659808, -25.691067)
 LinkedDoor = NodePath("../HackableDoor2")
-CameraName = "CAM-02 GUARD"
+CameraName = "CAM-05 UPPER"
 
 [node name="SecurityTerminal1" parent="Gameplay" unique_id=492631984 node_paths=PackedStringArray("TargetCamera", "ExtraCameras", "LinkedDoor") instance=ExtResource("5_term")]
 transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, -1.7782782, 6.6154838, -18.482693)
@@ -1479,12 +1554,6 @@ transform = Transform3D(0.46, 0, 0, 0, 0.46, 0, 0, 0, 0.46, -1.5348234, 0.949, 1
 
 [node name="AssetPalette_CopyFromHere" type="Node3D" parent="." unique_id=1423028013]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0.5, -12)
-
-[node name="PaletteLabel" type="Label3D" parent="AssetPalette_CopyFromHere" unique_id=1019989546]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
-billboard = 1
-text = "ASSET PALETTE (Ctrl+D & drag into Props/)"
-font_size = 42
 
 [node name="KitchenTable" parent="AssetPalette_CopyFromHere" unique_id=941370340 instance=ExtResource("20_ktable")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -37.810562, 6.1218524, 2.140954)

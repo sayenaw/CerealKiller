@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rbti1qjtfopl"
-path="res://.godot/imported/factory-quality-scanner-gate_factory-quality-scanner-gate_products_basecolor.jpg-c1e476380da38aa27c6edd7df37d6a66.ctex"
+path.s3tc="res://.godot/imported/factory-quality-scanner-gate_factory-quality-scanner-gate_products_basecolor.jpg-c1e476380da38aa27c6edd7df37d6a66.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "489d874ab11be254c640fb237a615d65"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-quality-scanner-gate_factory-quality-scanner-gate_products_basecolor.jpg"
-dest_files=["res://.godot/imported/factory-quality-scanner-gate_factory-quality-scanner-gate_products_basecolor.jpg-c1e476380da38aa27c6edd7df37d6a66.ctex"]
+dest_files=["res://.godot/imported/factory-quality-scanner-gate_factory-quality-scanner-gate_products_basecolor.jpg-c1e476380da38aa27c6edd7df37d6a66.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

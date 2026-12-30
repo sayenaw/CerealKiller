@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvwayc2dts6ml"
-path="res://.godot/imported/factory-robot-arm-picker_factory-robot-arm-picker_body_metallic-factory-robot-arm-picker_body_roughness.jpg-e58ae3ff106e18816a4cc8a464634faf.ctex"
+path.s3tc="res://.godot/imported/factory-robot-arm-picker_factory-robot-arm-picker_body_metallic-factory-robot-arm-picker_body_roughness.jpg-e58ae3ff106e18816a4cc8a464634faf.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a4d23f6a3ddd3ef303c958a8edd0e16c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-robot-arm-picker_factory-robot-arm-picker_body_metallic-factory-robot-arm-picker_body_roughness.jpg"
-dest_files=["res://.godot/imported/factory-robot-arm-picker_factory-robot-arm-picker_body_metallic-factory-robot-arm-picker_body_roughness.jpg-e58ae3ff106e18816a4cc8a464634faf.ctex"]
+dest_files=["res://.godot/imported/factory-robot-arm-picker_factory-robot-arm-picker_body_metallic-factory-robot-arm-picker_body_roughness.jpg-e58ae3ff106e18816a4cc8a464634faf.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

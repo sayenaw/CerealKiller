@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://v7801jjd0ewm"
-path="res://.godot/imported/wall-clock_wall-clock_minute_basecolor.jpg-1703fc6e14b4909ddff5529e47059d53.ctex"
+path.s3tc="res://.godot/imported/wall-clock_wall-clock_minute_basecolor.jpg-1703fc6e14b4909ddff5529e47059d53.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "015153369a3646f9e02c3f6dbc1566fc"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyOffice/wall-clock_wall-clock_minute_basecolor.jpg"
-dest_files=["res://.godot/imported/wall-clock_wall-clock_minute_basecolor.jpg-1703fc6e14b4909ddff5529e47059d53.ctex"]
+dest_files=["res://.godot/imported/wall-clock_wall-clock_minute_basecolor.jpg-1703fc6e14b4909ddff5529e47059d53.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

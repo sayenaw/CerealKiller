@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkuipoososn0k"
-path="res://.godot/imported/blast-furnace_blast-furnace_body_basecolor.jpg-d898b948939e4f2bd1cda15011e589ce.ctex"
+path.s3tc="res://.godot/imported/blast-furnace_blast-furnace_body_basecolor.jpg-d898b948939e4f2bd1cda15011e589ce.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9b4f0afa1a999e3dab2793b0184cb58e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyIndustrial/blast-furnace_blast-furnace_body_basecolor.jpg"
-dest_files=["res://.godot/imported/blast-furnace_blast-furnace_body_basecolor.jpg-d898b948939e4f2bd1cda15011e589ce.ctex"]
+dest_files=["res://.godot/imported/blast-furnace_blast-furnace_body_basecolor.jpg-d898b948939e4f2bd1cda15011e589ce.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

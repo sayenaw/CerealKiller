@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ck46pb0tjfnrf"
-path="res://.godot/imported/filing-cabinet_filing-cabinet_body_basecolor.jpg-36b5a7b135882ebcf69cc0866d55a892.ctex"
+path.s3tc="res://.godot/imported/filing-cabinet_filing-cabinet_body_basecolor.jpg-36b5a7b135882ebcf69cc0866d55a892.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8715dbc89c9dcd49ed76666e7f936ce3"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyOffice/filing-cabinet_filing-cabinet_body_basecolor.jpg"
-dest_files=["res://.godot/imported/filing-cabinet_filing-cabinet_body_basecolor.jpg-36b5a7b135882ebcf69cc0866d55a892.ctex"]
+dest_files=["res://.godot/imported/filing-cabinet_filing-cabinet_body_basecolor.jpg-36b5a7b135882ebcf69cc0866d55a892.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

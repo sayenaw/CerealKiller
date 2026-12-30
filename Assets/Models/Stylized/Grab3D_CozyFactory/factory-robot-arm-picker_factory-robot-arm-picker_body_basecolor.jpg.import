@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddb43di3fjnpk"
-path="res://.godot/imported/factory-robot-arm-picker_factory-robot-arm-picker_body_basecolor.jpg-7c11011ee6a4b2fe0c28f1b05a08256c.ctex"
+path.s3tc="res://.godot/imported/factory-robot-arm-picker_factory-robot-arm-picker_body_basecolor.jpg-7c11011ee6a4b2fe0c28f1b05a08256c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "87b2de96ca57b8a6afc2b75ed9429201"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-robot-arm-picker_factory-robot-arm-picker_body_basecolor.jpg"
-dest_files=["res://.godot/imported/factory-robot-arm-picker_factory-robot-arm-picker_body_basecolor.jpg-7c11011ee6a4b2fe0c28f1b05a08256c.ctex"]
+dest_files=["res://.godot/imported/factory-robot-arm-picker_factory-robot-arm-picker_body_basecolor.jpg-7c11011ee6a4b2fe0c28f1b05a08256c.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

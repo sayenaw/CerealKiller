@@ -12,12 +12,12 @@ namespace Gameplay.Multiplayer.Steam
     {
         public ulong LobbyId { get; init; }
         public string HostName { get; init; } = "Unknown";
-        public string MapPath { get; init; } = "res://Scenes/MechanicsTestArena.tscn";
+        public string MapPath { get; init; } = "res://Scenes/MainFactoryLevel.tscn";
         public int MemberCount { get; init; }
         public int MaxMembers { get; init; } = 4;
         public bool IncludeDummies { get; init; } = true;
 
-        public string MapDisplayName => MapPath.Contains("MainFactoryLevel") ? "Main Factory" : "Test Arena";
+        public string MapDisplayName => "Main Factory";
     }
 
     public sealed class SteamService
@@ -151,7 +151,7 @@ namespace Gameplay.Multiplayer.Steam
                 lobby.SetJoinable(true);
                 lobby.SetData("game", LobbyGameTag);
                 lobby.SetData("host_name", SteamClient.Name);
-                lobby.SetData("map", string.IsNullOrEmpty(mapPath) ? "res://Scenes/MechanicsTestArena.tscn" : mapPath);
+                lobby.SetData("map", string.IsNullOrEmpty(mapPath) ? "res://Scenes/MainFactoryLevel.tscn" : mapPath);
                 lobby.SetData("dummies", includeDummies ? "1" : "0");
 
                 CurrentLobby = lobby;
@@ -185,7 +185,7 @@ namespace Gameplay.Multiplayer.Steam
                     {
                         if (lobby.Id.Value == 0) continue;
                         string map = lobby.GetData("map");
-                        if (string.IsNullOrEmpty(map)) map = "res://Scenes/MechanicsTestArena.tscn";
+                        if (string.IsNullOrEmpty(map)) map = "res://Scenes/MainFactoryLevel.tscn";
                         string hostName = lobby.GetData("host_name");
                         if (string.IsNullOrEmpty(hostName)) hostName = lobby.Owner.Name;
                         if (string.IsNullOrEmpty(hostName)) hostName = "Host";

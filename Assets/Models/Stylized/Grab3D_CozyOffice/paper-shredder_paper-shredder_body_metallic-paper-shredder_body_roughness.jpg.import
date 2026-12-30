@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxk2i48ci1y5w"
-path="res://.godot/imported/paper-shredder_paper-shredder_body_metallic-paper-shredder_body_roughness.jpg-21335906641352ed6b258f43bfbb1939.ctex"
+path.s3tc="res://.godot/imported/paper-shredder_paper-shredder_body_metallic-paper-shredder_body_roughness.jpg-21335906641352ed6b258f43bfbb1939.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b196b00661cbe74c237821c5d1e4b854"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyOffice/paper-shredder_paper-shredder_body_metallic-paper-shredder_body_roughness.jpg"
-dest_files=["res://.godot/imported/paper-shredder_paper-shredder_body_metallic-paper-shredder_body_roughness.jpg-21335906641352ed6b258f43bfbb1939.ctex"]
+dest_files=["res://.godot/imported/paper-shredder_paper-shredder_body_metallic-paper-shredder_body_roughness.jpg-21335906641352ed6b258f43bfbb1939.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

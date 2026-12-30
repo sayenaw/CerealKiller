@@ -34,10 +34,7 @@ namespace Gameplay.UI
         private Button _abrooBtn;
 
         private VBoxContainer _rosterBox;
-        private Button _mapMainBtn;
-        private Button _mapBackupBtn;
-        private Button _mapTestBtn;
-        private Label _mapHintLabel;
+        private Label _mapValueLabel;
         private Button _startBtn;
         private Label _waitingHostLabel;
         private Label _statusLabel;
@@ -95,6 +92,11 @@ namespace Gameplay.UI
             var bg = new ColorRect { Color = BgCream };
             bg.SetAnchorsPreset(LayoutPreset.FullRect);
             AddChild(bg);
+
+            var candyBackdrop = new CerealCandyBackdrop();
+            candyBackdrop.SetAnchorsPreset(LayoutPreset.FullRect);
+            candyBackdrop.MouseFilter = MouseFilterEnum.Ignore;
+            AddChild(candyBackdrop);
 
             var margin = new MarginContainer();
             margin.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -295,46 +297,24 @@ namespace Gameplay.UI
             rulesLbl.AddThemeFontSizeOverride("font_size", 12);
             rulesCard.AddChild(rulesLbl);
 
-            // Map Picker Card
+            // Locked Final Map Card
             var mapCard = new PanelContainer();
             mapCard.AddThemeStyleboxOverride("panel", CreateCardStyle());
             rightCol.AddChild(mapCard);
 
             var mapV = new VBoxContainer();
-            mapV.AddThemeConstantOverride("separation", 8);
+            mapV.AddThemeConstantOverride("separation", 4);
             mapCard.AddChild(mapV);
 
-            var mapHeader = new HBoxContainer();
-            mapV.AddChild(mapHeader);
-
-            var mapHeading = new Label { Text = "Map", SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = TextCocoa };
-            if (_goofyFont != null) mapHeading.AddThemeFontOverride("font", _goofyFont);
-            mapHeading.AddThemeFontSizeOverride("font_size", 22);
-            mapHeader.AddChild(mapHeading);
-
-            _mapHintLabel = new Label { Text = "Host picks", Modulate = TextMocha };
-            if (_bodyFont != null) _mapHintLabel.AddThemeFontOverride("font", _bodyFont);
-            _mapHintLabel.AddThemeFontSizeOverride("font_size", 12);
-            mapHeader.AddChild(_mapHintLabel);
-
-            var mapRow = new HBoxContainer();
-            mapRow.AddThemeConstantOverride("separation", 8);
-            mapV.AddChild(mapRow);
-
-            _mapMainBtn = CreateButton("Main Factory", SoftOat, TextCocoa, new Vector2(0f, 38f), 15);
-            _mapMainBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            _mapMainBtn.Pressed += () => NetworkManager.Instance?.RequestChangeLobbyMap("res://Scenes/MainFactoryLevel.tscn");
-            mapRow.AddChild(_mapMainBtn);
-
-            _mapBackupBtn = CreateButton("Factory (Backup)", SoftOat, TextCocoa, new Vector2(0f, 38f), 14);
-            _mapBackupBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            _mapBackupBtn.Pressed += () => NetworkManager.Instance?.RequestChangeLobbyMap("res://Scenes/MainFactoryLevel_Enhanced.tscn");
-            mapRow.AddChild(_mapBackupBtn);
-
-            _mapTestBtn = CreateButton("Test Arena", SoftOat, TextCocoa, new Vector2(0f, 38f), 15);
-            _mapTestBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            _mapTestBtn.Pressed += () => NetworkManager.Instance?.RequestChangeLobbyMap("res://Scenes/MechanicsTestArena.tscn");
-            mapRow.AddChild(_mapTestBtn);
+            _mapValueLabel = new Label
+            {
+                Text = "Map: Main Factory (2v2 Cereal Heist)",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Modulate = AccentSky
+            };
+            if (_goofyFont != null) _mapValueLabel.AddThemeFontOverride("font", _goofyFont);
+            _mapValueLabel.AddThemeFontSizeOverride("font_size", 22);
+            mapV.AddChild(_mapValueLabel);
 
             // Start Button Area
             _startBtn = CreateButton("Need at least 2 players (1/4)", AccentHoney, Colors.White, new Vector2(0f, 54f), 24);
@@ -543,30 +523,10 @@ namespace Gameplay.UI
 
         private void RefreshMapButtons()
         {
-            var nm = NetworkManager.Instance;
-            if (nm == null) return;
-            bool isHost = nm.IsHost;
-            string p = nm.LobbySelectedMapPath ?? "";
-            bool isBackup = p.Contains("MainFactoryLevel_Enhanced");
-            bool isMain = !isBackup && p.Contains("MainFactoryLevel");
-            bool isTest = !isMain && !isBackup;
-
-            ApplyMapBtn(_mapMainBtn, isMain, isHost);
-            ApplyMapBtn(_mapBackupBtn, isBackup, isHost);
-            ApplyMapBtn(_mapTestBtn, isTest, isHost);
-            if (_mapHintLabel != null)
+            if (_mapValueLabel != null)
             {
-                _mapHintLabel.Text = isHost ? "Click to choose map" : "Host chooses the map";
+                _mapValueLabel.Text = "Map: Main Factory (2v2 Cereal Heist)";
             }
-        }
-
-        private static void ApplyMapBtn(Button btn, bool selected, bool enabled)
-        {
-            if (btn == null) return;
-            btn.Disabled = !enabled;
-            ApplyButtonStyle(btn, selected ? AccentSky : SoftOat, selected);
-            btn.AddThemeColorOverride("font_color", selected ? Colors.White : TextCocoa);
-            btn.AddThemeColorOverride("font_disabled_color", selected ? Colors.White : TextMocha);
         }
 
         private static StyleBoxFlat CreateInsetStyle()

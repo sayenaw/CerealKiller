@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8jwlutshqevw"
-path="res://.godot/imported/school-locker_school-locker_right_door_l_metallic-school-locker_right_door_l_roughness.jpg-a05b8f828de11f4683cfdef2486c5679.ctex"
+path.s3tc="res://.godot/imported/school-locker_school-locker_right_door_l_metallic-school-locker_right_door_l_roughness.jpg-a05b8f828de11f4683cfdef2486c5679.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1ba6dc9b23231078f0cf8f1ccb224fd7"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyOffice/school-locker_school-locker_right_door_l_metallic-school-locker_right_door_l_roughness.jpg"
-dest_files=["res://.godot/imported/school-locker_school-locker_right_door_l_metallic-school-locker_right_door_l_roughness.jpg-a05b8f828de11f4683cfdef2486c5679.ctex"]
+dest_files=["res://.godot/imported/school-locker_school-locker_right_door_l_metallic-school-locker_right_door_l_roughness.jpg-a05b8f828de11f4683cfdef2486c5679.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

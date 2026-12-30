@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckbq6cg0dwdse"
-path="res://.godot/imported/factory-product-box-set_factory-product-box-set_klappe_h_flap_metallic-factory-product-box-set_klappe_h_flap_roughness.jpg-2c2bb505b0f4ee3e30e31bb0efd8f3c1.ctex"
+path.s3tc="res://.godot/imported/factory-product-box-set_factory-product-box-set_klappe_h_flap_metallic-factory-product-box-set_klappe_h_flap_roughness.jpg-2c2bb505b0f4ee3e30e31bb0efd8f3c1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "637d6987ed68cedd37c4723a0d81ef98"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-product-box-set_factory-product-box-set_klappe_h_flap_metallic-factory-product-box-set_klappe_h_flap_roughness.jpg"
-dest_files=["res://.godot/imported/factory-product-box-set_factory-product-box-set_klappe_h_flap_metallic-factory-product-box-set_klappe_h_flap_roughness.jpg-2c2bb505b0f4ee3e30e31bb0efd8f3c1.ctex"]
+dest_files=["res://.godot/imported/factory-product-box-set_factory-product-box-set_klappe_h_flap_metallic-factory-product-box-set_klappe_h_flap_roughness.jpg-2c2bb505b0f4ee3e30e31bb0efd8f3c1.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

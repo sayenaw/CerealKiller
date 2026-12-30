@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dahqr2ggcbhg3"
-path="res://.godot/imported/wall-clock_wall-clock_hour_metallic-wall-clock_hour_roughness.jpg-5362139c68e75ac25b2dace1db6a7bec.ctex"
+path.s3tc="res://.godot/imported/wall-clock_wall-clock_hour_metallic-wall-clock_hour_roughness.jpg-5362139c68e75ac25b2dace1db6a7bec.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d2288c84776706626f2fad6862c776a8"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Models/Stylized/Grab3D_CozyOffice/wall-clock_wall-clock_hour_metallic-wall-clock_hour_roughness.jpg"
-dest_files=["res://.godot/imported/wall-clock_wall-clock_hour_metallic-wall-clock_hour_roughness.jpg-5362139c68e75ac25b2dace1db6a7bec.ctex"]
+dest_files=["res://.godot/imported/wall-clock_wall-clock_hour_metallic-wall-clock_hour_roughness.jpg-5362139c68e75ac25b2dace1db6a7bec.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

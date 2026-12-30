@@ -119,7 +119,7 @@ namespace Gameplay.Teams
         public static TeamRole StartingTeam { get; set; } = TeamRole.Kid;
         public static int PreferredKidVariant { get; set; } = 0;   // 0 = Girl, 1 = Boy
         public static int PreferredGuardVariant { get; set; } = 0; // 0 = Sibil, 1 = Abroo
-        public static string SelectedLevelPath { get; set; } = "res://Scenes/MechanicsTestArena.tscn";
+        public static string SelectedLevelPath { get; set; } = "res://Scenes/MainFactoryLevel.tscn";
         public static string LocalPlayerNickname { get; set; } = "";
         public static bool IsLobbyMatch { get; set; } = false;
 

@@ -193,13 +193,12 @@ namespace Gameplay.UI
             _menuBtn = CreateButton("Main Menu", SoftOat, TextCocoa, new Vector2(0f, 40f), 18);
             _menuBtn.Pressed += () =>
             {
-                bool wasLobby = GameSessionConfig.IsLobbyMatch;
                 IsOpen = false;
                 SecurityTerminal.ExitAllLocalFeeds(restorePlayerControl: false);
                 SpectatorCameraController.Instance?.StopSpectating(restorePlayerCamera: false);
                 NetworkManager.Instance?.Disconnect();
                 Input.MouseMode = Input.MouseModeEnum.Visible;
-                GetTree().ChangeSceneToFile(wasLobby ? NetworkManager.StartMenuScenePath : NetworkManager.LegacyMainMenuScenePath);
+                GetTree().ChangeSceneToFile(NetworkManager.StartMenuScenePath);
             };
             vbox.AddChild(_menuBtn);
 
