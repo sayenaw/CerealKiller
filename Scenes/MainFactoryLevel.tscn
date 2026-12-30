@@ -151,6 +151,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, -52.25318)
 size = Vector3(60, 8, 1)
 material = ExtResource("12_wall_cream")
 
+[node name="OuterWall_North3" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=507028315]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25.54779, 4.5, -46.234898)
+size = Vector3(8.904419, 8, 1)
+material = ExtResource("12_wall_cream")
+
 [node name="OuterWall_North2" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1640595844]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.535416, 10.223516, -33.865574)
 size = Vector3(12.929169, 7.5283203, 1.5686722)
@@ -302,7 +307,7 @@ size = Vector3(35.65612, 7.212944, 1.1723633)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_South9" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=137098710]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3922386, 10.308792, -25.16046)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85021305, 10.35172, -25.428215)
 size = Vector3(14.708, 7.46, 0.2)
 material = ExtResource("12_wall_cream")
 
@@ -468,7 +473,7 @@ operation = 2
 size = Vector3(0.5, 2.5, 1.2)
 
 [node name="DoorCutout_Example9" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1182189270]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1178458, 7.9192767, -25.208542)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1178458, 7.9192767, -25.40482)
 operation = 2
 size = Vector3(1.2, 2.5, 0.5)
 
@@ -723,6 +728,9 @@ transform = Transform3D(-7.86805e-08, 0, 1.5, 0, 1.5, 0, -1.8, 0, -6.556708e-08,
 [node name="factory-conveyor-straight14" parent="Geometry/LevelCSG" unique_id=274390637 instance=ExtResource("18_ryn18")]
 transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 27.127386, 0.49791878, -28.92392)
 
+[node name="factory-conveyor-straight16" parent="Geometry/LevelCSG" unique_id=678064802 instance=ExtResource("18_ryn18")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -4.2235403, 0.49791878, -21.74189)
+
 [node name="factory-conveyor-straight15" parent="Geometry/LevelCSG" unique_id=137370527 instance=ExtResource("18_ryn18")]
 transform = Transform3D(1.8, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 25.507687, 0.49791878, -28.928864)
 
@@ -752,6 +760,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9641936, 0.50789475, -21.85
 
 [node name="factory-liquid-tank-pair2" parent="Geometry/LevelCSG" unique_id=1629977757 instance=ExtResource("21_7iqtf")]
 transform = Transform3D(-1.1802075e-07, 0, 2.7, 0, 2.7, 0, -2.7, 0, -1.1802075e-07, 1.4903688, 0.50789475, -27.62106)
+
+[node name="factory-liquid-tank-pair3" parent="Geometry/LevelCSG" unique_id=1363695983 instance=ExtResource("21_7iqtf")]
+transform = Transform3D(2.7, 0, 0, 0, 2.7, 0, 0, 0, 2.7, -8.482367, 0.50789475, -9.378392)
 
 [node name="factory-material-silo2" parent="Geometry/LevelCSG" unique_id=448277295 instance=ExtResource("22_aes14")]
 transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 13.482406, 0.50789404, -22.561588)
@@ -949,7 +960,16 @@ transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 12.180242, 0.5078943, -
 transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 13.552512, 0.52270055, -32.228394)
 
 [node name="factory-status-light-tower2" parent="Geometry/LevelCSG" unique_id=2046910686 instance=ExtResource("37_x0im0")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.4616013, 6.4549956, -36.74556)
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 26.442194, 6.4549956, -33.291847)
+
+[node name="factory-status-light-tower3" parent="Geometry/LevelCSG" unique_id=518218794 instance=ExtResource("37_x0im0")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 20.68931, 6.4549956, -7.9665737)
+
+[node name="factory-status-light-tower4" parent="Geometry/LevelCSG" unique_id=180623997 instance=ExtResource("37_x0im0")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 20.68931, 0.4559306, -10.3139)
+
+[node name="factory-status-light-tower5" parent="Geometry/LevelCSG" unique_id=704144063 instance=ExtResource("37_x0im0")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 24.50629, 0.5122609, -34.257214)
 
 [node name="barrel-stack2" parent="Geometry/LevelCSG" unique_id=308742060 instance=ExtResource("38_islx4")]
 transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -10.487352, 0.507895, -37.2704)
@@ -964,13 +984,28 @@ transform = Transform3D(1.788732e-08, 0, -1.5, 0, 1.5, 0, 1.5, 0, 1.788732e-08, 
 transform = Transform3D(-0.8, 0, -1.2079664e-07, 0, 0.8, 0, 1.2079664e-07, 0, -0.8, -24.918438, 0.2010529, -24.276926)
 
 [node name="boiler2" parent="Geometry/LevelCSG" unique_id=1194553647 instance=ExtResource("41_128pe")]
-transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -8.330796, 0.5078945, -19.372921)
+transform = Transform3D(1.788732e-08, 0, -1.5, 0, 1.5, 0, 1.5, 0, 1.788732e-08, -20.763145, 0.5078945, -24.748646)
 
 [node name="cable-spool2" parent="Geometry/LevelCSG" unique_id=2033893767 instance=ExtResource("42_ugmhs")]
 transform = Transform3D(-6.556708e-08, 0, 1.5, 0, 1.5, 0, -1.5, 0, -6.556708e-08, -22.418262, 0.50789404, -9.48383)
 
 [node name="cargo-net2" parent="Geometry/LevelCSG" unique_id=1397320355 instance=ExtResource("43_dahs2")]
-transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 12.830626, 6.7152834, -14.606714)
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 27.602287, 6.7152834, -8.481131)
+
+[node name="cargo-net4" parent="Geometry/LevelCSG" unique_id=925185576 instance=ExtResource("43_dahs2")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 27.602287, 6.7152834, -10.866035)
+
+[node name="cargo-net5" parent="Geometry/LevelCSG" unique_id=1954341353 instance=ExtResource("43_dahs2")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 27.602287, 6.7152834, -13.065959)
+
+[node name="cargo-net6" parent="Geometry/LevelCSG" unique_id=170484589 instance=ExtResource("43_dahs2")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 27.602287, 8.631639, -13.065959)
+
+[node name="cargo-net7" parent="Geometry/LevelCSG" unique_id=663262618 instance=ExtResource("43_dahs2")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 27.602287, 8.631639, -10.896306)
+
+[node name="cargo-net8" parent="Geometry/LevelCSG" unique_id=157565160 instance=ExtResource("43_dahs2")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 27.602287, 8.631639, -8.476373)
 
 [node name="cargo-net3" parent="Geometry/LevelCSG" unique_id=582238739 instance=ExtResource("43_dahs2")]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 18.142803, 0.5516124, -31.57262)
@@ -982,16 +1017,16 @@ transform = Transform3D(-6.556708e-08, 0, 1.5, 0, 1.5, 0, -1.5, 0, -6.556708e-08
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -29.180904, 0.5078944, -26.377485)
 
 [node name="hopper2" parent="Geometry/LevelCSG" unique_id=1365237989 instance=ExtResource("47_dpnuv")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.8902445, 0.507895, -35.18593)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.552681, 0.507895, -24.939604)
 
 [node name="hydraulic-press2" parent="Geometry/LevelCSG" unique_id=3353541 instance=ExtResource("48_fp3om")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.377071, 0.507895, -35.393875)
+transform = Transform3D(-6.556708e-08, 0, 1.5, 0, 1.5, 0, -1.5, 0, -6.556708e-08, -28.427675, 0.507895, -36.18319)
 
 [node name="industrial-control-panel2" parent="Geometry/LevelCSG" unique_id=1763012359 instance=ExtResource("49_4rbyq")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.367592, 0.5078945, -31.813164)
+transform = Transform3D(-6.556708e-08, 0, -1.5, 0, 1.5, 0, 1.5, 0, -6.556708e-08, -1.0638807, 0.5078945, -17.83891)
 
 [node name="industrial-fan2" parent="Geometry/LevelCSG" unique_id=1855289800 instance=ExtResource("50_woktl")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.303875, 0.5078945, -44.22144)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.0494137, 6.6122065, -24.478153)
 
 [node name="lathe-machine2" parent="Geometry/LevelCSG" unique_id=1995295393 instance=ExtResource("52_gey6b")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -28.448372, 0.5078945, -18.01453)
@@ -1105,7 +1140,16 @@ shadow_normal_bias = 0.15
 [node name="Phase2FactoryLights" type="Node3D" parent="Lights" unique_id=1810874103]
 
 [node name="CeilingLight_MainW" type="OmniLight3D" parent="Lights/Phase2FactoryLights" unique_id=183806764]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.3334627, 8.26741, -16.708376)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.378513, 10.36369, -16.708376)
+light_color = Color(1, 0.74, 0.36, 1)
+light_energy = 1.1
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.12
+omni_range = 24.0
+
+[node name="CeilingLight_MainW2" type="OmniLight3D" parent="Lights/Phase2FactoryLights" unique_id=819583626]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.178312, 10.851387, -24.63198)
 light_color = Color(1, 0.74, 0.36, 1)
 light_energy = 1.1
 shadow_enabled = true
@@ -1114,7 +1158,7 @@ shadow_normal_bias = 0.12
 omni_range = 24.0
 
 [node name="CeilingLight_MainE" type="OmniLight3D" parent="Lights/Phase2FactoryLights" unique_id=122088610]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4511625, 8.164061, -38.81469)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4511625, 10.883491, -36.163853)
 light_color = Color(1, 0.74, 0.36, 1)
 light_energy = 1.1
 shadow_enabled = true
@@ -1215,7 +1259,7 @@ LinkedDoor = NodePath("../HackableDoor2")
 CameraName = "CAM-02 GUARD"
 
 [node name="SecurityCamera6" parent="Gameplay" unique_id=1033452815 node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("3_camera")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 15.9886875, 12.8937, -38.656628)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 15.9886875, 10.659808, -38.656628)
 LinkedDoor = NodePath("../HackableDoor2")
 CameraName = "CAM-02 GUARD"
 
@@ -1244,7 +1288,7 @@ ReceivePoint = NodePath("ReceivePoint")
 StationName = "Transporter A"
 
 [node name="TransporterB" parent="Gameplay" unique_id=988923778 node_paths=PackedStringArray("TargetTransporter", "ReceivePoint") instance=ExtResource("1_transporter")]
-transform = Transform3D(1.2, 0, 0, 0, 1.5, 0, 0, 0, 1.2, 9.73962, 6.6300144, -13.443511)
+transform = Transform3D(0.88, 0, 0, 0, 1.1, 0, 0, 0, 0.88, 9.73962, 6.6300144, -13.443511)
 TargetTransporter = NodePath("../TransporterA")
 ReceivePoint = NodePath("ReceivePoint")
 StationName = "Transporter B"
@@ -1255,8 +1299,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.845571, 0.41263008, -25.856
 [node name="HideSpot4" parent="Gameplay" unique_id=320189384 instance=ExtResource("2_hidespot")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.044989, 0.41263008, -31.509022)
 
+[node name="HideSpot5" parent="Gameplay" unique_id=1332668302 instance=ExtResource("2_hidespot")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.024081, 6.6781864, -25.793451)
+
 [node name="HideSpot2" parent="Gameplay" unique_id=765444267 instance=ExtResource("2_hidespot")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.025205, 0.3996544, -9.884125)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28.080011, 0.3996544, -29.95415)
 
 [node name="HideSpot3" parent="Gameplay" unique_id=410299247 instance=ExtResource("2_hidespot")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.6818285, 0.3890729, -41.41896)
@@ -1402,10 +1449,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.76004, 0.43798733, -49.752
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.738596, 6.6586075, -28.946068)
 
 [node name="storage-box2" parent="." unique_id=922194234 instance=ExtResource("93_dcio2")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.602158, 6.6586065, -27.08334)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.602158, 6.6586065, -20.49465)
+
+[node name="storage-box3" parent="." unique_id=1268738349 instance=ExtResource("93_dcio2")]
+transform = Transform3D(-8.742278e-08, 0, 2, 0, 2, 0, -2, 0, -8.742278e-08, 28.126335, 6.6586065, -15.511604)
 
 [node name="transformer-box2" parent="." unique_id=390657333 instance=ExtResource("94_lwoks")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8989944, 0.507895, -14.889995)
+transform = Transform3D(-6.556708e-08, 0, -1.5, 0, 1.5, 0, 1.5, 0, -6.556708e-08, -1.5515416, 0.507895, -12.701864)
 
 [node name="water-pump2" parent="." unique_id=1941250773 instance=ExtResource("95_jw6qj")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.111023, 6.6586065, -18.784386)
