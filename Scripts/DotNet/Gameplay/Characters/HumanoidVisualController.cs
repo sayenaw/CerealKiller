@@ -104,6 +104,10 @@ namespace Gameplay.Characters
         private float _parryBlend = 0f;
         private float _heavyFollowThroughTimer = 0f;
         private float _lightAnimTimer = 0f;
+        private bool _locoMoving = false;
+        private bool _locoSprinting = false;
+        private bool _locoSneakMoving = false;
+        private float _airTime = 0f;
 
         public string CurrentAnimation => _currentAnim;
         public string ActiveModelPath => _activeModelPath;
@@ -568,6 +572,22 @@ namespace Gameplay.Characters
             }
         }
 
+        public Dictionary<int, Quaternion> CaptureBonePoseRotations()
+        {
+            var result = new Dictionary<int, Quaternion>();
+            if (_skeleton == null) return result;
+            int count = _skeleton.GetBoneCount();
+            for (int b = 0; b < count; b++)
+            {
+                Quaternion q = _skeleton.GetBonePoseRotation(b);
+                if (q.LengthSquared() >= 0.00001f)
+                {
+                    result[b] = q.Normalized();
+                }
+            }
+            return result;
+        }
+
         public void ResetToAlive()
         {
             _wasDead = false;
@@ -579,6 +599,10 @@ namespace Gameplay.Characters
             _parryBlend = 0f;
             _heavyFollowThroughTimer = 0f;
             _lightAnimTimer = 0f;
+            _locoMoving = false;
+            _locoSprinting = false;
+            _locoSneakMoving = false;
+            _airTime = 0f;
             _lowerBodyInit = false;
             _turningLowerBody = false;
             _torsoYawRad = 0f;
@@ -825,14 +849,15 @@ namespace Gameplay.Characters
             bool isCrouching,
             bool isSprinting,
             MeleeCombat melee,
-            bool isDead)
+            bool isDead,
+            float dtOverride = -1f)
         {
             _isCrouching = isCrouching && _activeTeam == TeamRole.Kid;
             _currentHorizSpeed = horizontalSpeed;
             _currentIsSprinting = isSprinting;
             if (_animPlayer == null) return;
 
-            float dt = (float)GetProcessDeltaTime();
+            float dt = dtOverride > 0f ? dtOverride : (float)GetProcessDeltaTime();
             if (_heavyFollowThroughTimer > 0f) _heavyFollowThroughTimer = Mathf.Max(0f, _heavyFollowThroughTimer - dt);
             if (_lightAnimTimer > 0f) _lightAnimTimer = Mathf.Max(0f, _lightAnimTimer - dt);
 
@@ -872,8 +897,25 @@ namespace Gameplay.Characters
                 _lightAnimTimer = 0.44f;
             }
 
-            bool justLeftFloor = _wasOnFloor && !isOnFloor;
-            _wasOnFloor = isOnFloor;
+            bool prevAirborne = _airTime >= 0.06f;
+            if (isOnFloor) _airTime = 0f;
+            else _airTime += dt;
+            bool isAirborne = _airTime >= 0.06f;
+            bool justLeftFloor = !prevAirborne && isAirborne;
+            _wasOnFloor = !isAirborne;
+
+            if (_isCrouching)
+            {
+                _locoSneakMoving = _locoSneakMoving ? horizontalSpeed > 0.14f : horizontalSpeed > 0.24f;
+                _locoMoving = false;
+                _locoSprinting = false;
+            }
+            else
+            {
+                _locoSneakMoving = false;
+                _locoMoving = _locoMoving ? horizontalSpeed > 0.18f : horizontalSpeed > 0.30f;
+                _locoSprinting = isSprinting && (_locoSprinting ? horizontalSpeed > 4.0f : horizontalSpeed > 4.7f);
+            }
 
             string targetAnim;
             bool isOneShot = false;
@@ -920,7 +962,7 @@ namespace Gameplay.Characters
                 blend = 0.03;
                 speedScale = _activeTeam == TeamRole.Kid ? 1.0f : 1.05f;
             }
-            else if (!isOnFloor)
+            else if (isAirborne)
             {
                 targetAnim = PickAnim("Jump", "Sprint", "Jog");
                 isOneShot = justLeftFloor;
@@ -929,15 +971,15 @@ namespace Gameplay.Characters
             }
             else if (_isCrouching)
             {
-                targetAnim = horizontalSpeed > 0.2f
+                targetAnim = _locoSneakMoving
                     ? PickAnim("Sneak", "Sneak2")
                     : PickAnim("SneakIdle", "Idle");
             }
-            else if (isSprinting && horizontalSpeed > 4.5f)
+            else if (_locoSprinting)
             {
                 targetAnim = PickAnim("Sprint", "Jog");
             }
-            else if (horizontalSpeed > 0.25f)
+            else if (_locoMoving)
             {
                 targetAnim = PickAnim("Jog", "Sneak");
             }

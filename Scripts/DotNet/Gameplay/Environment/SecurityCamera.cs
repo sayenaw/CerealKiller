@@ -1,6 +1,7 @@
 using Godot;
 using System.Collections.Generic;
 using Gameplay.Characters;
+using Gameplay.Multiplayer;
 using Gameplay.Teams;
 
 namespace Gameplay.Environment
@@ -20,7 +21,17 @@ namespace Gameplay.Environment
         [Export] public string CameraName = "CAM-01";
 
         public bool IsManuallyControlled = false;
+        public long ActiveControllerPeerId { get; private set; } = 0;
+        public bool IsAnyPeerViewing => IsManuallyControlled || ActiveControllerPeerId != 0;
+        public float CurrentYawDegrees => _currentRotation;
         public bool IsAlerted { get; private set; } = false;
+
+        private readonly HashSet<long> _serverViewers = new();
+        private float _netTargetRotation = 0f;
+        private float _lastSentYaw = float.NaN;
+        private float _netSyncTimer = 0f;
+        private float _viewerPruneTimer = 0f;
+        private bool _hasNetState = false;
 
         private Node3D _cameraHead;
         private SpotLight3D _visionCone;
@@ -196,10 +207,144 @@ namespace Gameplay.Environment
             return false;
         }
 
+        public void SetLocalViewerActive(bool active)
+        {
+            IsManuallyControlled = active;
+            _endPauseTimer = 0f;
+            _lastSentYaw = _currentRotation;
+
+            bool online = NetworkManager.Instance != null && NetworkManager.Instance.IsOnline;
+            if (online)
+            {
+                RpcId(1, nameof(RpcSetCameraViewer), active, _currentRotation);
+            }
+            else
+            {
+                ActiveControllerPeerId = active ? 1L : 0L;
+            }
+        }
+
+        public void ResetViewers()
+        {
+            _serverViewers.Clear();
+            IsManuallyControlled = false;
+            ActiveControllerPeerId = 0;
+            _endPauseTimer = 0f;
+            if (Multiplayer.IsServer() && NetworkManager.Instance != null && NetworkManager.Instance.IsOnline)
+            {
+                Rpc(nameof(RpcSyncCameraState), ActiveControllerPeerId, _currentRotation, _direction, _endPauseTimer);
+            }
+        }
+
+        public void SendStateToPeer(long peerId)
+        {
+            if (!Multiplayer.IsServer()) return;
+            RpcId(peerId, nameof(RpcSyncCameraState), ActiveControllerPeerId, _currentRotation, _direction, _endPauseTimer);
+        }
+
+        private long GetRemainingViewerOrZero()
+        {
+            foreach (long id in _serverViewers)
+            {
+                return id;
+            }
+            return 0L;
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+        public void RpcSetCameraViewer(bool viewing, float angleDeg)
+        {
+            if (!Multiplayer.IsServer()) return;
+            long sender = Multiplayer.GetRemoteSenderId();
+            if (sender == 0) sender = 1;
+
+            if (viewing)
+            {
+                _serverViewers.Add(sender);
+                ActiveControllerPeerId = sender;
+                _currentRotation = Mathf.Clamp(angleDeg, -MaxRotation, MaxRotation);
+                _endPauseTimer = 0f;
+            }
+            else
+            {
+                _serverViewers.Remove(sender);
+                ActiveControllerPeerId = GetRemainingViewerOrZero();
+            }
+
+            if (NetworkManager.Instance != null && NetworkManager.Instance.IsOnline)
+            {
+                Rpc(nameof(RpcSyncCameraState), ActiveControllerPeerId, _currentRotation, _direction, _endPauseTimer);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered)]
+        public void RpcUpdateManualYaw(float angleDeg)
+        {
+            if (!Multiplayer.IsServer()) return;
+            long sender = Multiplayer.GetRemoteSenderId();
+            if (sender != ActiveControllerPeerId) return;
+
+            _currentRotation = Mathf.Clamp(angleDeg, -MaxRotation, MaxRotation);
+            _endPauseTimer = 0f;
+            if (NetworkManager.Instance != null && NetworkManager.Instance.IsOnline)
+            {
+                Rpc(nameof(RpcSyncCameraState), ActiveControllerPeerId, _currentRotation, _direction, _endPauseTimer);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = false)]
+        public void RpcSyncCameraState(long controllerPeerId, float angleDeg, int direction, float pauseTimer)
+        {
+            ActiveControllerPeerId = controllerPeerId;
+            _netTargetRotation = Mathf.Clamp(angleDeg, -MaxRotation, MaxRotation);
+            _direction = direction == -1 ? -1 : 1;
+            _endPauseTimer = pauseTimer;
+            _hasNetState = true;
+        }
+
+        public override void _Input(InputEvent @event)
+        {
+            if (!IsManuallyControlled || Gameplay.UI.PauseMenu.IsOpen || Gameplay.Match.MatchManager.IsInputFrozen) return;
+            if (@event is InputEventMouseMotion mm && Input.IsMouseButtonPressed(MouseButton.Right))
+            {
+                _currentRotation = Mathf.Clamp(_currentRotation - mm.Relative.X * 0.22f, -MaxRotation, MaxRotation);
+                _endPauseTimer = 0f;
+            }
+        }
+
         public override void _Process(double delta)
         {
             if (_cameraHead == null) return;
             float dt = (float)delta;
+            bool isOnline = NetworkManager.Instance != null && NetworkManager.Instance.IsOnline;
+            bool isServer = !isOnline || Multiplayer.IsServer();
+
+            // Periodically prune disconnected viewers on server so a camera is never stuck frozen
+            if (isOnline && isServer && _serverViewers.Count > 0)
+            {
+                _viewerPruneTimer += dt;
+                if (_viewerPruneTimer >= 1.0f)
+                {
+                    _viewerPruneTimer = 0f;
+                    var connected = new HashSet<int>(Multiplayer.GetPeers());
+                    bool removed = false;
+                    var stale = new List<long>();
+                    foreach (long pid in _serverViewers)
+                    {
+                        if (pid != 1 && !connected.Contains((int)pid)) stale.Add(pid);
+                    }
+                    for (int i = 0; i < stale.Count; i++)
+                    {
+                        _serverViewers.Remove(stale[i]);
+                        removed = true;
+                    }
+                    if (removed)
+                    {
+                        ActiveControllerPeerId = GetRemainingViewerOrZero();
+                        Rpc(nameof(RpcSyncCameraState), ActiveControllerPeerId, _currentRotation, _direction, _endPauseTimer);
+                    }
+                }
+            }
 
             if (IsManuallyControlled)
             {
@@ -210,22 +355,69 @@ namespace Gameplay.Environment
                     _currentRotation -= moveInput * ManualRotationSpeed * dt;
                     _currentRotation = Mathf.Clamp(_currentRotation, -MaxRotation, MaxRotation);
                 }
+
+                if (isOnline)
+                {
+                    _netSyncTimer += dt;
+                    if (_netSyncTimer >= 0.05f && (float.IsNaN(_lastSentYaw) || Mathf.Abs(_currentRotation - _lastSentYaw) > 0.25f))
+                    {
+                        _netSyncTimer = 0f;
+                        _lastSentYaw = _currentRotation;
+                        if (isServer)
+                        {
+                            Rpc(nameof(RpcSyncCameraState), ActiveControllerPeerId, _currentRotation, _direction, _endPauseTimer);
+                        }
+                        else
+                        {
+                            RpcId(1, nameof(RpcUpdateManualYaw), _currentRotation);
+                        }
+                    }
+                }
             }
-            else if (_endPauseTimer > 0f)
+            else if (ActiveControllerPeerId != 0)
             {
-                _endPauseTimer -= dt;
+                // Another player is viewing this camera: hold their aim direction, do NOT auto-scan!
+                if (_hasNetState)
+                {
+                    _currentRotation = Mathf.Lerp(_currentRotation, _netTargetRotation, 1f - Mathf.Exp(-14f * dt));
+                }
+            }
+            else if (isServer)
+            {
+                if (_endPauseTimer > 0f)
+                {
+                    _endPauseTimer -= dt;
+                }
+                else
+                {
+                    float edgeFactor = Mathf.Clamp((MaxRotation - Mathf.Abs(_currentRotation)) / 10f, 0.35f, 1.0f);
+                    float rotStep = IdleRotationSpeed * edgeFactor * dt * _direction;
+                    _currentRotation += rotStep;
+
+                    if (Mathf.Abs(_currentRotation) >= MaxRotation)
+                    {
+                        _currentRotation = Mathf.Clamp(_currentRotation, -MaxRotation, MaxRotation);
+                        _direction *= -1;
+                        _endPauseTimer = PauseAtEndsDuration;
+                    }
+                }
+
+                if (isOnline)
+                {
+                    _netSyncTimer += dt;
+                    if (_netSyncTimer >= 0.12f)
+                    {
+                        _netSyncTimer = 0f;
+                        Rpc(nameof(RpcSyncCameraState), ActiveControllerPeerId, _currentRotation, _direction, _endPauseTimer);
+                    }
+                }
             }
             else
             {
-                float edgeFactor = Mathf.Clamp((MaxRotation - Mathf.Abs(_currentRotation)) / 10f, 0.35f, 1.0f);
-                float rotStep = IdleRotationSpeed * edgeFactor * dt * _direction;
-                _currentRotation += rotStep;
-
-                if (Mathf.Abs(_currentRotation) >= MaxRotation)
+                // Non-server client watching idle camera: smoothly track server scan
+                if (_hasNetState)
                 {
-                    _currentRotation = Mathf.Clamp(_currentRotation, -MaxRotation, MaxRotation);
-                    _direction *= -1;
-                    _endPauseTimer = PauseAtEndsDuration;
+                    _currentRotation = Mathf.Lerp(_currentRotation, _netTargetRotation, 1f - Mathf.Exp(-10f * dt));
                 }
             }
 

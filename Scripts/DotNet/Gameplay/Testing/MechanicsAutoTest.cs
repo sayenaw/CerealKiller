@@ -269,6 +269,24 @@ namespace Gameplay.Testing
             await WaitFrames(3);
             AssertTrue(!player.HasArtifact && GetTree().GetNodesInGroup("Cereal").Count == 1, "Throw releases single box");
 
+            // 9b. Kid drops cereal on stun/parry
+            artifact.ResetToSpawn(player.GlobalPosition + Vector3.Up * 0.6f);
+            await WaitPhysicsFrames(4);
+            AssertTrue(player.HasArtifact, "Kid picked up box before stun-drop test");
+            pMelee.ApplyStun(0.5f);
+            AssertTrue(!player.HasArtifact && !artifact.IsCarried, "Kid drops cereal box when stunned/parried");
+            pMelee.ResetState();
+
+            // 9c. Guard catching airborne cereal starts 10s countdown (NOT instant win)
+            player.ApplyTeam(TeamRole.Guard);
+            artifact.Throw(player.GlobalPosition + Vector3.Up * 0.6f, Vector3.Up * 1.2f, null);
+            await WaitPhysicsFrames(5);
+            AssertTrue(artifact.IsCarried && player.HasArtifact && match.IsGuardSecuringCereal && match.State == MatchManager.MatchState.Playing,
+                $"Guard mid-air catch starts 10s countdown (state={match.State}, securing={match.IsGuardSecuringCereal})");
+            artifact.ResetToSpawn(artifactSpawn.GlobalPosition);
+            await WaitPhysicsFrames(2);
+            player.ApplyTeam(TeamRole.Kid);
+
             // 10. Transporter moves cereal without duplicating
             artifact.ResetToSpawn(transporterA.GlobalPosition + Vector3.Up * 0.8f);
             await WaitPhysicsFrames(3);
@@ -308,6 +326,18 @@ namespace Gameplay.Testing
             secCam.GlobalRotation = camSavedRot;
             secCam.IsManuallyControlled = false;
             player.GlobalPosition = savedPos;
+
+            // 12b. SecurityCamera stops scanning while viewed & resumes after exit
+            secCam.ResetPanAngle();
+            secCam.SetLocalViewerActive(true);
+            float yawLocked = secCam.CurrentYawDegrees;
+            await ToSignal(GetTree().CreateTimer(0.30f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(Mathf.Abs(secCam.CurrentYawDegrees - yawLocked) < 0.01f,
+                $"SecurityCamera holds steady while viewed (yaw {yawLocked:F2} -> {secCam.CurrentYawDegrees:F2})");
+            secCam.SetLocalViewerActive(false);
+            await ToSignal(GetTree().CreateTimer(0.30f), SceneTreeTimer.SignalName.Timeout);
+            AssertTrue(Mathf.Abs(secCam.CurrentYawDegrees - yawLocked) > 0.35f,
+                $"SecurityCamera resumes scanning after exit (yaw {yawLocked:F2} -> {secCam.CurrentYawDegrees:F2})");
 
             // 13. StartMenu (candy backdrop + Credits), MultiplayerLobby (candy backdrop), IntroCutscene
             string mainSceneCfg = ProjectSettings.GetSetting("application/run/main_scene", "").AsString();
@@ -365,6 +395,28 @@ namespace Gameplay.Testing
             AssertTrue(stretchMode == "canvas_items" && stretchAspect == "expand",
                 $"Fullscreen stretch config responsive (mode={stretchMode}, aspect={stretchAspect})");
 
+            // 13d. Multiplayer replication config audit (PlayerPrefab & CerealArtifact)
+            var pSync = player.GetNodeOrNull<MultiplayerSynchronizer>("MultiplayerSynchronizer");
+            var pCfg = pSync?.ReplicationConfig;
+            bool pPropsOk = pCfg != null
+                && pCfg.HasProperty(new NodePath(".:NetPosition"))
+                && pCfg.HasProperty(new NodePath(".:SyncedHorizSpeed"))
+                && pCfg.HasProperty(new NodePath(".:SyncedIsOnFloor"))
+                && pCfg.HasProperty(new NodePath(".:SyncedSpawnEpoch"))
+                && !pCfg.HasProperty(new NodePath(".:position"))
+                && !pCfg.HasProperty(new NodePath(".:CharacterVariant"));
+            AssertTrue(pSync != null && pSync.ReplicationInterval <= 0.04 && pPropsOk,
+                $"PlayerPrefab sync config uses smoothed NetPosition/Speed/Floor/Epoch @ {pSync?.ReplicationInterval:F3}s");
+
+            var aSync = artifact.GetNodeOrNull<MultiplayerSynchronizer>("MultiplayerSynchronizer");
+            var aCfg = aSync?.ReplicationConfig;
+            bool aPropsOk = aCfg != null
+                && aCfg.HasProperty(new NodePath(".:NetPosition"))
+                && aCfg.HasProperty(new NodePath(".:NetRotation"))
+                && !aCfg.HasProperty(new NodePath(".:freeze"));
+            AssertTrue(aSync != null && aSync.ReplicationInterval <= 0.04 && aPropsOk,
+                $"CerealArtifact sync config uses NetPosition/NetRotation without competing freeze @ {aSync?.ReplicationInterval:F3}s");
+
             // 14. SpectatorCamera & Dead Guard CRT overwatch
             var spec = SpectatorCameraController.Instance;
             player.ApplyTeam(TeamRole.Kid);
@@ -377,35 +429,99 @@ namespace Gameplay.Testing
             player.ApplyTeam(TeamRole.Guard);
             pHealth.TakeDamage(999f);
             await WaitFrames(3);
-            AssertTrue(player.IsDead && SecurityTerminal.IsAnyDeadGuardMonitorActive, "Dead Guard auto-enters CRT overwatch");
+            AssertTrue(player.IsDead && SecurityTerminal.IsAnyDeadGuardMonitorActive && player.HasActiveRagdoll && !pVis.Visible,
+                "Dead Guard spawns ragdoll, hides live mesh, and enters CRT overwatch");
             player.RespawnAt(savedPos);
             await WaitFrames(3);
-            AssertTrue(!player.IsDead && !SecurityTerminal.IsAnyDeadGuardMonitorActive, "Respawning Guard exits CRT overwatch");
+            AssertTrue(!player.IsDead && !SecurityTerminal.IsAnyDeadGuardMonitorActive && !player.HasActiveRagdoll && pVis.Visible,
+                "Respawning Guard removes ragdoll, restores live mesh, and exits CRT overwatch");
             AssertTrue(GameSettings.MasterVolume >= 0f, "GameSettings accessible");
 
             match.RequestRestartRound();
             await WaitFrames(2);
         }
 
+        private void VerifyAllPlayersSpawnedAndUnlocked(MatchManager mm, string label)
+        {
+            var spawnsNode = mm.GetParent()?.GetNodeOrNull("Spawns");
+            var kidSpawns = new List<Vector3>();
+            var guardSpawns = new List<Vector3>();
+            if (spawnsNode != null)
+            {
+                foreach (Node ch in spawnsNode.GetChildren())
+                {
+                    if (ch is not Marker3D m) continue;
+                    string n = m.Name.ToString();
+                    if (n.StartsWith("KidSpawn")) kidSpawns.Add(m.GlobalPosition);
+                    else if (n.StartsWith("GuardSpawn")) guardSpawns.Add(m.GlobalPosition);
+                }
+            }
+
+            var players = new List<PlayerCharacter>();
+            foreach (Node ch in mm.PlayersContainer.GetChildren())
+            {
+                if (ch is PlayerCharacter pc && IsInstanceValid(pc)) players.Add(pc);
+            }
+
+            for (int i = 0; i < players.Count; i++)
+            {
+                var pc = players[i];
+                float distFromOrigin = pc.GlobalPosition.DistanceTo(Vector3.Zero);
+                var teamSpawns = pc.Team == TeamRole.Kid ? kidSpawns : guardSpawns;
+                float bestHoriz = 999f;
+                float bestVert = 999f;
+                for (int s = 0; s < teamSpawns.Count; s++)
+                {
+                    float hd = new Vector2(pc.GlobalPosition.X - teamSpawns[s].X, pc.GlobalPosition.Z - teamSpawns[s].Z).Length();
+                    float vd = Mathf.Abs(pc.GlobalPosition.Y - teamSpawns[s].Y);
+                    if (hd < bestHoriz) { bestHoriz = hd; bestVert = vd; }
+                }
+
+                // GuardSpawn markers sit ~2.5m above the upper deck floor, so gravity drops Guards down to Y=6.66 on spawn
+                float maxVertDrop = pc.Team == TeamRole.Guard ? 3.2f : 1.0f;
+                AssertTrue(distFromOrigin > 5.0f && bestHoriz < 1.3f && bestVert < maxVertDrop,
+                    $"{label} Peer {pc.Name} ({pc.Team}) at valid spawn (pos={pc.GlobalPosition}, horiz={bestHoriz:F2}m, vert={bestVert:F2}m, from0={distFromOrigin:F2}m)");
+                AssertTrue(!pc.IsLocked, $"{label} Peer {pc.Name} ({pc.Team}) is unlocked (IsLocked=false)");
+            }
+
+            for (int i = 0; i < players.Count; i++)
+            {
+                for (int j = i + 1; j < players.Count; j++)
+                {
+                    if (players[i].Team != players[j].Team) continue;
+                    float sep = players[i].GlobalPosition.DistanceTo(players[j].GlobalPosition);
+                    AssertTrue(sep > 0.5f, $"{label} Teammates {players[i].Name} & {players[j].Name} separated (sep={sep:F2}m)");
+                }
+            }
+        }
+
         private async Task RunLobbyHostTests()
         {
-            GD.Print("=== STARTING FINAL LOBBY + BO5 HOST AUTOTEST (MainFactoryLevel) ===");
+            int expectedPlayers = NetworkManager.ExpectedAutoTestPlayers;
+            GD.Print($"=== STARTING FINAL LOBBY + BO5 HOST AUTOTEST ({expectedPlayers}P MainFactoryLevel) ===");
             var nm = NetworkManager.Instance;
             AssertTrue(nm != null && nm.FlowMode == SessionFlowMode.LobbyWait, "Host entered LobbyWait");
             AssertTrue(!nm.RequestStartLobbyMatch(), "Cannot start with 1 player");
 
             float wait = 0f;
-            while (wait < 14f && nm.LobbyRoster.Count < 2)
+            while (wait < 18f && nm.LobbyRoster.Count < expectedPlayers)
             {
                 await WaitFrames(4);
                 wait += (float)GetProcessDeltaTime();
             }
-            AssertTrue(nm.LobbyRoster.Count == 2, $"Host sees 2 players in lobby (got {nm.LobbyRoster.Count})");
+            AssertTrue(nm.LobbyRoster.Count == expectedPlayers, $"Host sees {expectedPlayers} players in lobby (got {nm.LobbyRoster.Count})");
 
-            var clientInfo = nm.LobbyRoster[0].PeerId == 1 ? nm.LobbyRoster[1] : nm.LobbyRoster[0];
+            LobbyPlayerInfo clientInfo = null;
+            for (int i = 0; i < nm.LobbyRoster.Count; i++)
+            {
+                if (nm.LobbyRoster[i].PeerId != 1) { clientInfo = nm.LobbyRoster[i]; break; }
+            }
             long clientId = clientInfo.PeerId;
-            AssertTrue(!nm.CanPlayerSelectSkin(clientId, true, 0, out _), "Duplicate Kid skin blocked");
-            AssertTrue(!nm.CanPlayerSelectSkin(clientId, false, 0, out _), "Duplicate Guard skin blocked");
+            if (expectedPlayers == 2)
+            {
+                AssertTrue(!nm.CanPlayerSelectSkin(clientId, true, 0, out _), "Duplicate Kid skin blocked");
+                AssertTrue(!nm.CanPlayerSelectSkin(clientId, false, 0, out _), "Duplicate Guard skin blocked");
+            }
 
             MatchManager.TestOpeningCutsceneDurationOverride = 0.8f;
             MatchManager.TestPreRoundDurationOverride = 0.8f;
@@ -414,7 +530,7 @@ namespace Gameplay.Testing
             AssertTrue(nm.RequestStartLobbyMatch(), "Host started MainFactoryLevel match");
 
             wait = 0f;
-            while (wait < 12f && (MatchManager.Instance == null || GetTree().CurrentScene?.SceneFilePath != "res://Scenes/MainFactoryLevel.tscn"))
+            while (wait < 14f && (MatchManager.Instance == null || GetTree().CurrentScene?.SceneFilePath != "res://Scenes/MainFactoryLevel.tscn"))
             {
                 await WaitFrames(4);
                 wait += (float)GetProcessDeltaTime();
@@ -426,18 +542,59 @@ namespace Gameplay.Testing
 
             bool sawCd = false;
             wait = 0f;
-            while (wait < 12f && (mm.State != MatchManager.MatchState.Playing || (mm.PlayersContainer?.GetChildCount() ?? 0) < 2))
+            while (wait < 16f && (mm.State != MatchManager.MatchState.Playing || (mm.PlayersContainer?.GetChildCount() ?? 0) < expectedPlayers))
             {
                 if (mm.State == MatchManager.MatchState.PreRoundCountdown) sawCd = true;
                 await WaitFrames(4);
                 wait += (float)GetProcessDeltaTime();
             }
             AssertTrue(sawCd && mm.State == MatchManager.MatchState.Playing, "Round 1 ran OpeningCutscene -> Countdown -> Playing");
+            await WaitPhysicsFrames(8);
 
             var hostPc = mm.PlayersContainer.GetNodeOrNull<PlayerCharacter>("1");
             var clientPc = mm.PlayersContainer.GetNodeOrNull<PlayerCharacter>(clientId.ToString());
-            AssertTrue(hostPc != null && clientPc != null && hostPc.Team != clientPc.Team,
-                $"Balanced teams assigned (Host={hostPc?.Team}, Client={clientPc?.Team})");
+            int kidCount = 0, guardCount = 0;
+            foreach (Node ch in mm.PlayersContainer.GetChildren())
+            {
+                if (ch is PlayerCharacter pc)
+                {
+                    if (pc.Team == TeamRole.Kid) kidCount++;
+                    else guardCount++;
+                }
+            }
+            int expKids = expectedPlayers == 2 ? 1 : 2;
+            int expGuards = expectedPlayers == 4 ? 2 : 1;
+            AssertTrue(hostPc != null && clientPc != null && kidCount == expKids && guardCount == expGuards,
+                $"Balanced {expectedPlayers}P teams assigned (Kids={kidCount}/{expKids}, Guards={guardCount}/{expGuards})");
+
+            VerifyAllPlayersSpawnedAndUnlocked(mm, "R1");
+            AssertTrue(clientPc.HasSyncedTransform && clientPc.SyncedSpawnEpoch >= 1,
+                $"Client synced spawn epoch={clientPc.SyncedSpawnEpoch}, hasXform={clientPc.HasSyncedTransform}");
+
+            // Test non-host cereal pickup in Round 1 (airborne throw for Guard verifies 10s timer instead of instant win)
+            var artifact = Artifact.ActiveInstance;
+            TeamRole clientR1Team = clientPc.Team;
+            if (clientR1Team == TeamRole.Guard)
+            {
+                artifact.Throw(clientPc.GlobalPosition + Vector3.Up * 0.6f, Vector3.Up * 1.2f, hostPc);
+            }
+            else
+            {
+                artifact.ResetToSpawn(clientPc.GlobalPosition + Vector3.Up * 0.6f);
+            }
+            await WaitPhysicsFrames(10);
+            AssertTrue(artifact.IsCarried && artifact.Carrier == clientPc && clientPc.HasArtifact && mm.State == MatchManager.MatchState.Playing
+                && (clientR1Team != TeamRole.Guard || mm.IsGuardSecuringCereal),
+                $"R1 non-host ({clientR1Team}) Peer {clientId} picked up cereal box (securing={mm.IsGuardSecuringCereal})!");
+            if (clientR1Team == TeamRole.Kid)
+            {
+                var cMelee = clientPc.GetNode<MeleeCombat>("MeleeCombat");
+                cMelee.ApplyStun(0.5f);
+                AssertTrue(!clientPc.HasArtifact && !artifact.IsCarried, "R1 Kid drops cereal when stunned/parried!");
+                cMelee.ResetState();
+            }
+            artifact.ResetToSpawn(mm.ArtifactSpawnPoint.GlobalPosition);
+            await WaitPhysicsFrames(4);
 
             TeamRole r1Team = hostPc.Team;
             int hostSquad = nm.GetLobbyPlayer(1).SquadId;
@@ -465,6 +622,33 @@ namespace Gameplay.Testing
                 wait += (float)GetProcessDeltaTime();
             }
             AssertTrue(!r3Cutscene && nm.SeriesRoundNumber == 3 && hostPc.Team != r1Team, "Round 3 skipped cutscene & SWAPPED sides");
+            await WaitPhysicsFrames(8);
+
+            VerifyAllPlayersSpawnedAndUnlocked(mm, "R3");
+
+            // Test non-host cereal pickup in Round 3 (OPPOSITE team after side swap!)
+            TeamRole clientR3Team = clientPc.Team;
+            if (clientR3Team == TeamRole.Guard)
+            {
+                artifact.Throw(clientPc.GlobalPosition + Vector3.Up * 0.6f, Vector3.Up * 1.2f, hostPc);
+            }
+            else
+            {
+                artifact.ResetToSpawn(clientPc.GlobalPosition + Vector3.Up * 0.6f);
+            }
+            await WaitPhysicsFrames(10);
+            AssertTrue(clientR3Team != clientR1Team && artifact.IsCarried && artifact.Carrier == clientPc && clientPc.HasArtifact
+                && mm.State == MatchManager.MatchState.Playing && (clientR3Team != TeamRole.Guard || mm.IsGuardSecuringCereal),
+                $"R3 non-host ({clientR3Team}) Peer {clientId} picked up cereal box after swap (securing={mm.IsGuardSecuringCereal})!");
+            if (clientR3Team == TeamRole.Kid)
+            {
+                var cMelee = clientPc.GetNode<MeleeCombat>("MeleeCombat");
+                cMelee.ApplyStun(0.5f);
+                AssertTrue(!clientPc.HasArtifact && !artifact.IsCarried, "R3 Kid drops cereal when stunned/parried!");
+                cMelee.ResetState();
+            }
+            artifact.ResetToSpawn(mm.ArtifactSpawnPoint.GlobalPosition);
+            await WaitPhysicsFrames(4);
 
             MatchManager.RoundWinner swappedWin = ((hostSquad == 0) == nm.SeriesSquadAIsKids)
                 ? MatchManager.RoundWinner.Kids : MatchManager.RoundWinner.Guards;
@@ -480,25 +664,26 @@ namespace Gameplay.Testing
                 wait += (float)GetProcessDeltaTime();
             }
             await ToSignal(GetTree().CreateTimer(0.6f), SceneTreeTimer.SignalName.Timeout);
-            AssertTrue(GetTree().CurrentScene?.SceneFilePath == NetworkManager.LobbyScenePath && nm.LobbyRoster.Count == 2,
-                $"Returned to MultiplayerLobby connected (roster={nm.LobbyRoster.Count})");
+            AssertTrue(GetTree().CurrentScene?.SceneFilePath == NetworkManager.LobbyScenePath && nm.LobbyRoster.Count == expectedPlayers,
+                $"Returned to MultiplayerLobby connected (roster={nm.LobbyRoster.Count}/{expectedPlayers})");
         }
 
         private async Task RunLobbyClientTests()
         {
-            GD.Print("=== STARTING FINAL LOBBY + BO5 CLIENT AUTOTEST (MainFactoryLevel) ===");
+            int expectedPlayers = NetworkManager.ExpectedAutoTestPlayers;
+            GD.Print($"=== STARTING FINAL LOBBY + BO5 CLIENT AUTOTEST ({expectedPlayers}P MainFactoryLevel) ===");
             var nm = NetworkManager.Instance;
             float wait = 0f;
-            while (wait < 14f && nm.LobbyRoster.Count < 2)
+            while (wait < 18f && nm.LobbyRoster.Count < expectedPlayers)
             {
                 await WaitFrames(4);
                 wait += (float)GetProcessDeltaTime();
             }
-            AssertTrue(nm.LobbyRoster.Count == 2, $"Client joined lobby (roster={nm.LobbyRoster.Count})");
+            AssertTrue(nm.LobbyRoster.Count == expectedPlayers, $"Client joined lobby (roster={nm.LobbyRoster.Count}/{expectedPlayers})");
 
             bool sawCut = false, sawCd = false;
             wait = 0f;
-            while (wait < 20f && (MatchManager.Instance == null || MatchManager.Instance.State != MatchManager.MatchState.Playing))
+            while (wait < 24f && (MatchManager.Instance == null || MatchManager.Instance.State != MatchManager.MatchState.Playing || (MatchManager.Instance.PlayersContainer?.GetChildCount() ?? 0) < expectedPlayers))
             {
                 if (MatchManager.Instance != null)
                 {
@@ -511,15 +696,23 @@ namespace Gameplay.Testing
             AssertTrue(sawCut && sawCd && MatchManager.Instance != null && MatchManager.Instance.State == MatchManager.MatchState.Playing,
                 $"Client synced OpeningCutscene -> Countdown -> Playing (cut={sawCut}, cd={sawCd})");
 
+            await WaitPhysicsFrames(10);
+            VerifyAllPlayersSpawnedAndUnlocked(MatchManager.Instance, "ClientR1");
+            AssertTrue(Artifact.ActiveInstance != null && Artifact.ActiveInstance.Freeze,
+                "Client CerealArtifact physics proxy stays frozen (Host authoritative)");
+            var localPc = MatchManager.Instance.PlayersContainer.GetNodeOrNull<PlayerCharacter>(nm.LocalPeerId.ToString());
+            AssertTrue(localPc != null && localPc.HasSyncedTransform && localPc.SyncedSpawnEpoch >= 1,
+                $"Client local player ready (epoch={localPc?.SyncedSpawnEpoch}, hasXform={localPc?.HasSyncedTransform})");
+
             wait = 0f;
-            while (wait < 25f && !(GetTree().CurrentScene?.SceneFilePath == NetworkManager.LobbyScenePath && nm.FlowMode == SessionFlowMode.LobbyWait))
+            while (wait < 30f && !(GetTree().CurrentScene?.SceneFilePath == NetworkManager.LobbyScenePath && nm.FlowMode == SessionFlowMode.LobbyWait))
             {
                 await WaitFrames(4);
                 wait += (float)GetProcessDeltaTime();
             }
             await ToSignal(GetTree().CreateTimer(0.4f), SceneTreeTimer.SignalName.Timeout);
-            AssertTrue(GetTree().CurrentScene?.SceneFilePath == NetworkManager.LobbyScenePath && nm.LobbyRoster.Count == 2,
-                $"Client returned to MultiplayerLobby connected (roster={nm.LobbyRoster.Count})");
+            AssertTrue(GetTree().CurrentScene?.SceneFilePath == NetworkManager.LobbyScenePath && nm.LobbyRoster.Count == expectedPlayers,
+                $"Client returned to MultiplayerLobby connected (roster={nm.LobbyRoster.Count}/{expectedPlayers})");
             await ToSignal(GetTree().CreateTimer(1.5f), SceneTreeTimer.SignalName.Timeout);
         }
 

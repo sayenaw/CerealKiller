@@ -13,6 +13,8 @@ namespace Gameplay.Items
 		public static Artifact ActiveInstance { get; private set; }
 
 		[Export] public float ThrowerPickupGraceTime = 0.4f;
+		[Export] public Vector3 NetPosition { get; set; } = Vector3.Zero;
+		[Export] public Vector3 NetRotation { get; set; } = Vector3.Zero;
 
 		public bool IsCarried { get; private set; }
 		public bool IsInTransit { get; private set; }
@@ -23,6 +25,7 @@ namespace Gameplay.Items
 		private Node3D _boxVisual;
 		private MultiplayerSynchronizer _synchronizer;
 		private PlayerCharacter _lastThrower;
+		private int _pendingCarrierPeerId = 0;
 		private float _throwerGraceTimer;
 		private bool _isAirborneThrow = false;
 		private float _prevSpeed = 0f;
@@ -61,6 +64,16 @@ namespace Gameplay.Items
 			if (_pickupArea != null)
 			{
 				_pickupArea.BodyEntered += OnPickupBodyEntered;
+			}
+
+			NetPosition = GlobalPosition;
+			NetRotation = GlobalRotation;
+
+			if (!Multiplayer.IsServer())
+			{
+				Freeze = true;
+				_collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
+				_pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, false);
 			}
 
 			SetupImpactAudio();
@@ -134,37 +147,62 @@ namespace Gameplay.Items
 		{
 			if (!IsOnlineServer) return;
 			int carrierId = (Carrier != null && IsInstanceValid(Carrier) && int.TryParse(Carrier.Name, out int pid)) ? pid : 0;
-			Rpc(nameof(RpcSyncArtifactState), carrierId, IsInTransit);
+			Rpc(nameof(RpcSyncArtifactState), carrierId, IsInTransit, GlobalPosition);
+		}
+
+		public void SendStateToPeer(long peerId)
+		{
+			if (!Multiplayer.IsServer()) return;
+			int carrierId = (Carrier != null && IsInstanceValid(Carrier) && int.TryParse(Carrier.Name, out int pid)) ? pid : 0;
+			RpcId(peerId, nameof(RpcSyncArtifactState), carrierId, IsInTransit, GlobalPosition);
 		}
 
 		[Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = false)]
-		public void RpcSyncArtifactState(int carrierPeerId, bool inTransit)
+		public void RpcSyncArtifactState(int carrierPeerId, bool inTransit, Vector3 worldPos)
 		{
 			if (Multiplayer.IsServer()) return;
 
 			IsInTransit = inTransit;
+			Freeze = true;
+			_collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
+			_pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, false);
+
 			if (carrierPeerId > 0)
 			{
-				var playersNode = MatchManager.Instance?.PlayersContainer ?? GetTree().CurrentScene?.GetNodeOrNull<Node3D>("Players");
-				var player = playersNode?.GetNodeOrNull<PlayerCharacter>(carrierPeerId.ToString());
-				if (player != null)
+				if (!TryAttachRemoteCarrier(carrierPeerId))
 				{
-					if (Carrier != null && Carrier != player) Carrier.SetCarriedArtifact(null);
-					Carrier = player;
-					IsCarried = true;
-					player.SetCarriedArtifact(this);
-					Freeze = true;
-					_collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
-					_pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, false);
+					_pendingCarrierPeerId = carrierPeerId;
 				}
 			}
 			else
 			{
+				_pendingCarrierPeerId = 0;
 				Carrier?.SetCarriedArtifact(null);
 				Carrier = null;
 				IsCarried = false;
+				GlobalPosition = worldPos;
+				NetPosition = worldPos;
 			}
 			RefreshVisualAndSyncState();
+		}
+
+		private bool TryAttachRemoteCarrier(int carrierPeerId)
+		{
+			var playersNode = MatchManager.Instance?.PlayersContainer ?? GetTree().CurrentScene?.GetNodeOrNull<Node3D>("Players");
+			var player = playersNode?.GetNodeOrNull<PlayerCharacter>(carrierPeerId.ToString());
+			if (player == null || !IsInstanceValid(player)) return false;
+
+			if (Carrier != null && Carrier != player) Carrier.SetCarriedArtifact(null);
+			Carrier = player;
+			IsCarried = true;
+			_pendingCarrierPeerId = 0;
+			player.SetCarriedArtifact(this);
+			Freeze = true;
+			_collisionShape?.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
+			_pickupArea?.SetDeferred(Area3D.PropertyName.Monitoring, false);
+			RefreshVisualAndSyncState();
+			SyncToCarrierHoldPoint();
+			return true;
 		}
 
 		public override void _PhysicsProcess(double delta)
@@ -197,6 +235,9 @@ namespace Gameplay.Items
 						if (IsCarried) break;
 					}
 				}
+
+				NetPosition = GlobalPosition;
+				NetRotation = GlobalRotation;
 			}
 
 			SyncToCarrierHoldPoint();
@@ -204,6 +245,29 @@ namespace Gameplay.Items
 
 		public override void _Process(double delta)
 		{
+			if (!Multiplayer.IsServer())
+			{
+				if (_pendingCarrierPeerId > 0)
+				{
+					TryAttachRemoteCarrier(_pendingCarrierPeerId);
+				}
+				if (!IsCarried && !IsInTransit)
+				{
+					float dt = (float)delta;
+					if (GlobalPosition.DistanceTo(NetPosition) > 4.0f)
+					{
+						GlobalPosition = NetPosition;
+						GlobalBasis = Basis.FromEuler(NetRotation);
+					}
+					else
+					{
+						float t = 1f - Mathf.Exp(-18f * dt);
+						GlobalPosition = GlobalPosition.Lerp(NetPosition, t);
+						GlobalBasis = GlobalBasis.Orthonormalized().Slerp(Basis.FromEuler(NetRotation).Orthonormalized(), t);
+					}
+				}
+			}
+
 			SyncToCarrierHoldPoint();
 		}
 
@@ -249,30 +313,15 @@ namespace Gameplay.Items
 		private void TryAutoPickup(Node3D body)
 		{
 			if (!Multiplayer.IsServer()) return;
-			if (IsCarried || IsInTransit || MatchManager.IsRoundOver) return;
+			if (IsCarried || IsInTransit || MatchManager.IsRoundOver || MatchManager.IsInputFrozen) return;
 			if (body is not PlayerCharacter player || player.IsDead) return;
-			if (player.HasArtifact || player.IsLocked || player.IsStunned) return;
+			if (player.HasArtifact || player.IsStunned) return;
 			if (player == _lastThrower && _throwerGraceTimer > 0f) return;
 
-			if (player.Team == TeamRole.Kid)
+			if (player.Team == TeamRole.Kid || player.Team == TeamRole.Guard)
 			{
+				// Guard catching mid-air or grabbing off the floor both start the 10s secure countdown (never instant win)
 				PickUp(player);
-			}
-			else if (player.Team == TeamRole.Guard)
-			{
-				if (_isAirborneThrow && player != _lastThrower)
-				{
-					_isAirborneThrow = false;
-					Freeze = true;
-					LinearVelocity = Vector3.Zero;
-					AngularVelocity = Vector3.Zero;
-					BroadcastArtifactState();
-					MatchManager.Instance?.OnGuardInterceptedArtifact(player);
-				}
-				else
-				{
-					PickUp(player);
-				}
 			}
 		}
 

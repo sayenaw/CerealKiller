@@ -542,7 +542,7 @@ namespace Gameplay.UI
                 "• 30s respawn — watch cameras & close doors on the CRT map while dead!\n" +
                 "• [T] Dual-cone flashlight\n" +
                 "• [E] Security Terminal ([Tab]/[1-9] cam, [A]/[D] pan, [Q] door)\n" +
-                "• Mid-air catch = instant win; dropped box hold = 10s win");
+                "• Grab or intercept the box and hold for 10s to win");
             guardCard.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             split.AddChild(guardCard);
 

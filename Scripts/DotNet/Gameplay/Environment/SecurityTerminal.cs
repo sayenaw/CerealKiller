@@ -110,6 +110,7 @@ namespace Gameplay.Environment
 
         public override void _ExitTree()
         {
+            if (_isViewingCamera) ExitFeed(restorePlayerControl: false);
             _activeTerminals.Remove(this);
             RefreshStaticFlags();
         }
@@ -391,7 +392,7 @@ namespace Gameplay.Environment
             if (cams.Count == 0 || index < 0 || index >= cams.Count) return;
 
             var oldCam = GetActiveCamera();
-            if (oldCam != null) oldCam.IsManuallyControlled = false;
+            if (oldCam != null) oldCam.SetLocalViewerActive(false);
 
             _activeCamIndex = index;
             var newCam = cams[_activeCamIndex];
@@ -399,7 +400,7 @@ namespace Gameplay.Environment
             if (subCam != null)
             {
                 subCam.Current = true;
-                newCam.IsManuallyControlled = true;
+                newCam.SetLocalViewerActive(true);
             }
             UpdateOverlayHud();
         }
@@ -552,14 +553,14 @@ namespace Gameplay.Environment
                 if (cams.Count > 1)
                 {
                     _controlsLabel.Text = hasDoor
-                        ? $"[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] Pan  |  [Q] Door  |  {exitPart}"
-                        : $"[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] Pan  |  {exitPart}";
+                        ? $"[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] or RMB Drag Pan  |  [Q] Door  |  {exitPart}"
+                        : $"[Click Map] Cam/Door  |  [Tab]/[1-9] Cam  |  [A]/[D] or RMB Drag Pan  |  {exitPart}";
                 }
                 else
                 {
                     _controlsLabel.Text = hasDoor
-                        ? $"[Click Map] Cam/Door  |  [A]/[D] Pan  |  [Q] Door  |  {exitPart}"
-                        : $"[Click Map] Cam/Door  |  [A]/[D] Pan  |  {exitPart}";
+                        ? $"[Click Map] Cam/Door  |  [A]/[D] or RMB Drag Pan  |  [Q] Door  |  {exitPart}"
+                        : $"[Click Map] Cam/Door  |  [A]/[D] or RMB Drag Pan  |  {exitPart}";
                 }
             }
         }
@@ -579,7 +580,7 @@ namespace Gameplay.Environment
             _isViewingCamera = true;
             _feedElapsed = 0f;
             subCam.Current = true;
-            activeCam.IsManuallyControlled = true;
+            activeCam.SetLocalViewerActive(true);
 
             deadGuard.IsLocked = true;
             deadGuard.SetHudVisible(false);
@@ -608,7 +609,7 @@ namespace Gameplay.Environment
             _isViewingCamera = true;
             _feedElapsed = 0f;
             subCam.Current = true;
-            activeCam.IsManuallyControlled = true;
+            activeCam.SetLocalViewerActive(true);
 
             _interactingPlayer.IsLocked = true;
             _interactingPlayer.SetHudVisible(false);
@@ -640,7 +641,7 @@ namespace Gameplay.Environment
             var cams = GetAllCameras();
             for (int i = 0; i < cams.Count; i++)
             {
-                cams[i].IsManuallyControlled = false;
+                if (cams[i].IsManuallyControlled) cams[i].SetLocalViewerActive(false);
             }
 
             if (_overlayLayer != null) _overlayLayer.Visible = false;

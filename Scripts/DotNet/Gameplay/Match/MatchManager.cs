@@ -197,9 +197,44 @@ namespace Gameplay.Match
             }
         }
 
+        private void SetAllPlayersLocked(bool locked)
+        {
+            var players = GetTree().GetNodesInGroup("Players");
+            for (int i = 0; i < players.Count; i++)
+            {
+                if (players[i] is PlayerCharacter pc && IsInstanceValid(pc))
+                {
+                    pc.IsLocked = locked || pc.IsDead;
+                }
+            }
+        }
+
+        private void RespawnAllPlayersAtAssignedSpawns()
+        {
+            if (!Multiplayer.IsServer()) return;
+            var players = GetTree().GetNodesInGroup("Players");
+            var list = new List<PlayerCharacter>();
+            for (int i = 0; i < players.Count; i++)
+            {
+                if (players[i] is PlayerCharacter pc && IsInstanceValid(pc))
+                {
+                    list.Add(pc);
+                }
+            }
+            list.Sort((a, b) => a.GetMultiplayerAuthority().CompareTo(b.GetMultiplayerAuthority()));
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                var pc = list[i];
+                Vector3 spawnPos = GetDeterministicSpawnForPeer(pc.GetMultiplayerAuthority(), pc.Team);
+                pc.BroadcastRespawn(spawnPos);
+            }
+        }
+
         private void BeginServerOpeningCutscene()
         {
             _waitingForLobbySpawns = false;
+            RespawnAllPlayersAtAssignedSpawns();
             float dur = ActiveOpeningCutsceneDuration;
             var nm = NetworkManager.Instance;
             if (nm != null && nm.IsOnline)
@@ -229,10 +264,10 @@ namespace Gameplay.Match
             if (_roundOverPanel != null) _roundOverPanel.Visible = false;
             if (_statusBanner != null) _statusBanner.Visible = false;
 
+            SetAllPlayersLocked(true);
             var local = GetLocalPlayer();
             if (local != null)
             {
-                local.IsLocked = true;
                 local.SetHudVisible(false);
             }
 
@@ -293,6 +328,7 @@ namespace Gameplay.Match
         private void BeginServerPreRoundCountdown(bool swappedThisRound)
         {
             _waitingForLobbySpawns = false;
+            RespawnAllPlayersAtAssignedSpawns();
             var nm = NetworkManager.Instance;
             int r = nm?.SeriesRoundNumber ?? 1;
             int sA = nm?.SeriesSquadAScore ?? 0;
@@ -339,10 +375,10 @@ namespace Gameplay.Match
             if (_roundOverPanel != null) _roundOverPanel.Visible = false;
             if (_statusBanner != null) _statusBanner.Visible = false;
 
+            SetAllPlayersLocked(true);
             var local = GetLocalPlayer();
             if (local != null)
             {
-                local.IsLocked = true;
                 var pCam = local.GetNodeOrNull<Camera3D>("CameraPivot/Camera3D");
                 if (pCam != null) pCam.Current = true;
                 local.SetHudVisible(true);
@@ -360,10 +396,10 @@ namespace Gameplay.Match
             _countdownRemaining = 0f;
             _seriesOverlay?.HideAll();
 
+            SetAllPlayersLocked(false);
             var local = GetLocalPlayer();
             if (local != null && !local.IsDead && !PauseMenu.IsOpen)
             {
-                local.IsLocked = false;
                 Input.MouseMode = Input.MouseModeEnum.Captured;
             }
         }
@@ -384,6 +420,9 @@ namespace Gameplay.Match
                     else if (n.StartsWith("GuardSpawn")) _guardSpawns.Add(marker);
                 }
             }
+
+            _kidSpawns.Sort((a, b) => string.CompareOrdinal(a.Name.ToString(), b.Name.ToString()));
+            _guardSpawns.Sort((a, b) => string.CompareOrdinal(a.Name.ToString(), b.Name.ToString()));
 
             if (_kidSpawns.Count == 0 && KidSpawnPoint is Marker3D km) _kidSpawns.Add(km);
             if (_guardSpawns.Count == 0 && GuardSpawnPoint is Marker3D gm) _guardSpawns.Add(gm);
@@ -626,11 +665,47 @@ namespace Gameplay.Match
             if (list.Count > 0)
             {
                 int idx = Mathf.Abs(slotIndex) % list.Count;
-                return list[idx].GlobalPosition;
+                Vector3 pos = list[idx].GlobalPosition;
+                if (role == TeamRole.Kid && pos.Y < 0.56f) pos.Y = 0.56f;
+                if (slotIndex >= list.Count)
+                {
+                    int ring = slotIndex / list.Count;
+                    pos += new Vector3(((ring % 2 == 1) ? 1f : -1f) * 1.15f * ((ring + 1) / 2), 0f, 0.55f * ring);
+                }
+                return pos;
             }
             if (role == TeamRole.Kid && KidSpawnPoint != null) return KidSpawnPoint.GlobalPosition;
             if (role == TeamRole.Guard && GuardSpawnPoint != null) return GuardSpawnPoint.GlobalPosition;
-            return role == TeamRole.Kid ? new Vector3(0f, 0.5f, 4f) : new Vector3(12f, 0.5f, -13f);
+            return role == TeamRole.Kid ? new Vector3(-2.5f, 0.56f, 22.1f) : new Vector3(-2.65f, 9.17f, -14.0f);
+        }
+
+        public Vector3 GetDeterministicSpawnForPeer(long peerId, TeamRole role)
+        {
+            if (GameSessionConfig.IsLobbyMatch && NetworkManager.Instance != null)
+            {
+                var teamPeers = new List<long>();
+                var roster = NetworkManager.Instance.LobbyRoster;
+                for (int i = 0; i < roster.Count; i++)
+                {
+                    if (roster[i].AssignedTeam == role) teamPeers.Add(roster[i].PeerId);
+                }
+                teamPeers.Sort();
+                int slot = teamPeers.IndexOf(peerId);
+                return GetSpawnPosition(role, slot >= 0 ? slot : 0);
+            }
+
+            int count = 0;
+            if (PlayersContainer != null)
+            {
+                foreach (Node child in PlayersContainer.GetChildren())
+                {
+                    if (child is PlayerCharacter other && other.Team == role && other.GetMultiplayerAuthority() != peerId)
+                    {
+                        count++;
+                    }
+                }
+            }
+            return GetSpawnPosition(role, count);
         }
 
         public void OnLocalPlayerTeamChanged(TeamRole newTeam)
@@ -684,6 +759,19 @@ namespace Gameplay.Match
             else if (GameSessionConfig.IsLobbyMatch && State == MatchState.PreRoundCountdown && !_waitingForLobbySpawns)
             {
                 RpcId(peerId, nameof(RpcStartPreRoundCountdown), _seriesDisplayRound, _seriesDisplayScoreA, _seriesDisplayScoreB, _seriesDisplaySquadAIsKids, _swappedThisRound, _countdownRemaining);
+            }
+            else if (GameSessionConfig.IsLobbyMatch && State == MatchState.Playing)
+            {
+                RpcId(peerId, nameof(RpcBeginRoundPlay));
+            }
+
+            var cams = GetTree().GetNodesInGroup("SecurityCameras");
+            for (int i = 0; i < cams.Count; i++)
+            {
+                if (cams[i] is SecurityCamera sc && IsInstanceValid(sc))
+                {
+                    sc.SendStateToPeer(peerId);
+                }
             }
         }
 
@@ -918,8 +1006,7 @@ namespace Gameplay.Match
             _seriesReason = reason;
             _intermissionRemaining = Mathf.Max(0.1f, intermissionSec);
 
-            var localPlayer = GetLocalPlayer();
-            if (localPlayer != null) localPlayer.IsLocked = true;
+            SetAllPlayersLocked(true);
 
             if (_roundOverPanel != null) _roundOverPanel.Visible = false;
             if (_statusBanner != null) _statusBanner.Visible = false;
@@ -955,8 +1042,7 @@ namespace Gameplay.Match
             _seriesDisplaySquadAIsKids = squadAIsKids;
             _seriesReason = reason;
 
-            var localPlayer = GetLocalPlayer();
-            if (localPlayer != null) localPlayer.IsLocked = true;
+            SetAllPlayersLocked(true);
 
             if (_roundOverPanel != null) _roundOverPanel.Visible = false;
             if (_statusBanner != null) _statusBanner.Visible = false;
@@ -1005,6 +1091,7 @@ namespace Gameplay.Match
                 Artifact.ActiveInstance.ResetToSpawn(_defaultArtifactSpawn);
             }
             ResetDoorsRecursive(GetTree().Root);
+            ResetCamerasForNewRound();
 
             int kidSlot = 0;
             int guardSlot = 0;
@@ -1051,8 +1138,7 @@ namespace Gameplay.Match
             _localRespawnBannerTimer = 0f;
             _localPlayerEliminatedBanner = false;
 
-            var localPlayer = GetLocalPlayer();
-            if (localPlayer != null) localPlayer.IsLocked = true;
+            SetAllPlayersLocked(true);
 
             if (_winnerTitleLabel != null)
             {
@@ -1104,6 +1190,7 @@ namespace Gameplay.Match
                 }
 
                 ResetDoorsRecursive(GetTree().Root);
+                ResetCamerasForNewRound();
 
                 var dummies = GetTree().GetNodesInGroup("Dummies");
                 for (int i = 0; i < dummies.Count; i++)
@@ -1130,6 +1217,18 @@ namespace Gameplay.Match
             ApplyLightingInstant();
             UpdateGuardFlashlights();
             Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
+
+        private void ResetCamerasForNewRound()
+        {
+            var cams = GetTree().GetNodesInGroup("SecurityCameras");
+            for (int i = 0; i < cams.Count; i++)
+            {
+                if (cams[i] is SecurityCamera sc && IsInstanceValid(sc))
+                {
+                    sc.ResetViewers();
+                }
+            }
         }
 
         private static void ResetDoorsRecursive(Node node)
@@ -1203,7 +1302,7 @@ namespace Gameplay.Match
                     {
                         _spawnWaitTimer += dt;
                         int expected = NetworkManager.Instance?.LobbyRoster.Count ?? 1;
-                        if (_spawnedLobbyPeers.Count >= expected || _spawnWaitTimer >= 2.5f)
+                        if (_spawnedLobbyPeers.Count >= expected || _spawnWaitTimer >= 8.0f)
                         {
                             BeginServerOpeningCutscene();
                         }
@@ -1242,7 +1341,7 @@ namespace Gameplay.Match
                     {
                         _spawnWaitTimer += dt;
                         int expected = NetworkManager.Instance?.LobbyRoster.Count ?? 1;
-                        if (_spawnedLobbyPeers.Count >= expected || _spawnWaitTimer >= 2.5f)
+                        if (_spawnedLobbyPeers.Count >= expected || _spawnWaitTimer >= 8.0f)
                         {
                             BeginServerPreRoundCountdown(swappedThisRound: false);
                         }
