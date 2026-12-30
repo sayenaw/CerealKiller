@@ -123,7 +123,7 @@ cast_shadow = 2
 use_collision = true
 
 [node name="Floor_Main" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=868627702]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.19434786, 0.007892132, -14.251968)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13384867, 0.022903562, -14.315207)
 material_override = SubResource("StandardMaterial3D_kf3l0")
 size = Vector3(60, 1, 78.52612)
 material = ExtResource("1_8174k")
@@ -287,8 +287,8 @@ size = Vector3(23.590263, 8.522423, 1.1723633)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_South12" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=1466028561]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.923124, 4.584136, 6.4622307)
-size = Vector3(20.299, 8.695, 0.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.860424, 4.584136, 6.4622307)
+size = Vector3(20.424402, 8.695, 0.2)
 material = ExtResource("12_wall_cream")
 
 [node name="OuterWall_South8" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=591370106]
@@ -432,9 +432,9 @@ size = Vector3(1.4529474, 0.7068541, 0.053613283)
 material = ExtResource("13_wall_mint")
 
 [node name="Stair ground16" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=227690074]
-transform = Transform3D(-4.371139e-08, 0.62932026, 0.7771458, 0, 0.7771458, -0.62932026, -1, -2.7508463e-08, -3.397012e-08, 21.704977, 2.1042068, -12.037734)
+transform = Transform3D(-4.371139e-08, 0.62932026, 0.7771458, 0, 0.7771458, -0.62932026, -1, -2.7508463e-08, -3.397012e-08, 21.79039, 2.209683, -12.037734)
 visible = false
-size = Vector3(1.3874366, 3.7432425, 0.04445801)
+size = Vector3(1.3874366, 4.0146875, 0.04445801)
 material = ExtResource("13_wall_mint")
 
 [node name="DividerWall_GuardRoom" type="CSGBox3D" parent="Geometry/LevelCSG" unique_id=284807845]
@@ -1027,7 +1027,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.0494137, 6.6122065, -24.47
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -28.448372, 0.5078945, -18.01453)
 
 [node name="loading-dock2" parent="Geometry/LevelCSG" unique_id=2135716632 instance=ExtResource("53_mngy0")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.371893, 0.50789475, -49.170746)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.371893, 0.50789475, -49.53868)
 
 [node name="Berry_01_Spawn" parent="Geometry/LevelCSG" unique_id=1120153636 instance=ExtResource("54_u4qsn")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1735551, 5.587245, 20.458918)
@@ -1314,6 +1314,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28.080011, 0.3996544, -29.95
 
 [node name="HideSpot3" parent="Gameplay" unique_id=410299247 instance=ExtResource("2_hidespot")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.6818285, 0.3890729, -41.41896)
+
+[node name="HideSpot6" parent="Gameplay" unique_id=794467557 instance=ExtResource("2_hidespot")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.573181, 0.3890729, -50.052097)
 
 [node name="ExitZone" parent="Gameplay" unique_id=596756685 instance=ExtResource("7_exit")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -51.470108)
