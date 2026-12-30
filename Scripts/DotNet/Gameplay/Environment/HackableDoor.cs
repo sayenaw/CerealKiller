@@ -37,6 +37,7 @@ namespace Gameplay.Environment
 
         public override void _Ready()
         {
+            AddToGroup("HackableDoors");
             _doorMesh = GetNodeOrNull<Node3D>("DoorMesh");
             _statusLabel = GetNodeOrNull<Label3D>("Label3D");
             _statusLightMesh = GetNodeOrNull<MeshInstance3D>("StatusLightMesh");

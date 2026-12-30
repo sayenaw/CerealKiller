@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://enhancedfactory1"]
+[gd_scene format=3 uid="uid://byqv3ebksjxbi"]
 
 [ext_resource type="Material" path="res://Assets/Materials/Factory/FactoryCeiling_Office.tres" id="1_8174k"]
 [ext_resource type="Texture2D" uid="uid://bic0j7ctblu6t" path="res://Assets/Models/Stylized/Grab3D_CozyFactory/factory-assembler-machine_factory-assembler-machine_body_basecolor.jpg" id="1_c8612"]

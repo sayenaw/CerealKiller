@@ -94,7 +94,8 @@ namespace Gameplay.Characters
                     armBones.Add(b);
                     upperHideBones.Add(b);
                 }
-                else if (bn == "head.x" || bn == "neck.x" || bn == "shoulder.l" || bn == "shoulder.r")
+                else if (bn == "head.x" || bn == "neck.x" || bn == "shoulder.l" || bn == "shoulder.r"
+                    || bn == "spine_01.x" || bn == "spine_02.x" || bn == "spine_03.x" || bn == "root.x")
                 {
                     upperHideBones.Add(b);
                 }
@@ -217,43 +218,65 @@ namespace Gameplay.Characters
                 LoopMode = Animation.LoopModeEnum.Linear
             };
 
-            // Start from the Jog animation's relaxed spine/arm pose if available, otherwise use safe lowered arm offsets
+            var keyedBones = new HashSet<int>();
+
+            // Start from rest pose on core locomotion bones
             bool hasRef = ap.HasAnimation("Jog");
             Animation refAnim = hasRef ? ap.GetAnimation("Jog") : null;
 
-            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "root.x", Quaternion.Identity, 0.0f);
-            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "thigh_stretch.l", Quaternion.Identity, 0.0f);
-            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "thigh_stretch.r", Quaternion.Identity, 0.0f);
-            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "leg_stretch.l", Quaternion.Identity, 0.0f);
-            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "leg_stretch.r", Quaternion.Identity, 0.0f);
-            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "foot.l", Quaternion.Identity, 0.0f);
-            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "foot.r", Quaternion.Identity, 0.0f);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "root.x", Quaternion.Identity, keyedBones);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "thigh_stretch.l", Quaternion.Identity, keyedBones);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "thigh_stretch.r", Quaternion.Identity, keyedBones);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "leg_stretch.l", Quaternion.Identity, keyedBones);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "leg_stretch.r", Quaternion.Identity, keyedBones);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "foot.l", Quaternion.Identity, keyedBones);
+            AddRelaxedBoneTrack(anim, skPath, sk, refAnim, "foot.r", Quaternion.Identity, keyedBones);
 
             // Slight breathing sway on chest
-            AddBreathingTrack(anim, skPath, sk, "spine_02.x", new Vector3(0.025f, 0f, 0f));
-            AddBreathingTrack(anim, skPath, sk, "spine_03.x", new Vector3(0.02f, 0f, 0f));
+            AddBreathingTrack(anim, skPath, sk, "spine_02.x", new Vector3(0.025f, 0f, 0f), keyedBones);
+            AddBreathingTrack(anim, skPath, sk, "spine_03.x", new Vector3(0.02f, 0f, 0f), keyedBones);
 
             // Bring arms naturally down from T-pose using rest-space forward axis
-            AddLoweredArmTrack(anim, skPath, sk, "arm_stretch.l", isLeft: true, angleDeg: 74f);
-            AddLoweredArmTrack(anim, skPath, sk, "arm_stretch.r", isLeft: false, angleDeg: 74f);
-            AddRelaxedElbowTrack(anim, skPath, sk, "forearm_stretch.l", isLeft: true);
-            AddRelaxedElbowTrack(anim, skPath, sk, "forearm_stretch.r", isLeft: false);
+            AddLoweredArmTrack(anim, skPath, sk, "arm_stretch.l", isLeft: true, angleDeg: 74f, keyedBones);
+            AddLoweredArmTrack(anim, skPath, sk, "arm_stretch.r", isLeft: false, angleDeg: 74f, keyedBones);
+            AddRelaxedElbowTrack(anim, skPath, sk, "forearm_stretch.l", isLeft: true, keyedBones);
+            AddRelaxedElbowTrack(anim, skPath, sk, "forearm_stretch.r", isLeft: false, keyedBones);
 
-            // Gentle finger curl so hands look natural at rest
+            // Gentle finger curl INTO the palm (negative X rotates tips toward palm in this Blender rig)
             string[] curlBones = { "middle1.l", "middle2.l", "ring1.l", "ring2.l", "pinky1.l", "pinky2.l",
                                    "middle1.r", "middle2.r", "ring1.r", "ring2.r", "pinky1.r", "pinky2.r" };
             for (int i = 0; i < curlBones.Length; i++)
             {
-                AddFingerCurlTrack(anim, skPath, sk, curlBones[i], 0.35f);
+                AddFingerCurlTrack(anim, skPath, sk, curlBones[i], -0.35f, keyedBones);
+            }
+            string[] tipCurlBones = { "middle3.l", "ring3.l", "pinky3.l",
+                                      "middle3.r", "ring3.r", "pinky3.r" };
+            for (int i = 0; i < tipCurlBones.Length; i++)
+            {
+                AddFingerCurlTrack(anim, skPath, sk, tipCurlBones[i], -0.25f, keyedBones);
+            }
+
+            // Key EVERY remaining bone to clean rest rotation so no bone (neck, head, spine_01, fingers) ever drifts or twitches
+            int boneCount = sk.GetBoneCount();
+            for (int b = 0; b < boneCount; b++)
+            {
+                if (keyedBones.Contains(b)) continue;
+                Quaternion restRot = sk.GetBoneRest(b).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
+                int t = anim.AddTrack(Animation.TrackType.Rotation3D);
+                anim.TrackSetPath(t, $"{skPath}:{sk.GetBoneName(b)}");
+                anim.RotationTrackInsertKey(t, 0.0, restRot);
+                anim.RotationTrackInsertKey(t, 1.0, restRot);
+                anim.RotationTrackInsertKey(t, 2.0, restRot);
             }
 
             lib.AddAnimation("Idle", anim);
         }
 
-        private static void AddRelaxedBoneTrack(Animation anim, string skPath, Skeleton3D sk, Animation refAnim, string boneName, Quaternion fallbackOffset, float breath)
+        private static void AddRelaxedBoneTrack(Animation anim, string skPath, Skeleton3D sk, Animation refAnim, string boneName, Quaternion fallbackOffset, HashSet<int> keyedBones)
         {
             int idx = sk.FindBone(boneName);
             if (idx < 0) return;
+            keyedBones.Add(idx);
             Quaternion restRot = sk.GetBoneRest(idx).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
             Quaternion q = (restRot * fallbackOffset).Normalized();
             int t = anim.AddTrack(Animation.TrackType.Rotation3D);
@@ -263,10 +286,11 @@ namespace Gameplay.Characters
             anim.RotationTrackInsertKey(t, 2.0, q);
         }
 
-        private static void AddBreathingTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, Vector3 eulerDelta)
+        private static void AddBreathingTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, Vector3 eulerDelta, HashSet<int> keyedBones)
         {
             int idx = sk.FindBone(boneName);
             if (idx < 0) return;
+            keyedBones.Add(idx);
             Quaternion restRot = sk.GetBoneRest(idx).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
             Quaternion qMid = (restRot * Quaternion.FromEuler(eulerDelta)).Normalized();
             int t = anim.AddTrack(Animation.TrackType.Rotation3D);
@@ -276,17 +300,15 @@ namespace Gameplay.Characters
             anim.RotationTrackInsertKey(t, 2.0, restRot);
         }
 
-        private static void AddLoweredArmTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, bool isLeft, float angleDeg)
+        private static void AddLoweredArmTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, bool isLeft, float angleDeg, HashSet<int> keyedBones)
         {
             int idx = sk.FindBone(boneName);
             if (idx < 0) return;
+            keyedBones.Add(idx);
             Transform3D globalRest = sk.GetBoneGlobalRest(idx);
             Transform3D localRest = sk.GetBoneRest(idx);
             Basis parentGlobal = globalRest.Basis.Orthonormalized() * localRest.Basis.Orthonormalized().Inverse();
-            // Rotate bone's global rest down toward -Y around skeleton Z (forward) axis
             Vector3 boneDir = (globalRest.Basis.Orthonormalized() * Vector3.Up).Normalized();
-            Vector3 targetDir = (Vector3.Down * Mathf.Cos(Mathf.DegToRad(90f - angleDeg)) + (isLeft ? Vector3.Left : Vector3.Right) * Mathf.Sin(Mathf.DegToRad(90f - angleDeg))).Normalized();
-            // Actually compute shortest rotation from bone's current horizontal direction toward down+slightly outward
             Quaternion deltaGlobal = new Quaternion(boneDir, (Vector3.Down + (isLeft ? Vector3.Right : Vector3.Left) * 0.16f).Normalized()).Normalized();
             if (isLeft && boneDir.X < 0f)
                 deltaGlobal = new Quaternion(boneDir, (Vector3.Down + Vector3.Left * 0.16f).Normalized()).Normalized();
@@ -305,10 +327,11 @@ namespace Gameplay.Characters
             anim.RotationTrackInsertKey(t, 2.0, q);
         }
 
-        private static void AddRelaxedElbowTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, bool isLeft)
+        private static void AddRelaxedElbowTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, bool isLeft, HashSet<int> keyedBones)
         {
             int idx = sk.FindBone(boneName);
             if (idx < 0) return;
+            keyedBones.Add(idx);
             Quaternion restRot = sk.GetBoneRest(idx).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
             Quaternion q = (restRot * Quaternion.FromEuler(new Vector3(0.22f, 0f, 0f))).Normalized();
             int t = anim.AddTrack(Animation.TrackType.Rotation3D);
@@ -318,10 +341,11 @@ namespace Gameplay.Characters
             anim.RotationTrackInsertKey(t, 2.0, q);
         }
 
-        private static void AddFingerCurlTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, float curlRad)
+        private static void AddFingerCurlTrack(Animation anim, string skPath, Skeleton3D sk, string boneName, float curlRad, HashSet<int> keyedBones)
         {
             int idx = sk.FindBone(boneName);
             if (idx < 0) return;
+            keyedBones.Add(idx);
             Quaternion restRot = sk.GetBoneRest(idx).Basis.Orthonormalized().GetRotationQuaternion().Normalized();
             Quaternion q = (restRot * Quaternion.FromEuler(new Vector3(curlRad, 0f, 0f))).Normalized();
             int t = anim.AddTrack(Animation.TrackType.Rotation3D);

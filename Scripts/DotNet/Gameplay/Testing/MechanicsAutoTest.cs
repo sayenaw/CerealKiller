@@ -401,7 +401,7 @@ namespace Gameplay.Testing
             await WaitFrames(2);
             AssertTrue(worldBoxVis != null && !worldBoxVis.Visible && heldBoxVis != null && heldBoxVis.Visible,
                 "Carrying cereal hides world BoxVisual and shows HeldCerealVisual under HoldPoint");
-            artifact.Drop(player.GlobalPosition + Vector3.Up * 0.6f, null);
+            artifact.Drop(player.GlobalPosition + Vector3.Up * 0.6f + Vector3.Right * 2.2f, null);
             await WaitFrames(2);
             AssertTrue(worldBoxVis != null && worldBoxVis.Visible && heldBoxVis != null && !heldBoxVis.Visible,
                 "Dropping cereal restores world BoxVisual and hides HeldCerealVisual");
@@ -486,20 +486,46 @@ namespace Gameplay.Testing
                 "Guard FirstPersonHands swaps to rigged Sibil.glb arms-only mesh");
             player.ApplyTeam(TeamRole.Kid);
 
-            // 24. Expanded 60x60 Test Arena & 11-dummy Showcase (9 Kids + 2 Guards, all IsShowcaseOnly)
+            // 24. Expanded 60x60 Test Arena & Dedicated Showcases (9 Kids + 8 Guards, all IsShowcaseOnly)
             var showcaseNode = arena.GetNodeOrNull<Node3D>("KidAnimationShowcase");
-            int showcaseCount = 0;
+            int kidShowcaseCount = 0;
             if (showcaseNode != null)
             {
                 foreach (Node ch in showcaseNode.GetChildren())
                 {
-                    if (ch is DummyPlayer sd && sd.IsShowcaseOnly) showcaseCount++;
+                    if (ch is DummyPlayer sd && sd.IsShowcaseOnly) kidShowcaseCount++;
                 }
             }
-            AssertTrue(showcaseCount == 11, $"Showcase has 11 IsShowcaseOnly dummies (9 Kids + 2 Guards, got {showcaseCount})");
+            var guardShowcaseNode = arena.GetNodeOrNull<Node3D>("GuardAnimationShowcase");
+            int guardShowcaseCount = 0;
+            if (guardShowcaseNode != null)
+            {
+                foreach (Node ch in guardShowcaseNode.GetChildren())
+                {
+                    if (ch is DummyPlayer sd && sd.IsShowcaseOnly) guardShowcaseCount++;
+                }
+            }
+            AssertTrue(kidShowcaseCount == 9 && guardShowcaseCount == 8,
+                $"Showcases valid (Kids={kidShowcaseCount}/9, Guards={guardShowcaseCount}/8)");
             AssertTrue(arena.GetNodeOrNull<Node3D>("Environment/TestStaircase/StairsRampCollider") != null, "TestStaircase ramp collider present");
 
-            // 25. All 14 SFX (non-sword parry!) + 4 stair footsteps + GuidePipe glowing lights exist
+            // 24b. Blue parry circles removed & Parry/Jump clips set to LoopMode.None
+            AssertTrue(kidHands != null && kidHands.GetNodeOrNull("ParryShieldRing") == null
+                && playerVis != null && playerVis.GetNodeOrNull("ParryShieldArc") == null,
+                "Blue parry circle removed from both FP hands and 3P body");
+
+            var parryAp = FindFirstOfType<AnimationPlayer>(playerVis);
+            bool parryNonLoop = parryAp == null || !parryAp.HasAnimation("Parry") || parryAp.GetAnimation("Parry").LoopMode == Animation.LoopModeEnum.None;
+            bool jumpNonLoop = parryAp == null || !parryAp.HasAnimation("Jump") || parryAp.GetAnimation("Jump").LoopMode == Animation.LoopModeEnum.None;
+            AssertTrue(parryNonLoop && jumpNonLoop, "Parry & Jump animations do NOT loop/repeat");
+
+            // 24c. Light attack swing SFX wired
+            pMelee.StartLightAttack();
+            await WaitFrames(2);
+            AssertTrue(player.GetNodeOrNull<AudioStreamPlayer3D>("CombatSfxPlayerA") != null, "MeleeCombat light swing audio player wired");
+            pMelee.ResetState();
+
+            // 25. All 14 SFX (non-sword parry!) + 4 stair footsteps + GuidePipe halved glowing lights
             string[] requiredSfx = {
                 "smoke_hiss_loop.wav", "cereal_hit_01.ogg", "cereal_hit_02.ogg",
                 "flashlight_toggle.ogg", "door_open.ogg", "door_close.ogg",
@@ -520,21 +546,84 @@ namespace Gameplay.Testing
             AssertTrue(allSfxExist && fsCtrl != null && fsCtrl.StairClipCount == 4,
                 $"All 14 SFX files (non-sword parry) & 4 stair footsteps loaded (stairs={fsCtrl?.StairClipCount})");
 
-            // Verify GuidePipe_Berry emits colored OmniLight3D
+            // Verify GuidePipe_Berry emission halved & OmniLight3D energy halved
+            var gpMat = ResourceLoader.Load<StandardMaterial3D>("res://Assets/Materials/Colorful/GuidePipe_Berry.tres");
             var gpScene = ResourceLoader.Load<PackedScene>("res://Scenes/GuidePipes/GuidePipe_Berry.tscn");
             var gpInst = gpScene?.Instantiate();
-            bool hasPipeLight = gpInst?.GetNodeOrNull<OmniLight3D>("PipeGlowA") != null;
+            var gpLight = gpInst?.GetNodeOrNull<OmniLight3D>("PipeGlowA");
+            float gpLightEnergy = gpLight?.LightEnergy ?? -1f;
+            bool pipeHalved = gpMat != null && gpMat.EmissionEnergyMultiplier <= 0.85f && gpLight != null && gpLightEnergy <= 0.35f;
             gpInst?.Free();
-            AssertTrue(hasPipeLight, "GuidePipe scenes contain matching colored OmniLight3D emitters");
+            AssertTrue(pipeHalved, $"GuidePipe emission & glow halved (mat={gpMat?.EmissionEnergyMultiplier:F2}, light={gpLightEnergy:F2})");
 
-            // Verify invisible Stair ground ramp colliders auto-generated on MainFactoryLevel.tscn
+            // 25b. SecurityCamera: ignores Guards, blocks LOS through solid wall, auto-discovers duplicate, controls visible door only
+            var camSavedPos = secCam.GlobalPosition;
+            var camSavedRot = secCam.GlobalRotation;
+            var camHead = secCam.GetNodeOrNull<Node3D>("Head");
+            secCam.IsManuallyControlled = true;
+            secCam.GlobalPosition = new Vector3(4.0f, 3.0f, -2.5f);
+            secCam.LookAt(door.GlobalPosition + Vector3.Up * 1.5f, Vector3.Up);
+            secCam.ResetPanAngle();
+            await WaitPhysicsFrames(3);
+            AssertTrue(secCam.GetVisibleDoor() == door, "SecurityCamera controls HackableDoor when door is visible in frame");
+
+            // Guard directly in front of camera must NEVER trigger red alert
+            player.ApplyTeam(TeamRole.Guard);
+            player.GlobalPosition = door.GlobalPosition + new Vector3(0.5f, 0f, 2.0f);
+            await WaitFrames(3);
+            AssertTrue(!secCam.IsAlerted, "SecurityCamera does NOT turn red for Guards");
+
+            // Kid standing in open view MUST trigger alert
+            player.ApplyTeam(TeamRole.Kid);
+            player.GlobalPosition = door.GlobalPosition + new Vector3(0.5f, 0f, 2.0f);
+            await WaitPhysicsFrames(4);
+            await WaitFrames(3);
+            AssertTrue(secCam.IsAlerted, "SecurityCamera detects unobstructed Kid");
+
+            // Camera facing away into wall sees NO door
+            secCam.Rotation = new Vector3(0f, Mathf.Pi, 0f);
+            await WaitPhysicsFrames(2);
+            AssertTrue(secCam.GetVisibleDoor() == null, "SecurityCamera facing away from door controls NO door");
+
+            // Put Kid behind a solid blocker box -> camera MUST NOT see through it
+            secCam.LookAt(player.GlobalPosition + Vector3.Up * 1.0f, Vector3.Up);
+            var blocker = new StaticBody3D { Name = "CamLosBlocker" };
+            var blkShape = new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(4f, 4f, 0.5f) } };
+            blocker.AddChild(blkShape);
+            arena.AddChild(blocker);
+            blocker.GlobalPosition = secCam.GlobalPosition.Lerp(player.GlobalPosition + Vector3.Up * 1.0f, 0.5f);
+            blocker.LookAt(secCam.GlobalPosition, Vector3.Up);
+            await WaitPhysicsFrames(4);
+            await WaitFrames(3);
+            AssertTrue(!secCam.IsAlerted, "SecurityCamera cannot see Kid through solid wall/blocker");
+            blocker.QueueFree();
+
+            // Duplicate camera auto-discovered by SecurityTerminal
+            var term = arena.GetNodeOrNull<SecurityTerminal>("Environment/SecurityTerminal");
+            var dupCam = (SecurityCamera)secCam.Duplicate();
+            dupCam.Name = "SecurityCamera_DupTest";
+            arena.GetNode("Environment").AddChild(dupCam);
+            await WaitFrames(3);
+            AssertTrue(GetTree().GetNodesInGroup("SecurityCameras").Count >= 2 && term != null,
+                $"Duplicated SecurityCamera auto-registered in SecurityCameras group ({GetTree().GetNodesInGroup("SecurityCameras").Count})");
+            dupCam.QueueFree();
+
+            // Restore camera & player
+            secCam.GlobalPosition = camSavedPos;
+            secCam.GlobalRotation = camSavedRot;
+            secCam.IsManuallyControlled = false;
+            player.GlobalPosition = pPosBackup;
+
+            // 26. Auto-collision for ALL user-placed assets in MainFactoryLevel.tscn (without touching MainFactoryLevel.tscn!)
             var mflScene = ResourceLoader.Load<PackedScene>("res://Scenes/MainFactoryLevel.tscn");
             var mflInst = mflScene?.Instantiate();
-            int rampCols = PropCollisionGenerator.EnsureInvisibleStairGroundColliders(mflInst);
+            int mflAssetCols = PropCollisionGenerator.EnsurePropCollisions(mflInst);
+            int rampCols = PropCollisionGenerator.LastStairRampCount;
             mflInst?.Free();
             AssertTrue(rampCols >= 16, $"PropCollisionGenerator built {rampCols} invisible Stair ground ramp colliders on MainFactoryLevel");
+            AssertTrue(mflAssetCols >= 100, $"PropCollisionGenerator built {mflAssetCols} trimesh colliders on user-placed assets in MainFactoryLevel");
 
-            // Verify MainFactoryLevel_Enhanced.tscn loads with 6 cameras & 8 HideSpots
+            // 27. Verify MainFactoryLevel_Enhanced.tscn loads with 6 cameras & 8 HideSpots
             var enhScene = ResourceLoader.Load<PackedScene>("res://Scenes/MainFactoryLevel_Enhanced.tscn");
             var enhInst = enhScene?.Instantiate();
             int enhCams = 0, enhHides = 0;
@@ -659,6 +748,18 @@ namespace Gameplay.Testing
                 if (HasAnyAudioNode(child)) return true;
             }
             return false;
+        }
+
+        private static T FindFirstOfType<T>(Node root) where T : Node
+        {
+            if (root == null) return null;
+            if (root is T match) return match;
+            foreach (Node child in root.GetChildren())
+            {
+                var found = FindFirstOfType<T>(child);
+                if (found != null) return found;
+            }
+            return null;
         }
 
         private static List<T> FindAllOfType<T>(Node root) where T : Node

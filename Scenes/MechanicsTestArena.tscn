@@ -257,7 +257,7 @@ mesh = SubResource("PipeMesh_Berry")
 [node name="PipeBerryGlow1" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000501]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 7.1, -12)
 light_color = Color(1, 0.24, 0.56, 1)
-light_energy = 0.85
+light_energy = 0.42
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
@@ -267,7 +267,7 @@ omni_attenuation = 1.5
 [node name="PipeBerryGlow2" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000502]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 7.1, 8)
 light_color = Color(1, 0.24, 0.56, 1)
-light_energy = 0.85
+light_energy = 0.42
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
@@ -282,7 +282,7 @@ mesh = SubResource("PipeMesh_Yellow")
 [node name="PipeYellowGlow1" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000503]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 7.25, -12)
 light_color = Color(1, 0.84, 0.22, 1)
-light_energy = 0.85
+light_energy = 0.42
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
@@ -292,7 +292,7 @@ omni_attenuation = 1.5
 [node name="PipeYellowGlow2" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000504]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 7.25, 8)
 light_color = Color(1, 0.84, 0.22, 1)
-light_energy = 0.85
+light_energy = 0.42
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
@@ -307,7 +307,7 @@ mesh = SubResource("PipeMesh_Mint")
 [node name="PipeMintGlow1" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000505]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 7.1, -12)
 light_color = Color(0.18, 0.95, 0.7, 1)
-light_energy = 0.85
+light_energy = 0.42
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
@@ -317,7 +317,7 @@ omni_attenuation = 1.5
 [node name="PipeMintGlow2" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000506]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 7.1, 8)
 light_color = Color(0.18, 0.95, 0.7, 1)
-light_energy = 0.85
+light_energy = 0.42
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
@@ -332,7 +332,7 @@ mesh = SubResource("PipeMesh_Blue")
 [node name="PipeBlueGlow1" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000507]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 7.25, -12)
 light_color = Color(0.24, 0.63, 1, 1)
-light_energy = 0.85
+light_energy = 0.42
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
@@ -342,7 +342,7 @@ omni_attenuation = 1.5
 [node name="PipeBlueGlow2" type="OmniLight3D" parent="Environment/WonkaPipes" unique_id=2099000508]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 7.25, 8)
 light_color = Color(0.24, 0.63, 1, 1)
-light_energy = 0.85
+light_energy = 0.42
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.15
@@ -516,7 +516,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.5, -1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -8)
 
 [node name="SecurityCamera" parent="Environment" unique_id=1867034815 node_paths=PackedStringArray("LinkedDoor") instance=ExtResource("5_camera")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 4.5, -8)
+transform = Transform3D(0.743145, 0, 0.669131, 0, 1, 0, -0.669131, 0, 0.743145, 5, 4.5, -3.5)
 LinkedDoor = NodePath("../HackableDoor")
 
 [node name="SecurityTerminal" parent="Environment" unique_id=1165887086 node_paths=PackedStringArray("TargetCamera", "LinkedDoor") instance=ExtResource("7_term")]
@@ -1027,23 +1027,89 @@ CharacterVariant = 0
 IsShowcaseOnly = true
 ShowcaseMode = 9
 
-[node name="Showcase_Guard_Sibil" parent="KidAnimationShowcase" unique_id=2099000311 instance=ExtResource("2_dummy")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.5, 0.5, 22)
+[node name="GuardAnimationShowcase" type="Node3D" parent="." unique_id=2099000400]
+
+[node name="GuardShowcaseTitle" type="Label3D" parent="GuardAnimationShowcase" unique_id=2099000401]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.15, 26.5)
+billboard = 1
+modulate = Color(0.45, 0.82, 1, 1)
+outline_modulate = Color(0.08, 0.12, 0.22, 1)
+text = "GUARD ANIMATION SHOWCASE (ALL 8 CLIPS)"
+font = ExtResource("12_font")
+font_size = 64
+outline_size = 12
+
+[node name="Showcase_Guard_Idle" parent="GuardAnimationShowcase" unique_id=2099000402 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.5, 0.5, 26.5)
 Team = 1
 CharacterVariant = 0
 IsShowcaseOnly = true
-ShowcaseMode = 9
+ShowcaseMode = 10
 CustomShowcaseTitle = "[GUARD: SIBIL]
-Combat / Parry / Idle"
+Idle (Relaxed)"
 
-[node name="Showcase_Guard_Abroo" parent="KidAnimationShowcase" unique_id=2099000312 instance=ExtResource("2_dummy")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.5, 0.5, 22)
+[node name="Showcase_Guard_LookAround" parent="GuardAnimationShowcase" unique_id=2099000403 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.5, 0.5, 26.5)
 Team = 1
 CharacterVariant = 1
 IsShowcaseOnly = true
 ShowcaseMode = 1
 CustomShowcaseTitle = "[GUARD: ABROO]
-Look Around / Idle"
+Look Around"
+
+[node name="Showcase_Guard_Walk" parent="GuardAnimationShowcase" unique_id=2099000404 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0.5, 26.5)
+Team = 1
+CharacterVariant = 0
+IsShowcaseOnly = true
+ShowcaseMode = 2
+CustomShowcaseTitle = "[GUARD: SIBIL]
+Walk / Jog"
+
+[node name="Showcase_Guard_Run" parent="GuardAnimationShowcase" unique_id=2099000405 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.5, 26.5)
+Team = 1
+CharacterVariant = 1
+IsShowcaseOnly = true
+ShowcaseMode = 3
+CustomShowcaseTitle = "[GUARD: ABROO]
+Run / Sprint"
+
+[node name="Showcase_Guard_Jump" parent="GuardAnimationShowcase" unique_id=2099000406 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.5, 26.5)
+Team = 1
+CharacterVariant = 0
+IsShowcaseOnly = true
+ShowcaseMode = 6
+CustomShowcaseTitle = "[GUARD: SIBIL]
+Jump Loop"
+
+[node name="Showcase_Guard_Pointing" parent="GuardAnimationShowcase" unique_id=2099000407 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.5, 26.5)
+Team = 1
+CharacterVariant = 1
+IsShowcaseOnly = true
+ShowcaseMode = 7
+CustomShowcaseTitle = "[GUARD: ABROO]
+Pointing"
+
+[node name="Showcase_Guard_CombatParry" parent="GuardAnimationShowcase" unique_id=2099000408 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.5, 0.5, 26.5)
+Team = 1
+CharacterVariant = 0
+IsShowcaseOnly = true
+ShowcaseMode = 9
+CustomShowcaseTitle = "[GUARD: SIBIL]
+Combat & Parry"
+
+[node name="Showcase_Guard_Damaged" parent="GuardAnimationShowcase" unique_id=2099000409 instance=ExtResource("2_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.5, 0.5, 26.5)
+Team = 1
+CharacterVariant = 1
+IsShowcaseOnly = true
+ShowcaseMode = 11
+CustomShowcaseTitle = "[GUARD: ABROO]
+Damaged / Stunned"
 
 [node name="MatchManager" type="Node" parent="." unique_id=1777888999 node_paths=PackedStringArray("ArenaEnvironment", "ArenaDirectionalLight", "KidSpawnPoint", "GuardSpawnPoint", "ArtifactSpawnPoint", "PlayersContainer")]
 script = ExtResource("11_match")

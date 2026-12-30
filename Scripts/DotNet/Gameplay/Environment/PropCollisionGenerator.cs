@@ -12,7 +12,8 @@ namespace Gameplay.Environment
         private static readonly string[] SkipExactSubtrees =
         {
             "Players", "Dummies", "Spawns", "Lights", "AssetPalette_CopyFromHere",
-            "WonkaPipes", "WallBanners", "WallTrimBands", "CerealArtifact", "GuidePipes"
+            "WonkaPipes", "WallBanners", "WallTrimBands", "CerealArtifact", "GuidePipes",
+            "KidAnimationShowcase", "GuardAnimationShowcase", "TestStaircase"
         };
 
         private static readonly string[] SkipNamePrefixes =
@@ -22,7 +23,7 @@ namespace Gameplay.Environment
 
         private static readonly string[] SkipKeywords =
         {
-            "stair", "rug", "carpet", "pictureframe", "banner", "arrow", "coin", "guidepipe", "label", "light"
+            "stair", "schody", "rug", "carpet", "pictureframe", "banner", "arrow", "coin", "guidepipe", "label", "light"
         };
 
         public static int EnsurePropCollisions(Node levelRoot)
@@ -33,17 +34,8 @@ namespace Gameplay.Environment
 
             LastStairRampCount = EnsureInvisibleStairGroundColliders(levelRoot);
 
-            Node props = levelRoot.GetNodeOrNull("Props");
-            if (props != null)
-            {
-                LastGeneratedCount += ProcessContainer(props);
-            }
-
-            Node decor = levelRoot.GetNodeOrNull("Environment/FactoryDecor");
-            if (decor != null)
-            {
-                LastGeneratedCount += ProcessContainer(decor);
-            }
+            // Scan the ENTIRE levelRoot so user-placed assets under Geometry/LevelCSG, root, Props, and FactoryDecor all get solid collision
+            LastGeneratedCount += ProcessSubtree(levelRoot, insideDecorContainer: false);
 
             if (LastGeneratedCount > 0 || LastStairRampCount > 0)
             {
@@ -122,19 +114,59 @@ namespace Gameplay.Environment
             }
         }
 
-        private static int ProcessContainer(Node container)
+        private static bool IsModelInstanceRoot(Node node)
         {
-            int count = 0;
-            foreach (Node child in container.GetChildren())
-            {
-                if (ShouldSkipSubtree(child)) continue;
-                if (HasCollisionObjectRecursive(child)) continue;
-                count += GenerateForSubtree(child);
-            }
-            return count;
+            string path = node.SceneFilePath;
+            if (string.IsNullOrEmpty(path)) return false;
+            string low = path.ToLowerInvariant();
+            return low.EndsWith(".glb") || low.EndsWith(".gltf") || low.EndsWith(".fbx") || low.EndsWith(".obj");
         }
 
-        private static int GenerateForSubtree(Node node)
+        private static int ProcessSubtree(Node node, bool insideDecorContainer)
+        {
+            if (ShouldSkipSubtree(node)) return 0;
+
+            string name = node.Name.ToString();
+            bool nowDecor = insideDecorContainer
+                || string.Equals(name, "Props", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "FactoryDecor", StringComparison.OrdinalIgnoreCase);
+
+            // Never add trimesh to CSG shapes themselves, but DO recurse into children placed under CSG nodes!
+            if (node is CsgShape3D)
+            {
+                int csgChildCount = 0;
+                foreach (Node ch in node.GetChildren())
+                {
+                    csgChildCount += ProcessSubtree(ch, nowDecor);
+                }
+                return csgChildCount;
+            }
+
+            // Imported 3D asset instances (.glb/.gltf/.fbx/.obj) placed anywhere in the map get full solid collision on every visible mesh
+            if (IsModelInstanceRoot(node))
+            {
+                if (HasCollisionObjectRecursive(node)) return 0;
+                return GenerateMeshesRecursive(node);
+            }
+
+            // Loose MeshInstance3Ds directly placed inside Props / FactoryDecor
+            if (insideDecorContainer && node is MeshInstance3D looseMesh)
+            {
+                if (!looseMesh.Visible || looseMesh.Mesh == null || looseMesh.Mesh.GetSurfaceCount() == 0) return 0;
+                if (HasCollisionObjectRecursive(looseMesh)) return 0;
+                looseMesh.CreateTrimeshCollision();
+                return 1;
+            }
+
+            int total = 0;
+            foreach (Node ch in node.GetChildren())
+            {
+                total += ProcessSubtree(ch, nowDecor);
+            }
+            return total;
+        }
+
+        private static int GenerateMeshesRecursive(Node node)
         {
             if (ShouldSkipSubtree(node)) return 0;
 
@@ -143,12 +175,11 @@ namespace Gameplay.Environment
             {
                 meshInst.CreateTrimeshCollision();
                 count++;
-                return count;
             }
 
             foreach (Node child in node.GetChildren())
             {
-                count += GenerateForSubtree(child);
+                count += GenerateMeshesRecursive(child);
             }
             return count;
         }
